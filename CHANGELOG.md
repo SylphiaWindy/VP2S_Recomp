@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-26
+
 ### Fixed
 - **Japanese voices: the battles still spoke English** (#25). Every fighter's and enemy's voice in battle, and the lines
   before, during and after a fight, now come from your Japanese disc too, not only the story scenes. The voices are read
@@ -319,7 +321,8 @@ decryption key included.
 - The function maps the recompiler needs are in the repository (`recomp/maps`), so no Ghidra or other analysis tool is
   needed on the player's PC; the battle core modules (27 and 28) are now read from the disc too.
 
-[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.16...HEAD
+[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.17...HEAD
+[0.1.17]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.13...v0.1.14
