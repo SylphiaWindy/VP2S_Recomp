@@ -2927,7 +2927,8 @@ over it at vertex alpha 7..9) was twice as strong as on the GS, and the mid sky 
   destination alpha anyway.
 - **Now:** while the filter runs (it ran last frame), every scene model batch is mirrored into image 13 with the GS
   rule (colour 0, destination alpha = source alpha, on the frame's depth, over 0x80). The trail uses the same image
-  with the same rule, and the two in one frame are refused.
+  then; since 2026-12-27 (issue #34) it reads a constant 0x80 instead, so both can run in one frame, and "it ran last
+  frame" is an equality (a loaded save state takes the frame count back).
   - The filter's copy takes its alpha from image 13, and the reductions keep it (GS-style Cs with the source's alpha).
   - A frame with no model drawn before the filter (its first, the title's movie) keeps 1.0, which is the camera clear's
     0x7f there.

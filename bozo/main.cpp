@@ -208,30 +208,27 @@ public:
         if(VP2S_ENV("VP2S_BOZO_TRACE_QUEUES"))std::fprintf(stderr,"[vp2s:filter] native object=%x levels=%u layers=%zu alpha=%s\n",filter.object,filter.levels,
             filter.layers.size(),filterAlphaFrame==native.framesEnded()?"mirrored":"1.0");
     }
-    // The frame's GS alpha for the frame filter: the trail's image 13 (kTrailLayer, below), shared. While the filter runs
-    // (it ran last frame) every scene model batch writes its own alpha there (GS: the source alpha replaces the frame's,
-    // blended or not) over the frame's 0x80, colour 0, on the frame's depth. The trail mirrors only particle batches
-    // and reads G as its DATE mask, so the two in one frame are refused.
+    // The frame's GS alpha for the frame filter, image 13. While the filter runs (it ran last frame) every scene model
+    // batch writes its own alpha there (GS: the source alpha replaces the frame's, blended or not) over the frame's
+    // 0x80, colour 0, on the frame's depth. The spell-cast trail (below) uses no part of it, so both run in one frame.
     static constexpr uint8_t kFilterAlpha=13;
     uint64_t filterFrame=~0ull,filterAlphaFrame=~0ull;
-    bool filterRunning(){return filterFrame!=~0ull && native.framesEnded()<=filterFrame+1;}
+    // Equality, not "up to": a save state takes the frame count back, and a filter of the later frames is then no longer running.
+    bool filterRunning(){return filterFrame!=~0ull && (native.framesEnded()==filterFrame || native.framesEnded()==filterFrame+1);}
     void mirrorFilterAlpha(const vp2s::NativeModelSubmission &submission){
         if(!filterRunning() || scene.offscreenTarget())return;
-        if(trailRunning())throw std::runtime_error("unported native frame filter alpha during a spell-cast trail (both use image 13)");
-        prefillTrailLayer();filterAlphaFrame=native.framesEnded();
+        if(filterAlphaFrame!=native.framesEnded()){filterAlphaFrame=native.framesEnded();solidFrameImage(kFilterAlpha);}
         for(const auto &batch:submission.batches){auto m=batch.material;
             m.target=kFilterAlpha;m.targetWidth=m.targetHeight=0;m.frameDepth=true;m.depthWrite=false;m.alphaBlend=true;
             m.blend=bozo::render::Material::Blend::Alpha;m.gsBlend=true;m.blendA=2;m.blendB=2;m.blendC=0;m.blendD=2;m.colourMask=0xFu;m.fog=false;
             drawTextured(m,batch.matrix.data(),batch.vertices.data(),batch.vertices.size(),batch.texture);}
     }
-    // Spell-cast trail 1545f0 (native_trail.h). Image 13 holds the frame's GS alpha: each frame it is used it is G 1,
-    // alpha 1.0 (FBA's 0x80 everywhere): on the GS every scene draw sets FBA, the cast's particles included (PCSX2 dump
-    // of a battle 0x8f Heal cast: FBA_1 is 0 only for the frame clear and the trail's own passes), so nothing reaches
-    // the trail. Images 14 / 15 alternate as the trail image, so last frame's stays readable.
-    static constexpr uint8_t kTrailLayer=13,kTrailImages=14;
-    static_assert(kTrailLayer==kFilterAlpha);
-    uint64_t trailFrame=~0ull,trailLayerFrame=~0ull;unsigned trailCurrent=0;bool trailHeld=false;
-    bool trailRunning(){return trailFrame!=~0ull && native.framesEnded()<=trailFrame+1;}
+    // Spell-cast trail 1545f0 (native_trail.h). The frame's GS alpha is 0x80 everywhere for it (G 1, alpha 1.0): on the GS
+    // every scene draw sets FBA, the cast's particles included (PCSX2 dump of a battle 0x8f Heal cast: FBA_1 is 0 only
+    // for the frame clear and the trail's own passes), so nothing reaches the trail. Images 14 / 15 alternate as the trail
+    // image, so last frame's stays readable.
+    static constexpr uint8_t kTrailImages=14;
+    unsigned trailCurrent=0;bool trailHeld=false;
     void trailQuad(const bozo::render::Material &material,uint32_t colour){
         const auto target=scene.frameTarget();if(!target)throw std::runtime_error("native trail has no frame");
         const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};const float xy[6][2]={{0,0},{1,0},{0,1},{1,0},{1,1},{0,1}};
@@ -239,10 +236,10 @@ public:
             v.y=2048-target->height/2+xy[i][1]*target->height;v.u=xy[i][0];v.v=xy[i][1];v.rgba=colour;}
         bozo::render::Renderer::instance().draw(material,identity,vertices,6);
     }
-    void prefillTrailLayer(){
-        if(trailLayerFrame==native.framesEnded())return;trailLayerFrame=native.framesEnded();
-        bozo::render::Material m;m.textured=false;m.depthTest=false;m.depthWrite=false;m.alphaBlend=false;m.blend=bozo::render::Material::Blend::Opaque;
-        m.target=kTrailLayer;m.frameDepth=true;trailQuad(m,0x80008000u);
+    // An image as large as the frame, filled with G 1 and alpha 1.0: the frame's GS alpha where every draw set FBA.
+    void solidFrameImage(uint8_t image,bozo::render::Material::Blend blend=bozo::render::Material::Blend::Opaque){
+        bozo::render::Material m;m.textured=false;m.depthTest=false;m.depthWrite=false;m.alphaBlend=false;m.blend=blend;
+        m.target=image;m.frameDepth=true;trailQuad(m,0x80008000u);
     }
     void drawNativeTrail(const vp2s::NativeTrail &t)override{flushDeferredModels();
         static const bool skipTrail=VP2S_ENV("VP2S_BOZO_TRAIL_SKIP")!=nullptr;   // diagnostic comparison only
@@ -251,7 +248,7 @@ public:
         const auto target=scene.frameTarget();
         if(!target || scene.offscreenTarget() || target->width!=t.frameWidth || target->height!=t.frameHeight)
             throw std::runtime_error("native trail has no matching frame");
-        auto &renderer=bozo::render::Renderer::instance();prefillTrailLayer();
+        auto &renderer=bozo::render::Renderer::instance();
         const uint8_t from=uint8_t(kTrailImages+trailCurrent),to=uint8_t(kTrailImages+(trailCurrent^1u));
         renderer.setTargetSize(from,uint16_t(t.width),uint16_t(t.height));renderer.setTargetSize(to,uint16_t(t.width),uint16_t(t.height));
         const auto image=[&](uint8_t source,uint8_t into){Material m;m.textured=false;m.fromFrame=1;m.source=source;m.target=into;m.depthTest=false;m.depthWrite=false;
@@ -261,23 +258,21 @@ public:
         // 1. The image onto itself (the new one, last frame's as the source): colour kept, alpha * decay / 0x80.
         // A cast's first frame clears it: the new image is cleared when this frame first draws into it.
         if(trailHeld && !t.clear){auto m=image(from,to);m.nearest=true;gs(m,0,2,2,2,0x80);trailQuad(m,0x808080u|uint32_t(t.decay)<<24);}
-        // The frame with its GS alpha (image 1, scratch within this draw): colour copied, then image 13's alpha.
+        // The frame with its GS alpha (image 1, scratch within this draw): colour copied, then alpha 1.0.
         {auto m=image(0,1);m.frameDepth=true;m.gsBlend=false;m.alphaBlend=false;m.blend=Material::Blend::Opaque;m.nearest=true;trailQuad(m,0x80808080u);
-         m=image(kTrailLayer,1);m.frameDepth=true;m.gsBlend=false;m.blend=Material::Blend::AlphaOnly;m.nearest=true;trailQuad(m,0x80808080u);}
+         solidFrameImage(1,Material::Blend::AlphaOnly);}
         // 2. The frame shrunk into the image where its alpha is below 0x80: Cs + Cd * gain, alpha the frame's.
         {auto m=image(1,to);m.alphaTest=true;m.alphaFunc=Material::AlphaFunc::Less;m.alphaRef=0x80;gs(m,1,2,2,0,t.gain);trailQuad(m,0x80808080u);}
         // 3. The image over the frame (colour only; the frame keeps its coverage alpha) where its alpha is above 0 and
-        //    the frame's GS alpha is >= 0x80 (DATE): image 13's G is 1 exactly there.
-        //    The engine takes alpha masks from images 1..7 only: image 13's G is copied into scratch image 2 first.
-        {auto copy=image(kTrailLayer,2);copy.frameDepth=true;copy.gsBlend=false;copy.alphaBlend=false;copy.blend=Material::Blend::Opaque;copy.nearest=true;
-         trailQuad(copy,0x80808080u);
+        //    the frame's GS alpha is >= 0x80 (DATE): scratch image 2's G is 1 there, everywhere.
+        {solidFrameImage(2);
          auto m=image(to,0);gs(m,0,1,0,1,0);m.alphaTest=true;m.alphaFunc=Material::AlphaFunc::Greater;m.alphaRef=0;m.colourMask=7;
          auto mask=std::make_shared<Material::ImageProcessing>();mask->alphaSource=2;mask->alphaScale=1;m.imageProcessing=mask;
          trailQuad(m,0x808080u|uint32_t(t.opacity)<<24);}
-        // Diagnostic only: VP2S_BOZO_DEBUG_TRAIL=13 / 1 / 2 / 14 shows that image over the frame (14: this frame's trail image).
+        // Diagnostic only: VP2S_BOZO_DEBUG_TRAIL=1 / 2 / 14 shows that image over the frame (14: this frame's trail image).
         if(const char *show=VP2S_ENV("VP2S_BOZO_DEBUG_TRAIL")){const auto which=uint8_t(std::atoi(show));
             auto m=image(which==14?to:which,0);m.gsBlend=false;m.alphaBlend=false;m.blend=Material::Blend::Opaque;m.nearest=true;trailQuad(m,0x80808080u);}
-        trailCurrent^=1u;trailHeld=true;trailFrame=native.framesEnded();
+        trailCurrent^=1u;trailHeld=true;
         if(VP2S_ENV("VP2S_BOZO_TRACE_QUEUES"))std::fprintf(stderr,"[vp2s:trail] native object=%x decay=%02x gain=%02x opacity=%02x image=%u frame=%llu\n",
             t.object,t.decay,t.gain,t.opacity,unsigned(to),static_cast<unsigned long long>(native.framesEnded()));
     }
