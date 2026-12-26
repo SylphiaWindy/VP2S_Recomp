@@ -753,7 +753,13 @@ public:
             while(nextClip<build.clips.size() && build.clips[nextClip].first<=i)clip=&build.clips[nextClip++].second;
             if(clip){const auto &r=*clip;renderer.setClip(shifts[i].x(originX+float(r[0])),originY+float(r[1]),shifts[i].x(originX+float(r[2]+1)),originY+float(r[3]+1));}
             const auto blend=sprite.additive?bozo::render::Material::Blend::Additive:bozo::render::Material::Blend::Alpha;
-            if(build.spriteTextures.at(i)==vp2s::NativeBattleSpriteBuild::kPreviousFrame){lens.blend=blend;auto picture=vertices;previousFrameUv(picture.data(),picture.size());
+            if(build.spriteTextures.at(i)==vp2s::NativeBattleSpriteBuild::kPreviousFrame){lens.blend=blend;auto picture=vertices;
+                // Widescreen: strips over the whole frame reach the shown picture's sides; a round lens stays where it is.
+                if(sprite.wholeFrame){const auto whole=frameStretch();
+                    if(VP2S_ENV("VP2S_BOZO_TRACE_ORDER") && !build.sprites[i-(i?1:0)].wholeFrame)std::fprintf(stderr,"[vp2s:order] frame %llu lens strips v %g..%g\n",
+                        static_cast<unsigned long long>(native.framesEnded()),double(sprite.cornerUv[0][1]),double(sprite.cornerUv[3][1]));
+                    renderer.draw(lens,whole.data(),picture.data(),picture.size());continue;}
+                previousFrameUv(picture.data(),picture.size());
                 bozo::render::Renderer::instance().draw(lens,identity,picture.data(),picture.size());continue;}
             const auto shift=vp2s::uiShift(shifts[i]);const float *identity=shift.data();
             // Untextured (flat polygons, bands, gauge bars): the GS writes the vertex colour itself, not x 255 / 128
@@ -1513,6 +1519,14 @@ public:
     void fault(bozo::ee::Dispatcher &d,R5900Context *c,const std::string &what) override {
         std::fprintf(stderr,"[vp2s:bozo] fault args a0=%x a1=%x a2=%x a3=%x ra=%x\n",
                      c->r[4].uw[0],c->r[5].uw[0],c->r[6].uw[0],c->r[7].uw[0],c->r[31].uw[0]);
+        // The saved registers and the code addresses on the stack (the callers, and what they were working on).
+        {const uint32_t sp=c->r[29].uw[0];std::string stack;
+         for(uint32_t at=sp&~3u,seen=0;at<sp+0xc00 && seen<16;at+=4){uint32_t w=0;const auto *p=d.runtime().memory.hostPointer(at,4);if(!p)break;
+             std::memcpy(&w,p,4);if(w>=0x100000 && w<0x540000 && !(w&3) && !(at&7)){stack+=std::format(" {:x}:{:x}",at-sp,w);++seen;}}
+         std::fprintf(stderr,"[vp2s:bozo] fault s0..s7=%x %x %x %x %x %x %x %x sp=%x stack%s\n",c->r[16].uw[0],c->r[17].uw[0],c->r[18].uw[0],
+                      c->r[19].uw[0],c->r[20].uw[0],c->r[21].uw[0],c->r[22].uw[0],c->r[23].uw[0],sp,stack.c_str());}
+        if(const char *ram=VP2S_ENV("VP2S_BOZO_BOUNDARY_RAM"))   // diagnostic: EE RAM at the fault
+            if(FILE *out=std::fopen(ram,"wb")){std::fwrite(d.runtime().memory.flat(),1,0x2000000,out);std::fclose(out);}
         // A jump to code no module holds (report 210372: mod028's startup list, its header not recognised): each module
         // whose span covers the target, and how its header in memory differs from the one its code was made from.
         if(const auto at=what.find("jump to 0x");at!=std::string::npos && what.find("no generated code")!=std::string::npos)try{
@@ -2096,7 +2110,7 @@ int main(int argc,char **argv) {
 #ifdef VP2S_NETPLAY
         else if(net.consume(arg,[&]{return i+1<argc?std::string(argv[++i]):std::string();})){}
 #endif
-        else if(arg=="--battle" && i+1<argc){try{vp2s::armNativeBattle(vp2s::parseBattle(argv[++i]));}catch(const std::exception &e){std::fprintf(stderr,"%s\n",e.what());return 2;}}
+        else if(arg=="--battle" && i+1<argc){try{vp2s::armCommandLineBattle(vp2s::parseBattle(argv[++i]));}catch(const std::exception &e){std::fprintf(stderr,"%s\n",e.what());return 2;}}
 #ifdef VP2S_BOZO_CAPTURE
         else if(arg=="--capture" && i+1<argc)capturePath=argv[++i];
 #endif

@@ -38,6 +38,7 @@ struct BattleRequest {uint32_t battle=0,stage=0,flags=0x01000100;};
 // outside 0..0xfffe (0xffff selects the area table).
 BattleRequest parseBattle(const std::string &text);
 void armNativeBattle(const BattleRequest &request);
+void armCommandLineBattle(const BattleRequest &);   // --battle: a loaded state does not drop it
 bool nativeBattlePending();
 // The armed battle (not started yet) goes with a save state, and a loaded state replaces this machine's: the state says
 // whether its battle already started. So an online guest that loads the host's state starts the battle exactly when the

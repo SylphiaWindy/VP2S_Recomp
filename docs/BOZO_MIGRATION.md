@@ -3063,8 +3063,8 @@ Spanish; SLPM_664.19 Japanese (the "Japan, Korea" disc: Japanese dub only, no Ko
   bits the sector / count). The European discs speak English (their voice banks equal the USA's); the Japanese disc
   differs in 141 voice banks (78 MB, `voiceBankFiles()`), each a table and SEQW items whose 'WAV ' (PS-ADPCM, 24 kHz)
   and 'LIP ' (lip sync) chunks travel together.
-- Japanese voices: the banks are appended after the image (`DiscImage::addData`) and their RAM table entries point
-  there, checked between frames (save states carry the table; entries past the image are taken as laid before and
+- Japanese voices: the disc is laid after the image (`DiscImage::addImage`, read on demand; engine 0.7.103) and the
+  banks' RAM table entries point there, checked between frames (save states carry the table; entries past the image are taken as laid before and
   re-laid). Verified on event 470: the first line matches the Japanese bank's (0.62 normalised) in the recording, the
   USA line in the USA run (0.26 against 0.10).
 - Menus, only with an add-on disc found: Settings gets a **Language** tab before Quit (Voices: English / Japanese); F2 >
@@ -3072,6 +3072,41 @@ Spanish; SLPM_664.19 Japanese (the "Japan, Korea" disc: Japanese dub only, no Ko
   Languages tab writes them, 2026-12-11). Tests: `VP2S_LANGUAGE_FOLDER=<dir>` (find discs, no ini),
   `VP2S_LANGUAGE_INI=<file>` (a language.ini of the test's own, its disc= lines included),
   `VP2S_VOICE_DISC=<image>`, `VP2S_WINDOW_SOUND_FILE=<wav>` (the hidden window's sound), `VP2S_BOZO_TRACE_DISC_ANY`.
+
+### Japanese voices in battle (2026-12-26, issue #25)
+
+- **Fighters' banks:** files 2138..2589 (one per fighter and situation, read whole at the file table's place and size)
+  differ on the Japanese disc and are swapped in the table, as the event banks.
+- **Shared banks:** 1779, 2590, 2592, 2837 and every other file from 2783 to 2829 (2821 is empty) hold many lines each.
+  Their tables are members 64..91 of the battle interface's inner pack (file 1781, member 5, the chain at +80):
+  {byte offset, id} pairs from +8, inverted (2592's plain), the end last. Both discs hold the same ids in the same order.
+  In memory: *(*0x36d880 + 0x68) + 0x170 (2592), +174 (2837), +178 (2590), +17c (1779), +144 (a pack of the others).
+- **The hook:** mod028 36e750 fills a request (+2c file, +30 bytes, +34 first sector in the file); at 36e9cc the line's
+  start and size become the Japanese disc's (`sharedVoiceInstruction`). The table in memory stays the USA one.
+- File 2592's 54 victory model packs (read by 4eb740) hold the same sequences on both discs: they stay the USA disc's,
+  so the native models keep their identity.
+- Packs and banks are encrypted with another key on each disc: comparing files byte by byte says nothing.
+- **Checked:** battle 0x14 recorded in both languages; the samples of the Japanese lines found in memory are in the
+  Japanese recording (0.13..0.37 normalised, seven of them) and not in the English one (under 0.07).
+  `VP2S_BOZO_TRACE_LANGUAGE=1` lists the shared lines.
+
+### The map's Controls page and BREAK MODE in progressive scan (2026-12-26, issue #25)
+
+- **Controls on the map:** the pause owner's dark sheet (class 167170: notify 4524a0, submit 4524c0, builder 452500) is
+  native (`beginPauseSheet`), its return entering its own notify, as the 4:3 letterbox's.
+- **BREAK MODE:** the lens strips read the display height by the progressive flag at 0x1d5984 (it was read at 0x1e5984,
+  always clear), and are laid over the whole frame in 16:9.
+
+### Widescreen marked freed cameras (2026-12-26)
+
+- **Seen:** battle 0xa7 in the window, 16:9, Portuguese text: "jump to 0x0" at 2a8a44 (the effect script interpreter's
+  op 0), 900 frames in. The script's target pointer f27f70 had become 17f70 at the frame boundary (site 11f62c).
+- **Cause:** `updateCameraShapes` (window only, so no headless sweep saw it) kept every camera ever seen and wrote
+  +238 / +44a when the shape's number still matched. The camera f3fa90 was freed; its shape was still in memory.
+- **Now:** a camera is touched in the update that works out its planes (207fcc / 208080), or, on a change of screen size,
+  while its class pointer is the one it was seen with. tests/bozo_widescreen_main.cpp.
+- **Method:** VP2S_BOZO_WATCH=<address> names the site; a fault now prints s0..s7 and the code addresses on the stack,
+  and VP2S_BOZO_BOUNDARY_RAM writes the memory at a fault too.
 
 ### Languages: text from the European discs (2026-12-09, user: "the swap (of the sub AND the dub)")
 

@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Japanese voices: the battles still spoke English** (#25). Every fighter's and enemy's voice in battle, and the lines
+  before, during and after a fight, now come from your Japanese disc too, not only the story scenes. The voices are read
+  from the disc image when they are needed instead of being kept in memory.
+- The game stopped when START (Controls) was pressed on the overall map (R2) (#25).
+- Widescreen: the game could stop in or after a battle ("jump to 0x0"). The port marked a camera the game had already freed,
+  and the mark landed in the data of something else.
+- Progressive scan: the "BREAK MODE" banner showed the picture behind it squashed in strips (#25).
+
 ## [0.1.16] - 2026-12-26
 
 ### Fixed
