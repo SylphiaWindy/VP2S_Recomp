@@ -2478,7 +2478,8 @@ int main(int argc,char **argv) {
             // The engine's real-time layer: the game on a thread of its own, the window showing what the
             // renderer publishes, the PC's gamepads and keyboard as the pads, the mixer's samples played.
             bozo::app::DevicePad pad;
-            if(options.padScript.empty() && !hiddenWindow)host.native.libraries().pad.input=&pad;
+            vp2s::RangedPads devices(pad);   // with the player's stick range (native_sticks.h)
+            if(options.padScript.empty() && !hiddenWindow)host.native.libraries().pad.input=&devices;
             // The speakers' queue: 64 ms (the engine's default 32). A map change still has frames of about 26 ms
             // (2026-11-29, warp 79 -> 13), and the sound is made on the game's frames, so a 32 ms queue ran dry for 17 ms
             // (the crackle the user heard); the hidden window's queue model shows 0 ms missing at 64.
@@ -2628,6 +2629,12 @@ int main(int argc,char **argv) {
                 if(ui::choiceRow("Stick Dead Zone","How far a stick moves before it counts. Game ignores the first quarter, as on "
                                  "the PS2; less answers sooner (Off: a drifting stick moves the camera).",&zone,kZones,5)){
                     vp2s::setStickDeadZone(kPercent[zone]);vp2s::saveDisplaySettings();}
+                // How far a stick must go to count as pushed all the way (native_sticks.h).
+                static const char *const kRanges[]={"Full","90%","80%","70%","60%"};
+                int range=std::clamp((100-vp2s::stickRange()+5)/10,0,4);
+                if(ui::choiceRow("Stick Range","How far you push a stick for a full push. If the character turns but hardly walks, "
+                                 "yours stops short: choose less.",&range,kRanges,5)){
+                    vp2s::setStickRange(100-range*10);vp2s::saveDisplaySettings();}
                 if(vp2s::onlineGuest())ImGui::TextDisabled("Online co-op: the host's Game Rate and dead zone are used until the session ends.");});
             // F2 > Languages: the voices of the other discs found (shown only when there is one).
             if(!vp2s::languageDiscs().empty())bozo::app::ui::registerTab("Languages",[]{

@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **F2 > Game > Stick Range:** how far a stick must be pushed to count as a full push. On a stick that stops short (some
+  handhelds, worn sticks, a shortened range in Steam's controller settings) the leader turned but hardly walked outside
+  battle, while battles and jumps felt normal (#32). The log now also says how far the left stick was pushed.
+
 ## [0.1.19] - 2026-12-27
 
 ### Fixed
