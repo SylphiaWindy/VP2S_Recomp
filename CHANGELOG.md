@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- The game could stop at its very first battle, the tutorial's included ("jump to 0x511800: no generated code"): the build
+  had left out the battle's code without saying so. The build now always takes it from the disc, extracts it again when its
+  files are gone, and stops with a clear message if it still cannot find them.
+
 ## [0.1.18] - 2026-12-27
 
 ### Fixed
