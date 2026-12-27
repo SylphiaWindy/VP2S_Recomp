@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-27
+
 ### Fixed
 - The game stopped with "unported native frame filter alpha during a spell-cast trail", for example when a heavy block fell
   in the Serdberg Mountain Ruins (#34). It happened after an enemy's spell followed by loading an earlier save state: the
