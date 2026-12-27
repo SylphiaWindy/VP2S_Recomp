@@ -4,7 +4,7 @@ VP2S_Recomp) with the code, the build kit and RecompLauncher's manifest, its SHA
 corresponding sources of what the kit redistributes. Nothing of the game is in it: the player's PC builds the game
 from their own disc (tools/vp2s_build.py). Adapted from TMB_Recomp's tools/make_release.py (the team's scheme).
 
-  python tools/make_release.py --version 0.1.0 --kit D:/tmb_kit_bozo/kit --out D:/BozoScratch/VP2S/release [--with-sources]
+  python tools/make_release.py --version 0.1.0 --kit D:/bozo_kit/kit --out D:/BozoScratch/VP2S/release [--with-sources]
   python tools/make_release.py --version 0.1.0 --kit ... --out ... --with-sources --publish [--dry-run]
 
 What it does, from <commit> (default HEAD; only committed files count, the working tree is never read):
