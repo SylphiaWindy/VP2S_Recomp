@@ -9,6 +9,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - The game stopped with "unported native frame filter alpha during a spell-cast trail", for example when a heavy block fell
   in the Serdberg Mountain Ruins (#34). It happened after an enemy's spell followed by loading an earlier save state: the
   port took the spell's afterimage for still running. The glow and the afterimage can now also run at the same time.
+- Loading a save state (F7) could end the game with "a queued handler has a library completion that cannot be saved",
+  mostly in battles and while one was loading (#30). The load now waits for a safe moment, a second at most.
 
 ## [0.1.17] - 2026-12-26
 

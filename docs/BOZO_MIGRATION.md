@@ -13614,3 +13614,11 @@ stops explicitly at `ds2o_d.irx`, whose controller-data producer is the next
 native boundary. DBC RPC/transfer paths beyond its initializer are not qualified;
 the later driver and Tri-Ace sound remain unsupported. All screenshots/playable
 Logun-route qualification still await native startup/rendering completion.
+
+### Loading a save state over a moment that cannot be saved (2026-12-27, issue #30)
+
+F7 ended the run with "a queued handler has a library completion that cannot be saved": the load ran the save's checks on
+the state it was about to replace. The opaque completion is `native_modules.cpp`'s release of a sound command's buffer. In a
+battle entry and fight (battle 0x8f, frames 63351..67500) 301 of 4,149 frames were in that state at their first safe point.
+Engine 0.7.104 waits up to 60 frames for a backup, then loads without one. Checked: loads requested at 63447, 64225 and
+65068 stopped the old build and go on in the new one (headless, map 79 state).
