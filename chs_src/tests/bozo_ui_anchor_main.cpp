@@ -1,0 +1,59 @@
+// Widescreen UI anchors (native_ui_anchor.cpp): backdrops across the frame stretch, side clusters move to their side.
+#include "native_ui_anchor.h"
+#include <cmath>
+#include <cstdio>
+#include <stdexcept>
+#include <string>
+namespace {
+void check(bool ok,const std::string &what){if(!ok)throw std::runtime_error(what);}
+vp2s::UiBox box(float x0,float y0,float x1,float y1){vp2s::UiBox b;const float o=2048.f-288.f;b.add(o+x0,y0);b.add(o+x1,y1);return b;}
+bool near(float a,float b){return std::fabs(a-b)<1e-3f;}
+}
+int main(){
+    try{
+        constexpr float game=576,shown=768,scale=shown/game;
+        // A flash as 18 columns 32 wide (battle Direct Assault, 0..576 x 0..416), then a HUD piece at the right edge.
+        {vp2s::UiAnchors a;std::vector<vp2s::UiBox> b;for(int k=0;k<18;++k)b.push_back(box(32.f*k,0,32.f*(k+1),416));
+            const auto s=a.shifts(b,game,shown);
+            for(int k=0;k<18;++k)check(near(s[k].scale,scale) && s[k].dx==0,"column "+std::to_string(k)+" of a frame-wide flash is stretched");
+            const auto hud=a.shifts({box(534,138,556,286)},game,shown);
+            check(near(hud[0].dx,(shown-game)/2) && hud[0].scale==1,"a right-edge HUD piece drawn after the flash keeps its side");}
+        // Columns with a gap, or not reaching the far edge, stay as they are (one centred cluster).
+        {vp2s::UiAnchors a;std::vector<vp2s::UiBox> b;for(int k=0;k<18;++k)if(k!=9)b.push_back(box(32.f*k,0,32.f*(k+1),416));
+            for(const auto &p:a.shifts(b,game,shown))check(p.scale==1,"columns with a gap are not a backdrop");}
+        {vp2s::UiAnchors a;std::vector<vp2s::UiBox> b;for(int k=0;k<12;++k)b.push_back(box(32.f*k,0,32.f*(k+1),416));
+            for(const auto &p:a.shifts(b,game,shown))check(p.scale==1,"columns over part of the frame are not a backdrop");}
+        // Pieces of different heights side by side (a menu row) are not columns.
+        {vp2s::UiAnchors a;const auto s=a.shifts({box(0,100,300,120),box(300,100,576,130)},game,shown);
+            check(s[0].scale==1 && s[1].scale==1,"pieces of different heights are not a backdrop");}
+        // One piece from edge to edge: stretched, as before.
+        {vp2s::UiAnchors a;const auto s=a.shifts({box(0,0,576,416)},game,shown);check(near(s[0].scale,scale),"a frame-wide piece is stretched");}
+        // The battle's item box (GET ITEM) over the panel from 13 to 562 that stays: it reaches past the panel's left
+        // side, so it keeps its own side (sliding in and at rest); a piece inside a wide body still follows the body.
+        {vp2s::UiAnchors a;const auto panel=a.shifts({box(13,276,562,395)},game,shown);check(panel[0].dx==0,"the wide panel stays");
+            for(float x:{-221.f,-95.f,0.f}){const auto item=a.shifts({box(x,274,x+238,306)},game,shown);
+                check(near(item[0].dx,-(shown-game)/2),"the item box at "+std::to_string(int(x))+" keeps the left side");}
+            const auto inside=a.shifts({box(30,300,120,320)},game,shown);check(inside[0].dx==0,"a piece inside the panel follows it");}
+        // A town's name on the world map near the left side stays with its town; away from the place, a piece keeps its side.
+        {vp2s::UiAnchors a;const float y=2048.f-224.f,left=-(shown-game)/2;const auto name=box(51,y+146,87,y+170),other=box(20,y+300,60,y+320);
+            a.nextFrame();a.scenePoint((69.f-game/2)*640/game,158.f-224.f);
+            for(int k=0;k<2;++k){const auto s=a.shifts({name,other},game,shown);check(s[0].dx==0,"a name at a place of the scene stays");
+                check(near(s[1].dx,left),"a piece elsewhere keeps its side");a.nextFrame();}
+            a.nextFrame();check(near(a.shifts({box(51,y+146,87,y+170)},game,shown)[0].dx,left),"without the place it is an edge piece");}
+        // The marker over an enemy near the right side stays over it, and a HUD piece drawn over it keeps its own side.
+        {vp2s::UiAnchors a;const auto marker=a.shifts({box(550,72,578,92)},game,shown,true);check(marker[0].dx==0 && marker[0].scale==1,"a marker on the scene stays");
+            check(near(a.shifts({box(552,74,576,90)},game,shown)[0].dx,(shown-game)/2),"a HUD piece over the marker keeps its side");
+            check(vp2s::uiSceneClass(0x16ee10) && !vp2s::uiSceneClass(0x172e60),"the marker's class is the scene's, the radar's is not");}
+        // A caption typed in from x 37 (event text at the bottom): it keeps the left side once it is wide enough to count as
+        // a dialog; a new cluster elsewhere, or one frame without it, takes its own place again.
+        {vp2s::UiAnchors a;const float left=-(shown-game)/2;
+            for(float x1=50;x1<=420;x1+=10){a.nextFrame();const auto s=a.shifts({box(37,371,x1,407)},game,shown);
+                check(near(s[0].dx,left),"the typed caption at "+std::to_string(int(x1))+" keeps the left side");}
+            a.nextFrame();check(a.shifts({box(37,200,420,236)},game,shown)[0].dx==0,"a wide line at another height takes its own place");
+            a.nextFrame();a.nextFrame();check(a.shifts({box(37,371,420,407)},game,shown)[0].dx==0,"after a frame without it the wide line takes its own place");}
+        // 4:3: nothing moves.
+        {vp2s::UiAnchors a;std::vector<vp2s::UiBox> b;for(int k=0;k<18;++k)b.push_back(box(32.f*k,0,32.f*(k+1),416));
+            for(const auto &p:a.shifts(b,game,game))check(p.scale==1 && p.dx==0,"4:3 leaves the columns");}
+    }catch(const std::exception &e){std::fprintf(stderr,"ui anchor check failed: %s\n",e.what());return 1;}
+    std::puts("ui anchor check passed");return 0;
+}

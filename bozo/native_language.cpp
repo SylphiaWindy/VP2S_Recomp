@@ -174,7 +174,13 @@ LanguageDisc identifyLanguageDisc(const std::filesystem::path &image){
     if(!in.read(head.data(),std::streamsize(head.size())))return {};
     const auto boot=head.find("BOOT2");if(boot==std::string::npos)return {};
     const std::string line=head.substr(boot,48);
-    for(const auto &[exe,disc]:kDiscs)if(line.find(exe)!=std::string::npos){LanguageDisc d=disc;d.path=image.string();d.executable=exe;return d;}
+    for(const auto &[exe,disc]:kDiscs)if(line.find(exe)!=std::string::npos){
+        LanguageDisc d=disc;d.path=image.string();d.executable=exe;
+        // The CHS fan translation is built on the Japanese disc (same SLPM_664.19, different image size): its own
+        // text table, its own code.
+        std::error_code ec;if(std::string(exe)=="SLPM_664.19" && std::filesystem::file_size(image,ec)==4656070656ull && !ec){
+            d.code="zh";d.name="Simplified Chinese";d.executable="SLPM_664.19C";}
+        return d;}
     return {};
 }
 
@@ -212,10 +218,10 @@ const LanguageDisc *languageDisc(const std::string &code){
     return nullptr;
 }
 
-bool japaneseVoicesOffered(){return languageDisc("ja")!=nullptr;}
+bool japaneseVoicesOffered(){return languageDisc("ja")!=nullptr || languageDisc("zh")!=nullptr;}
 std::string voiceLanguage(){std::lock_guard lock(chosenLock);return voiceCode;}
 void setVoiceLanguage(const std::string &code){
-    const auto *disc=code=="ja"?languageDisc("ja"):nullptr;
+    const auto *disc=(code=="ja" || code=="zh")?languageDisc(code):nullptr;
     {std::lock_guard lock(chosenLock);voiceCode=disc?"ja":"en";chosen=disc?disc->path:std::string();}
     std::fprintf(stderr,"[vp2s:language] voices: %s\n",disc?"ja":"en");
     saveLanguageSettings();
@@ -288,16 +294,19 @@ std::vector<std::pair<uint32_t,uint32_t>> chains(const std::vector<uint8_t> &b){
     std::vector<std::pair<uint32_t,uint32_t>> out;
     const auto plausible=[&](size_t at){
         if(at+16>b.size() || b[at]!='S' || b[at+1]!='L' || (b[at+2]!='Z' && b[at+2]!='E') || b[at+3]>3)return false;
-        const uint32_t comp=u32(b,at+4),decomp=u32(b,at+8),next=u32(b,at+12);
+        const uint32_t comp=u32(b,at+4),decomp=u32(b,at+8);
         if(!(comp>0 && comp<=(16u<<20) && decomp>0 && decomp<=(64u<<20)) || comp>decomp+64)return false;
-        return !next || (16+comp<=next && next<=16+comp+4096);};
+        return true;   // a next beyond the chunk is the CHS patcher's padding pointer: the walk ends the chain there
+    };
     for(size_t p=0;p+16<=b.size();){
         if(!plausible(p)){++p;continue;}
         size_t q=p;bool ok=true;
         while(true){const uint32_t comp=u32(b,q+4),next=u32(b,q+12);
             if(q+16+comp>b.size()){ok=false;break;}
             if(!next)break;
-            q+=next;if(!plausible(q)){ok=false;break;}}
+            if(!plausible(q+next))break;   // next into the padding before the next chain: this chunk ends the chain
+            q+=next;
+        }
         if(!ok){++p;continue;}
         const size_t end=q+16+u32(b,q+4);out.push_back({uint32_t(p),uint32_t(end)});p=end;
     }
@@ -321,7 +330,7 @@ std::vector<std::pair<uint32_t,uint32_t>> chunks(const std::vector<uint8_t> &b,u
         const uint32_t comp=u32(b,q+4),next=u32(b,q+12);out.push_back({q,16+comp});
         if(q+16+comp>b.size())return {};
         if(!next)return out;
-        q+=next;}
+        q+=next;if(q+16>b.size() || b[q]!='S' || b[q+1]!='L' || (b[q+2]!='Z' && b[q+2]!='E'))return out;}
 }
 // A chain rebuilt from the other disc's chunks and, for the parts in mask, the USA chain's (empty: they do not pair).
 std::vector<uint8_t> rebuildChain(const std::vector<uint8_t> &o,uint32_t oAt,const std::vector<uint8_t> &u,uint32_t uAt,uint32_t mask){

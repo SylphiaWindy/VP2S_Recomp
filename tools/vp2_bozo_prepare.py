@@ -388,7 +388,10 @@ def prepare(data, rows, sdk):
         if region is None:
             skipped += 1
             continue
-        if end > region[1]:
+        # A function may span several executable sections (the CHS build
+        # splits some functions the USA build keeps in one section): only
+        # require the end to lie in some executable section too.
+        if not any(r[0] <= end <= r[1] for r in code):
             raise ValueError(f'function crosses executable section: {start:x}..{end:x}')
         if start & 3 or end & 3 or end <= start:
             raise ValueError(f'invalid function span {start:x}..{end:x}')

@@ -125,7 +125,7 @@ def plausible_header(buf, pos):
         return None
     if not (0 < comp <= MAX_COMP and 0 < decomp <= MAX_DECOMP) or comp > decomp + 64:
         return None
-    if nxt and not (16 + comp <= nxt <= 16 + comp + MAX_LINK_GAP):
+    if nxt and nxt < 16 + comp:   # next may skip any padding (the CHS patcher's points into it)
         return None
     return magic, typ, comp, decomp, nxt
 

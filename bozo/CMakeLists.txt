@@ -103,7 +103,7 @@ if(VP2S_BOZO_GPU_TESTS)
 endif()
 set(PROJECTION_DIR "${CMAKE_CURRENT_BINARY_DIR}/procedural-projection-reference")
 add_custom_command(OUTPUT "${PROJECTION_DIR}/projection_000.cpp" "${PROJECTION_DIR}/projection_table.cpp" "${PROJECTION_DIR}/projection_functions.h"
-  COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_procedural_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PROJECTION_DIR}" --build "${VP2S_BOZO_DATA}/.."
+  COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_procedural_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PROJECTION_DIR}" --build "${VP2S_BOZO_DATA}/.."
   COMMAND $<TARGET_FILE:bozo-recomp> "${PROJECTION_DIR}/fixture.elf" "${PROJECTION_DIR}" --prefix projection --symbol-prefix projection_ --files 1 --externals "${PROJECTION_DIR}/externals.txt" --no-comments
   DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_procedural_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
 add_executable(vp2s-bozo-procedural-projection-check "${VP2S_ROOT}/tests/bozo_procedural_projection_main.cpp" "${PROJECTION_DIR}/projection_000.cpp" "${PROJECTION_DIR}/projection_table.cpp")
@@ -148,7 +148,7 @@ set(PARTICLE_DRAW_REF "${CMAKE_CURRENT_BINARY_DIR}/particle-draw-reference")
 foreach(VARIANT original adapted)
   set(PARTICLE_DRAW_DIR "${PARTICLE_DRAW_REF}/${VARIANT}")
   add_custom_command(OUTPUT "${PARTICLE_DRAW_DIR}/pdraw_${VARIANT}_000.cpp" "${PARTICLE_DRAW_DIR}/pdraw_${VARIANT}_table.cpp" "${PARTICLE_DRAW_DIR}/pdraw_${VARIANT}_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_draw_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PARTICLE_DRAW_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_draw_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PARTICLE_DRAW_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
     COMMAND $<TARGET_FILE:bozo-recomp> "${PARTICLE_DRAW_DIR}/fixture.elf" "${PARTICLE_DRAW_DIR}" --prefix pdraw_${VARIANT} --symbol-prefix pdraw_${VARIANT}_ --files 1 --externals "${PARTICLE_DRAW_DIR}/externals.txt" --patches "${PARTICLE_DRAW_DIR}/patches.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_particle_draw_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
   target_sources(vp2s-bozo-particle-draws-check PRIVATE "${PARTICLE_DRAW_DIR}/pdraw_${VARIANT}_000.cpp" "${PARTICLE_DRAW_DIR}/pdraw_${VARIANT}_table.cpp")
@@ -390,7 +390,7 @@ add_test(NAME vp2s-bozo-modules COMMAND vp2s-bozo-modules-check)
 if(VP2S_BOZO_CODE)
   set(FIELD_FILL "${CMAKE_CURRENT_BINARY_DIR}/field-fill-reference")
   add_custom_command(OUTPUT "${FIELD_FILL}/field_fill_000.cpp" "${FIELD_FILL}/field_fill_table.cpp" "${FIELD_FILL}/field_fill_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_field_fill_fixture.py" "${VP2S_BOZO_DATA}/images/mod003.elf" "${FIELD_FILL}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_field_fill_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod003.elf" "${FIELD_FILL}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${FIELD_FILL}/fixture.elf" "${FIELD_FILL}" --prefix field_fill --symbol-prefix field_fill_
       --files 1 --externals "${FIELD_FILL}/externals.txt" --patches "${FIELD_FILL}/patches.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_field_fill_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod003.elf")
@@ -403,7 +403,7 @@ if(VP2S_BOZO_CODE)
   add_test(NAME vp2s-bozo-field-fill COMMAND vp2s-bozo-field-fill-check)
   set(RECORD_INIT "${CMAKE_CURRENT_BINARY_DIR}/record-init-reference")
   add_custom_command(OUTPUT "${RECORD_INIT}/record_init_000.cpp" "${RECORD_INIT}/record_init_table.cpp" "${RECORD_INIT}/record_init_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_record_init_fixture.py" "${VP2S_BOZO_DATA}/images/mod003.elf" "${RECORD_INIT}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_record_init_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod003.elf" "${RECORD_INIT}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${RECORD_INIT}/fixture.elf" "${RECORD_INIT}" --prefix record_init --symbol-prefix record_init_
       --files 1 --externals "${RECORD_INIT}/externals.txt" --patches "${RECORD_INIT}/patches.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_record_init_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod003.elf")
@@ -418,7 +418,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(WINDOW_DIR "${WINDOW_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${WINDOW_DIR}/window_${VARIANT}_000.cpp" "${WINDOW_DIR}/window_${VARIANT}_table.cpp" "${WINDOW_DIR}/window_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_window_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${WINDOW_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_window_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${WINDOW_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${WINDOW_DIR}/fixture.elf" "${WINDOW_DIR}" --prefix window_${VARIANT} --symbol-prefix window_${VARIANT}_
         --files 1 --externals "${WINDOW_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_window_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -456,7 +456,7 @@ if(VP2S_BOZO_CODE)
       set(DISPLAY_PATCH_ARGS --patches "${DISPLAY_DIR}/patches.txt")
     endif()
     add_custom_command(OUTPUT "${DISPLAY_DIR}/display_${VARIANT}_000.cpp" "${DISPLAY_DIR}/display_${VARIANT}_table.cpp" "${DISPLAY_DIR}/display_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_display_fixture.py" "${VP2S_BOZO_DATA}/images/main.elf" "${DISPLAY_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_display_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/main.elf" "${DISPLAY_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${DISPLAY_DIR}/fixture.elf" "${DISPLAY_DIR}" --prefix display_${VARIANT} --symbol-prefix display_${VARIANT}_
         --files 1 --externals "${DISPLAY_DIR}/externals.txt" ${DISPLAY_PATCH_ARGS} --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_display_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/main.elf")
@@ -477,7 +477,7 @@ if(VP2S_BOZO_CODE)
       set(MENU_CLEAR_PATCH_ARGS --patches "${MENU_CLEAR_DIR}/patches.txt")
     endif()
     add_custom_command(OUTPUT "${MENU_CLEAR_DIR}/menu_clear_${VARIANT}_000.cpp" "${MENU_CLEAR_DIR}/menu_clear_${VARIANT}_table.cpp" "${MENU_CLEAR_DIR}/menu_clear_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_menu_clear_fixture.py" "${VP2S_BOZO_DATA}/images/mod002.elf" "${MENU_CLEAR_DIR}" --build "${VP2S_BOZO_DATA}/.."
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_menu_clear_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod002.elf" "${MENU_CLEAR_DIR}" --build "${VP2S_BOZO_DATA}/.."
       COMMAND $<TARGET_FILE:bozo-recomp> "${MENU_CLEAR_DIR}/fixture.elf" "${MENU_CLEAR_DIR}" --prefix menu_clear_${VARIANT} --symbol-prefix menu_clear_${VARIANT}_
         --files 1 --externals "${MENU_CLEAR_DIR}/externals.txt" ${MENU_CLEAR_PATCH_ARGS} --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_menu_clear_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod002.elf")
@@ -497,7 +497,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(MEDIA_BUFFER_DIR "${MEDIA_BUFFER_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${MEDIA_BUFFER_DIR}/media_buffer_${VARIANT}_000.cpp" "${MEDIA_BUFFER_DIR}/media_buffer_${VARIANT}_table.cpp" "${MEDIA_BUFFER_DIR}/media_buffer_${VARIANT}_functions.h" "${MEDIA_BUFFER_DIR}/streams.bin" "${MEDIA_BUFFER_DIR}/pes.bin"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_media_buffer_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${MEDIA_BUFFER_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_media_buffer_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${MEDIA_BUFFER_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${MEDIA_BUFFER_DIR}/fixture.elf" "${MEDIA_BUFFER_DIR}" --prefix media_buffer_${VARIANT} --symbol-prefix media_buffer_${VARIANT}_
         --files 1 --externals "${MEDIA_BUFFER_DIR}/externals.txt" --patches "${MEDIA_BUFFER_DIR}/patches.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_media_buffer_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -513,7 +513,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(BUTTON_DIR "${BUTTON_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${BUTTON_DIR}/button_${VARIANT}_000.cpp" "${BUTTON_DIR}/button_${VARIANT}_table.cpp" "${BUTTON_DIR}/button_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_button_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${BUTTON_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_button_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${BUTTON_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${BUTTON_DIR}/fixture.elf" "${BUTTON_DIR}" --prefix button_${VARIANT} --symbol-prefix button_${VARIANT}_
         --files 1 --externals "${BUTTON_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_button_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -529,21 +529,21 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(UI_TEXT_DIR "${UI_TEXT_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${UI_TEXT_DIR}/ui_text_${VARIANT}_000.cpp" "${UI_TEXT_DIR}/ui_text_${VARIANT}_table.cpp" "${UI_TEXT_DIR}/ui_text_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_ui_text_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UI_TEXT_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_ui_text_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UI_TEXT_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${UI_TEXT_DIR}/fixture.elf" "${UI_TEXT_DIR}" --prefix ui_text_${VARIANT} --symbol-prefix ui_text_${VARIANT}_
         --files 1 --externals "${UI_TEXT_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_ui_text_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
     list(APPEND UI_TEXT_SOURCES "${UI_TEXT_DIR}/ui_text_${VARIANT}_000.cpp" "${UI_TEXT_DIR}/ui_text_${VARIANT}_table.cpp")
     set(UI_GLYPH_DIR "${UI_TEXT_REF}/glyph_${VARIANT}")
     add_custom_command(OUTPUT "${UI_GLYPH_DIR}/ui_glyph_${VARIANT}_000.cpp" "${UI_GLYPH_DIR}/ui_glyph_${VARIANT}_table.cpp" "${UI_GLYPH_DIR}/ui_glyph_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_ui_text_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UI_GLYPH_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT} --glyph
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_ui_text_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UI_GLYPH_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT} --glyph
       COMMAND $<TARGET_FILE:bozo-recomp> "${UI_GLYPH_DIR}/fixture.elf" "${UI_GLYPH_DIR}" --prefix ui_glyph_${VARIANT} --symbol-prefix ui_glyph_${VARIANT}_
         --files 1 --externals "${UI_GLYPH_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_ui_text_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
     list(APPEND UI_TEXT_SOURCES "${UI_GLYPH_DIR}/ui_glyph_${VARIANT}_000.cpp" "${UI_GLYPH_DIR}/ui_glyph_${VARIANT}_table.cpp")
     set(UI_LAYER_DIR "${UI_TEXT_REF}/layer_${VARIANT}")
     add_custom_command(OUTPUT "${UI_LAYER_DIR}/ui_layer_${VARIANT}_000.cpp" "${UI_LAYER_DIR}/ui_layer_${VARIANT}_table.cpp" "${UI_LAYER_DIR}/ui_layer_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_ui_text_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UI_LAYER_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT} --layer
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_ui_text_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UI_LAYER_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT} --layer
       COMMAND $<TARGET_FILE:bozo-recomp> "${UI_LAYER_DIR}/fixture.elf" "${UI_LAYER_DIR}" --prefix ui_layer_${VARIANT} --symbol-prefix ui_layer_${VARIANT}_
         --files 1 --externals "${UI_LAYER_DIR}/externals.txt" --patches "${UI_LAYER_DIR}/patches.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_ui_text_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -561,7 +561,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(TRIG_DIR "${TRIG_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${TRIG_DIR}/trig_${VARIANT}_000.cpp" "${TRIG_DIR}/trig_${VARIANT}_table.cpp" "${TRIG_DIR}/trig_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_trig_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${TRIG_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_trig_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${TRIG_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${TRIG_DIR}/fixture.elf" "${TRIG_DIR}" --prefix trig_${VARIANT} --symbol-prefix trig_${VARIANT}_
         --files 1 --externals "${TRIG_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_trig_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -579,7 +579,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(PARTICLES_DIR "${PARTICLES_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${PARTICLES_DIR}/particles_${VARIANT}_000.cpp" "${PARTICLES_DIR}/particles_${VARIANT}_table.cpp" "${PARTICLES_DIR}/particles_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particles_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PARTICLES_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particles_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PARTICLES_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${PARTICLES_DIR}/fixture.elf" "${PARTICLES_DIR}" --prefix particles_${VARIANT} --symbol-prefix particles_${VARIANT}_
         --files 1 --externals "${PARTICLES_DIR}/externals.txt" --patches "${PARTICLES_DIR}/patches.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_particles_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -596,7 +596,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(PARTICLE_MOTION_DIR "${PARTICLE_MOTION_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${PARTICLE_MOTION_DIR}/particle_motion_${VARIANT}_000.cpp" "${PARTICLE_MOTION_DIR}/particle_motion_${VARIANT}_table.cpp" "${PARTICLE_MOTION_DIR}/particle_motion_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_motion_fixture.py" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PARTICLE_MOTION_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_motion_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PARTICLE_MOTION_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${PARTICLE_MOTION_DIR}/fixture.elf" "${PARTICLE_MOTION_DIR}" --prefix particle_motion_${VARIANT} --symbol-prefix particle_motion_${VARIANT}_
         --files 1 --externals "${PARTICLE_MOTION_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_particle_motion_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod003.elf")
@@ -614,7 +614,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(PARTICLE_MOTION2_DIR "${PARTICLE_MOTION2_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${PARTICLE_MOTION2_DIR}/particle_motion2_${VARIANT}_000.cpp" "${PARTICLE_MOTION2_DIR}/particle_motion2_${VARIANT}_table.cpp" "${PARTICLE_MOTION2_DIR}/particle_motion2_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_motion_fixture.py" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PARTICLE_MOTION2_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT} --start 0x408620 --end 0x408d68
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_motion_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PARTICLE_MOTION2_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT} --start 0x408620 --end 0x408d68
       COMMAND $<TARGET_FILE:bozo-recomp> "${PARTICLE_MOTION2_DIR}/fixture.elf" "${PARTICLE_MOTION2_DIR}" --prefix particle_motion2_${VARIANT} --symbol-prefix particle_motion2_${VARIANT}_
         --files 1 --externals "${PARTICLE_MOTION2_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_particle_motion_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod003.elf")
@@ -631,7 +631,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(PARTICLE_PHYSICS_DIR "${PARTICLE_PHYSICS_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${PARTICLE_PHYSICS_DIR}/particle_physics_${VARIANT}_000.cpp" "${PARTICLE_PHYSICS_DIR}/particle_physics_${VARIANT}_table.cpp" "${PARTICLE_PHYSICS_DIR}/particle_physics_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_physics_fixture.py" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PARTICLE_PHYSICS_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_physics_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PARTICLE_PHYSICS_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${PARTICLE_PHYSICS_DIR}/fixture.elf" "${PARTICLE_PHYSICS_DIR}" --prefix particle_physics_${VARIANT} --symbol-prefix particle_physics_${VARIANT}_
         --files 1 --externals "${PARTICLE_PHYSICS_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_particle_physics_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod003.elf")
@@ -648,7 +648,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(WORLD_DIR "${WORLD_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${WORLD_DIR}/world_${VARIANT}_000.cpp" "${WORLD_DIR}/world_${VARIANT}_table.cpp" "${WORLD_DIR}/world_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_world_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${WORLD_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_world_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${WORLD_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${WORLD_DIR}/fixture.elf" "${WORLD_DIR}" --prefix world_${VARIANT} --symbol-prefix world_${VARIANT}_
         --files 1 --externals "${WORLD_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_world_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -670,7 +670,7 @@ if(VP2S_BOZO_CODE)
       set(PERFORMANCE_PATCH_ARGS --patches "${PERFORMANCE_DIR}/patches.txt")
     endif()
     add_custom_command(OUTPUT "${PERFORMANCE_DIR}/performance_${VARIANT}_000.cpp" "${PERFORMANCE_DIR}/performance_${VARIANT}_table.cpp" "${PERFORMANCE_DIR}/performance_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_performance_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PERFORMANCE_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_performance_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PERFORMANCE_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${PERFORMANCE_DIR}/fixture.elf" "${PERFORMANCE_DIR}" --prefix performance_${VARIANT} --symbol-prefix performance_${VARIANT}_
         --files 1 --externals "${PERFORMANCE_DIR}/externals.txt" ${PERFORMANCE_PATCH_ARGS} --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_performance_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -699,7 +699,7 @@ if(VP2S_BOZO_CODE)
         set(FONT_PATCH_ARGS --patches "${FONT_DIR}/patches.txt")
       endif()
       add_custom_command(OUTPUT "${FONT_DIR}/font_${KIND}_${VARIANT}_000.cpp" "${FONT_DIR}/font_${KIND}_${VARIANT}_table.cpp" "${FONT_DIR}/font_${KIND}_${VARIANT}_functions.h"
-        COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_font_fixture.py" "${VP2S_BOZO_DATA}/images/${FONT_IMAGE}.elf" "${FONT_DIR}" --build "${VP2S_BOZO_DATA}/.." --kind ${KIND} --variant ${VARIANT}
+        COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_font_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/${FONT_IMAGE}.elf" "${FONT_DIR}" --build "${VP2S_BOZO_DATA}/.." --kind ${KIND} --variant ${VARIANT}
         COMMAND $<TARGET_FILE:bozo-recomp> "${FONT_DIR}/fixture.elf" "${FONT_DIR}" --prefix font_${KIND}_${VARIANT} --symbol-prefix font_${KIND}_${VARIANT}_
           --files 1 --externals "${FONT_DIR}/externals.txt" ${FONT_PATCH_ARGS} --no-comments
         DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_font_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/${FONT_IMAGE}.elf")
@@ -722,7 +722,7 @@ if(VP2S_BOZO_CODE)
       set(COMPOSITION_PATCH_ARGS --patches "${COMPOSITION_DIR}/patches.txt")
     endif()
     add_custom_command(OUTPUT "${COMPOSITION_DIR}/composition_${VARIANT}_000.cpp" "${COMPOSITION_DIR}/composition_${VARIANT}_table.cpp" "${COMPOSITION_DIR}/composition_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_composition_fixture.py" "${VP2S_BOZO_DATA}/images/main.elf" "${COMPOSITION_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_composition_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/main.elf" "${COMPOSITION_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${COMPOSITION_DIR}/fixture.elf" "${COMPOSITION_DIR}" --prefix composition_${VARIANT} --symbol-prefix composition_${VARIANT}_
         --files 1 --externals "${COMPOSITION_DIR}/externals.txt" ${COMPOSITION_PATCH_ARGS} --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_composition_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/main.elf")
@@ -739,7 +739,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(ASSETS_DIR "${ASSETS_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${ASSETS_DIR}/assets_${VARIANT}_000.cpp" "${ASSETS_DIR}/assets_${VARIANT}_table.cpp" "${ASSETS_DIR}/assets_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_assets_fixture.py" "${VP2S_BOZO_DATA}/images/main.elf" "${ASSETS_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_assets_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/main.elf" "${ASSETS_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${ASSETS_DIR}/fixture.elf" "${ASSETS_DIR}" --prefix assets_${VARIANT} --symbol-prefix assets_${VARIANT}_
         --files 1 --externals "${ASSETS_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_assets_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/main.elf")
@@ -756,7 +756,7 @@ if(VP2S_BOZO_CODE)
     set(TEXTURE_DIR "${TEXTURE_REF}/${VARIANT}")
     set(TEXTURE_PATCH_ARGS --patches "${TEXTURE_DIR}/patches.txt")
     add_custom_command(OUTPUT "${TEXTURE_DIR}/texture_${VARIANT}_000.cpp" "${TEXTURE_DIR}/texture_${VARIANT}_table.cpp" "${TEXTURE_DIR}/texture_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_texture_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${TEXTURE_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_texture_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${TEXTURE_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${TEXTURE_DIR}/fixture.elf" "${TEXTURE_DIR}" --prefix texture_${VARIANT} --symbol-prefix texture_${VARIANT}_
         --files 1 --externals "${TEXTURE_DIR}/externals.txt" ${TEXTURE_PATCH_ARGS} --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_texture_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -780,7 +780,7 @@ if(VP2S_BOZO_CODE)
       set(RESOURCE_DIR "${RESOURCE_REF}/${KIND}/${VARIANT}")
       set(RESOURCE_PREFIX resource_${KIND}_${VARIANT})
       add_custom_command(OUTPUT "${RESOURCE_DIR}/${RESOURCE_PREFIX}_000.cpp" "${RESOURCE_DIR}/${RESOURCE_PREFIX}_table.cpp" "${RESOURCE_DIR}/${RESOURCE_PREFIX}_functions.h"
-        COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_resource_fixture.py" "${VP2S_BOZO_DATA}/images/${RESOURCE_IMAGE}.elf" "${RESOURCE_DIR}" --build "${VP2S_BOZO_DATA}/.." --kind ${KIND} --variant ${VARIANT}
+        COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_resource_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/${RESOURCE_IMAGE}.elf" "${RESOURCE_DIR}" --build "${VP2S_BOZO_DATA}/.." --kind ${KIND} --variant ${VARIANT}
         COMMAND $<TARGET_FILE:bozo-recomp> "${RESOURCE_DIR}/fixture.elf" "${RESOURCE_DIR}" --prefix ${RESOURCE_PREFIX} --symbol-prefix ${RESOURCE_PREFIX}_
           --files 1 --externals "${RESOURCE_DIR}/externals.txt" --patches "${RESOURCE_DIR}/patches.txt" --no-comments
         DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_resource_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/${RESOURCE_IMAGE}.elf")
@@ -800,7 +800,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT reference adapted)
     set(BONES_DIR "${BONES_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${BONES_DIR}/bones_${VARIANT}_000.cpp" "${BONES_DIR}/bones_${VARIANT}_table.cpp" "${BONES_DIR}/bones_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_bones_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${BONES_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_bones_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${BONES_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${BONES_DIR}/fixture.elf" "${BONES_DIR}" --prefix bones_${VARIANT} --symbol-prefix bones_${VARIANT}_ --files 1 --externals "${BONES_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_bones_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${VP2S_BOZO_DATA}/images/mod003.elf")
     list(APPEND BONES_SOURCES "${BONES_DIR}/bones_${VARIANT}_000.cpp" "${BONES_DIR}/bones_${VARIANT}_table.cpp")
@@ -816,7 +816,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT reference adapted)
     set(HEIGHT_DIR "${HEIGHT_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${HEIGHT_DIR}/height_${VARIANT}_000.cpp" "${HEIGHT_DIR}/height_${VARIANT}_table.cpp" "${HEIGHT_DIR}/height_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_height_fixture.py" "${VP2S_BOZO_DATA}/images/mod003.elf" "${HEIGHT_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_height_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod003.elf" "${HEIGHT_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${HEIGHT_DIR}/fixture.elf" "${HEIGHT_DIR}" --prefix height_${VARIANT} --symbol-prefix height_${VARIANT}_ --files 1 --externals "${HEIGHT_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_height_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod003.elf")
     list(APPEND HEIGHT_SOURCES "${HEIGHT_DIR}/height_${VARIANT}_000.cpp" "${HEIGHT_DIR}/height_${VARIANT}_table.cpp")
@@ -824,7 +824,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT reference adapted)
     set(TERRAIN_DIR "${HEIGHT_REF}/terrain/${VARIANT}")
     add_custom_command(OUTPUT "${TERRAIN_DIR}/terrain_${VARIANT}_000.cpp" "${TERRAIN_DIR}/terrain_${VARIANT}_table.cpp" "${TERRAIN_DIR}/terrain_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_terrain_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${TERRAIN_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_terrain_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${TERRAIN_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${TERRAIN_DIR}/fixture.elf" "${TERRAIN_DIR}" --prefix terrain_${VARIANT} --symbol-prefix terrain_${VARIANT}_ --files 1 --externals "${TERRAIN_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_terrain_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
     list(APPEND HEIGHT_SOURCES "${TERRAIN_DIR}/terrain_${VARIANT}_000.cpp" "${TERRAIN_DIR}/terrain_${VARIANT}_table.cpp")
@@ -833,7 +833,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT reference adapted)
     set(QUERY_DIR "${HEIGHT_REF}/query/${VARIANT}")
     add_custom_command(OUTPUT "${QUERY_DIR}/query_${VARIANT}_000.cpp" "${QUERY_DIR}/query_${VARIANT}_table.cpp" "${QUERY_DIR}/query_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_query_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${QUERY_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_query_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${QUERY_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${QUERY_DIR}/fixture.elf" "${QUERY_DIR}" --prefix query_${VARIANT} --symbol-prefix query_${VARIANT}_ --files 1 --externals "${QUERY_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_query_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
     list(APPEND HEIGHT_SOURCES "${QUERY_DIR}/query_${VARIANT}_000.cpp" "${QUERY_DIR}/query_${VARIANT}_table.cpp")
@@ -849,7 +849,7 @@ if(VP2S_BOZO_CODE)
   add_test(NAME vp2s-bozo-height-bounds COMMAND vp2s-bozo-height-check)
   set(STRING_REF "${CMAKE_CURRENT_BINARY_DIR}/string-reference")
   add_custom_command(OUTPUT "${STRING_REF}/string_000.cpp" "${STRING_REF}/string_table.cpp" "${STRING_REF}/string_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_string_fixture.py" "${VP2S_BOZO_DATA}/../elf/main.elf" "${STRING_REF}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_string_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/../elf/main.elf" "${STRING_REF}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${STRING_REF}/fixture.elf" "${STRING_REF}" --prefix string --symbol-prefix string_ --files 1 --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_string_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/../elf/main.elf")
   add_executable(vp2s-bozo-string-check "${VP2S_ROOT}/tests/bozo_string_main.cpp" "${STRING_REF}/string_000.cpp" "${STRING_REF}/string_table.cpp")
@@ -872,7 +872,7 @@ if(VP2S_BOZO_CODE)
       set(SCREEN_DIR "${SCREEN_RECT_REF}/${KIND}/${VARIANT}")
       set(SCREEN_PREFIX "rect_${KIND}_${VARIANT}")
       add_custom_command(OUTPUT "${SCREEN_DIR}/${SCREEN_PREFIX}_000.cpp" "${SCREEN_DIR}/${SCREEN_PREFIX}_table.cpp" "${SCREEN_DIR}/${SCREEN_PREFIX}_functions.h"
-        COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_screen_rect_fixture.py" "${VP2S_BOZO_DATA}/images/${SCREEN_IMAGE}.elf" "${SCREEN_DIR}" --build "${VP2S_BOZO_DATA}/.." --kind ${KIND} --variant ${VARIANT}
+        COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_screen_rect_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/${SCREEN_IMAGE}.elf" "${SCREEN_DIR}" --build "${VP2S_BOZO_DATA}/.." --kind ${KIND} --variant ${VARIANT}
         COMMAND $<TARGET_FILE:bozo-recomp> "${SCREEN_DIR}/fixture.elf" "${SCREEN_DIR}" --prefix ${SCREEN_PREFIX} --symbol-prefix ${SCREEN_PREFIX}_
           --files 1 --externals "${SCREEN_DIR}/externals.txt" --patches "${SCREEN_DIR}/patches.txt" --no-comments
         DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_screen_rect_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/${SCREEN_IMAGE}.elf")
@@ -909,7 +909,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(MATH_DIR "${MATH_REF}/${VARIANT}")
     add_custom_command(OUTPUT "${MATH_DIR}/math_${VARIANT}_000.cpp" "${MATH_DIR}/math_${VARIANT}_table.cpp" "${MATH_DIR}/math_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_math_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${MATH_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_math_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${MATH_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${MATH_DIR}/fixture.elf" "${MATH_DIR}" --prefix math_${VARIANT} --symbol-prefix math_${VARIANT}_
         --files 1 --externals "${MATH_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_math_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -926,7 +926,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(DISTANCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/field-distance-reference/${VARIANT}")
     add_custom_command(OUTPUT "${DISTANCE_DIR}/distance_${VARIANT}_000.cpp" "${DISTANCE_DIR}/distance_${VARIANT}_table.cpp" "${DISTANCE_DIR}/distance_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_field_distance_fixture.py" "${VP2S_BOZO_DATA}/images/mod003.elf" "${DISTANCE_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_field_distance_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod003.elf" "${DISTANCE_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${DISTANCE_DIR}/fixture.elf" "${DISTANCE_DIR}" --prefix distance_${VARIANT} --symbol-prefix distance_${VARIANT}_ --files 1 --externals "${DISTANCE_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_field_distance_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod003.elf")
     list(APPEND DISTANCE_SOURCES "${DISTANCE_DIR}/distance_${VARIANT}_000.cpp" "${DISTANCE_DIR}/distance_${VARIANT}_table.cpp")
@@ -944,7 +944,7 @@ if(VP2S_BOZO_CODE)
     set(COPY_DIR "${CMAKE_CURRENT_BINARY_DIR}/frame-copy-reference/${VARIANT}")
     add_custom_command(OUTPUT "${COPY_DIR}/copy_${VARIANT}_000.cpp" "${COPY_DIR}/copy_${VARIANT}_table.cpp" "${COPY_DIR}/copy_${VARIANT}_functions.h"
       "${COPY_DIR}/copy_helpers_${VARIANT}_000.cpp" "${COPY_DIR}/copy_helpers_${VARIANT}_table.cpp" "${COPY_DIR}/copy_helpers_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_frame_copy_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${COPY_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_frame_copy_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${COPY_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${COPY_DIR}/fixture.elf" "${COPY_DIR}" --prefix copy_${VARIANT} --symbol-prefix copy_${VARIANT}_ --files 1 --externals "${COPY_DIR}/externals.txt" --patches "${COPY_DIR}/patches.txt" --no-comments
       COMMAND $<TARGET_FILE:bozo-recomp> "${COPY_DIR}/helpers.elf" "${COPY_DIR}" --prefix copy_helpers_${VARIANT} --symbol-prefix copy_helpers_${VARIANT}_ --files 1 --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_frame_copy_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${VP2S_BOZO_DATA}/images/main.elf")
@@ -961,7 +961,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(DOF_MATRIX_DIR "${CMAKE_CURRENT_BINARY_DIR}/dof-matrix-reference/${VARIANT}")
     add_custom_command(OUTPUT "${DOF_MATRIX_DIR}/dof_matrix_${VARIANT}_000.cpp" "${DOF_MATRIX_DIR}/dof_matrix_${VARIANT}_table.cpp" "${DOF_MATRIX_DIR}/dof_matrix_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_dof_matrix_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${DOF_MATRIX_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_dof_matrix_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${DOF_MATRIX_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${DOF_MATRIX_DIR}/fixture.elf" "${DOF_MATRIX_DIR}" --prefix dof_matrix_${VARIANT} --symbol-prefix dof_matrix_${VARIANT}_ --files 1 --externals "${DOF_MATRIX_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_dof_matrix_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
     list(APPEND DOF_MATRIX_SOURCES "${DOF_MATRIX_DIR}/dof_matrix_${VARIANT}_000.cpp" "${DOF_MATRIX_DIR}/dof_matrix_${VARIANT}_table.cpp")
@@ -976,7 +976,7 @@ if(VP2S_BOZO_CODE)
   add_test(NAME vp2s-bozo-dof-matrix COMMAND vp2s-bozo-dof-matrix-check)
   set(PRECACHE_DIR "${CMAKE_CURRENT_BINARY_DIR}/precache-reference")
   add_custom_command(OUTPUT "${PRECACHE_DIR}/precache_000.cpp" "${PRECACHE_DIR}/precache_table.cpp" "${PRECACHE_DIR}/precache_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_precache_fixture.py" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PRECACHE_DIR}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_precache_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PRECACHE_DIR}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${PRECACHE_DIR}/fixture.elf" "${PRECACHE_DIR}" --prefix precache --symbol-prefix precache_ --files 1 --externals "${PRECACHE_DIR}/externals.txt" --patches "${PRECACHE_DIR}/patches.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_precache_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod003.elf")
   add_executable(vp2s-bozo-precache-check "${VP2S_ROOT}/tests/bozo_precache_main.cpp" "${PRECACHE_DIR}/precache_000.cpp" "${PRECACHE_DIR}/precache_table.cpp")
@@ -988,7 +988,7 @@ if(VP2S_BOZO_CODE)
   add_test(NAME vp2s-bozo-precache COMMAND vp2s-bozo-precache-check)
   set(INVERSE_PIVOT_DIR "${CMAKE_CURRENT_BINARY_DIR}/inverse-pivot-reference")
   add_custom_command(OUTPUT "${INVERSE_PIVOT_DIR}/inverse_pivot_000.cpp" "${INVERSE_PIVOT_DIR}/inverse_pivot_table.cpp" "${INVERSE_PIVOT_DIR}/inverse_pivot_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_inverse_pivot_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${INVERSE_PIVOT_DIR}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_inverse_pivot_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${INVERSE_PIVOT_DIR}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${INVERSE_PIVOT_DIR}/fixture.elf" "${INVERSE_PIVOT_DIR}" --prefix inverse_pivot --symbol-prefix inverse_pivot_ --files 1 --externals "${INVERSE_PIVOT_DIR}/externals.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_inverse_pivot_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
   add_executable(vp2s-bozo-inverse-pivot-check "${VP2S_ROOT}/tests/bozo_inverse_pivot_main.cpp" "${INVERSE_PIVOT_DIR}/inverse_pivot_000.cpp" "${INVERSE_PIVOT_DIR}/inverse_pivot_table.cpp")
@@ -1001,7 +1001,7 @@ if(VP2S_BOZO_CODE)
   set(UPDATE_POINT_DIR "${CMAKE_CURRENT_BINARY_DIR}/update-point-reference")
   set(PARTICLE_LIGHTING_DIR "${CMAKE_CURRENT_BINARY_DIR}/particle-lighting-reference")
   add_custom_command(OUTPUT "${PARTICLE_LIGHTING_DIR}/particle_lighting_000.cpp" "${PARTICLE_LIGHTING_DIR}/particle_lighting_table.cpp" "${PARTICLE_LIGHTING_DIR}/particle_lighting_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_lighting_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PARTICLE_LIGHTING_DIR}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_lighting_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${PARTICLE_LIGHTING_DIR}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${PARTICLE_LIGHTING_DIR}/fixture.elf" "${PARTICLE_LIGHTING_DIR}" --prefix particle_lighting --symbol-prefix particle_lighting_ --files 1 --externals "${PARTICLE_LIGHTING_DIR}/externals.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_particle_lighting_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
   add_executable(vp2s-bozo-particle-lighting-check "${VP2S_ROOT}/tests/bozo_particle_lighting_main.cpp" "${PARTICLE_LIGHTING_DIR}/particle_lighting_000.cpp" "${PARTICLE_LIGHTING_DIR}/particle_lighting_table.cpp")
@@ -1013,7 +1013,7 @@ if(VP2S_BOZO_CODE)
   add_test(NAME vp2s-bozo-particle-lighting COMMAND vp2s-bozo-particle-lighting-check)
   set(FACING_DIR "${CMAKE_CURRENT_BINARY_DIR}/facing-reference")
   add_custom_command(OUTPUT "${FACING_DIR}/facing_000.cpp" "${FACING_DIR}/facing_table.cpp" "${FACING_DIR}/facing_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_facing_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${FACING_DIR}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_facing_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${FACING_DIR}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${FACING_DIR}/fixture.elf" "${FACING_DIR}" --prefix facing --symbol-prefix facing_ --files 1 --externals "${FACING_DIR}/externals.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_facing_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
   add_executable(vp2s-bozo-facing-check "${VP2S_ROOT}/tests/bozo_facing_main.cpp" "${FACING_DIR}/facing_000.cpp" "${FACING_DIR}/facing_table.cpp")
@@ -1025,7 +1025,7 @@ if(VP2S_BOZO_CODE)
   add_test(NAME vp2s-bozo-facing COMMAND vp2s-bozo-facing-check)
   set(PARTICLE_CALLBACK_DIR "${CMAKE_CURRENT_BINARY_DIR}/particle-callback-reference")
   add_custom_command(OUTPUT "${PARTICLE_CALLBACK_DIR}/particle_callback_000.cpp" "${PARTICLE_CALLBACK_DIR}/particle_callback_table.cpp" "${PARTICLE_CALLBACK_DIR}/particle_callback_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_callback_fixture.py" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PARTICLE_CALLBACK_DIR}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_particle_callback_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod003.elf" "${PARTICLE_CALLBACK_DIR}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${PARTICLE_CALLBACK_DIR}/fixture.elf" "${PARTICLE_CALLBACK_DIR}" --prefix particle_callback --symbol-prefix particle_callback_ --files 1 --externals "${PARTICLE_CALLBACK_DIR}/externals.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_particle_callback_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod003.elf")
   add_executable(vp2s-bozo-particle-callback-check "${VP2S_ROOT}/tests/bozo_particle_callback_main.cpp" "${PARTICLE_CALLBACK_DIR}/particle_callback_000.cpp" "${PARTICLE_CALLBACK_DIR}/particle_callback_table.cpp")
@@ -1036,7 +1036,7 @@ if(VP2S_BOZO_CODE)
   endif()
   add_test(NAME vp2s-bozo-particle-callback COMMAND vp2s-bozo-particle-callback-check)
   add_custom_command(OUTPUT "${UPDATE_POINT_DIR}/update_point_000.cpp" "${UPDATE_POINT_DIR}/update_point_table.cpp" "${UPDATE_POINT_DIR}/update_point_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_update_point_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UPDATE_POINT_DIR}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_update_point_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UPDATE_POINT_DIR}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${UPDATE_POINT_DIR}/fixture.elf" "${UPDATE_POINT_DIR}" --prefix update_point --symbol-prefix update_point_ --files 1 --externals "${UPDATE_POINT_DIR}/externals.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_update_point_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
   add_executable(vp2s-bozo-update-point-check "${VP2S_ROOT}/tests/bozo_update_point_main.cpp" "${UPDATE_POINT_DIR}/update_point_000.cpp" "${UPDATE_POINT_DIR}/update_point_table.cpp")
@@ -1048,7 +1048,7 @@ if(VP2S_BOZO_CODE)
   add_test(NAME vp2s-bozo-update-point COMMAND vp2s-bozo-update-point-check)
   set(QUERY_POINT_DIR "${CMAKE_CURRENT_BINARY_DIR}/query-point-reference")
   add_custom_command(OUTPUT "${QUERY_POINT_DIR}/query_point_000.cpp" "${QUERY_POINT_DIR}/query_point_table.cpp" "${QUERY_POINT_DIR}/query_point_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_query_point_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${QUERY_POINT_DIR}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_query_point_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${QUERY_POINT_DIR}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${QUERY_POINT_DIR}/fixture.elf" "${QUERY_POINT_DIR}" --prefix query_point --symbol-prefix query_point_ --files 1 --externals "${QUERY_POINT_DIR}/externals.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_query_point_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
   add_executable(vp2s-bozo-query-point-check "${VP2S_ROOT}/tests/bozo_query_point_main.cpp" "${QUERY_POINT_DIR}/query_point_000.cpp" "${QUERY_POINT_DIR}/query_point_table.cpp")
@@ -1060,7 +1060,7 @@ if(VP2S_BOZO_CODE)
   add_test(NAME vp2s-bozo-query-point COMMAND vp2s-bozo-query-point-check)
   set(UPDATE_LINEAR_DIR "${CMAKE_CURRENT_BINARY_DIR}/update-linear-reference")
   add_custom_command(OUTPUT "${UPDATE_LINEAR_DIR}/update_linear_000.cpp" "${UPDATE_LINEAR_DIR}/update_linear_table.cpp" "${UPDATE_LINEAR_DIR}/update_linear_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_update_linear_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UPDATE_LINEAR_DIR}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_update_linear_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${UPDATE_LINEAR_DIR}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${UPDATE_LINEAR_DIR}/fixture.elf" "${UPDATE_LINEAR_DIR}" --prefix update_linear --symbol-prefix update_linear_ --files 1 --externals "${UPDATE_LINEAR_DIR}/externals.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_update_linear_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
   add_executable(vp2s-bozo-update-linear-check "${VP2S_ROOT}/tests/bozo_update_linear_main.cpp" "${UPDATE_LINEAR_DIR}/update_linear_000.cpp" "${UPDATE_LINEAR_DIR}/update_linear_table.cpp")
@@ -1073,7 +1073,7 @@ if(VP2S_BOZO_CODE)
   foreach(VARIANT original adapted)
     set(HERMITE_DIR "${CMAKE_CURRENT_BINARY_DIR}/hermite-reference/${VARIANT}")
     add_custom_command(OUTPUT "${HERMITE_DIR}/hermite_${VARIANT}_000.cpp" "${HERMITE_DIR}/hermite_${VARIANT}_table.cpp" "${HERMITE_DIR}/hermite_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_hermite_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${HERMITE_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_hermite_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${HERMITE_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${HERMITE_DIR}/fixture.elf" "${HERMITE_DIR}" --prefix hermite_${VARIANT} --symbol-prefix hermite_${VARIANT}_ --files 1 --externals "${HERMITE_DIR}/externals.txt" --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_hermite_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
     list(APPEND HERMITE_SOURCES "${HERMITE_DIR}/hermite_${VARIANT}_000.cpp" "${HERMITE_DIR}/hermite_${VARIANT}_table.cpp")
@@ -1091,7 +1091,7 @@ if(VP2S_BOZO_CODE)
     set(INSTALL_DIR "${INSTALL_REF}/${VARIANT}")
     set(INSTALL_PATCH_ARGS --patches "${INSTALL_DIR}/patches.txt")
     add_custom_command(OUTPUT "${INSTALL_DIR}/install_${VARIANT}_000.cpp" "${INSTALL_DIR}/install_${VARIANT}_table.cpp" "${INSTALL_DIR}/install_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_graphics_fixture.py" "${VP2S_BOZO_DATA}/images/mod001.elf" "${INSTALL_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_graphics_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/mod001.elf" "${INSTALL_DIR}" --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${INSTALL_DIR}/fixture.elf" "${INSTALL_DIR}" --prefix install_${VARIANT} --symbol-prefix install_${VARIANT}_
         --files 1 --externals "${INSTALL_DIR}/externals.txt" ${INSTALL_PATCH_ARGS} --no-comments
       DEPENDS bozo-recomp "${VP2S_ROOT}/tools/vp2_bozo_graphics_fixture.py" "${VP2S_ROOT}/tools/vp2_bozo_kernel.py" "${VP2S_BOZO_DATA}/images/mod001.elf")
@@ -1112,7 +1112,7 @@ if(VP2S_BOZO_CODE)
       set(FRAME_PATCH_ARGS --patches "${FRAME_DIR}/patches.txt")
     endif()
     add_custom_command(OUTPUT "${FRAME_DIR}/frame_${VARIANT}_000.cpp" "${FRAME_DIR}/frame_${VARIANT}_table.cpp" "${FRAME_DIR}/frame_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_frame_fixture.py" "${VP2S_BOZO_DATA}/images/main.elf" "${FRAME_DIR}"
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_frame_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/main.elf" "${FRAME_DIR}"
         --build "${VP2S_BOZO_DATA}/.." --variant ${VARIANT}
       COMMAND $<TARGET_FILE:bozo-recomp> "${FRAME_DIR}/fixture.elf" "${FRAME_DIR}" --prefix frame_${VARIANT} --symbol-prefix frame_${VARIANT}_
         --files 1 --externals "${FRAME_DIR}/externals.txt" ${FRAME_PATCH_ARGS} --no-comments
@@ -1236,7 +1236,7 @@ if(VP2S_BOZO_CODE)
   set(RECORD_REF "${CMAKE_CURRENT_BINARY_DIR}/timer-record-reference")
   add_custom_command(
     OUTPUT "${RECORD_REF}/timer_record_000.cpp" "${RECORD_REF}/timer_record_table.cpp" "${RECORD_REF}/timer_record_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_timer_record_fixture.py" "${VP2S_BOZO_DATA}/images/main.elf" "${RECORD_REF}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_timer_record_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/main.elf" "${RECORD_REF}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${RECORD_REF}/fixture.elf" "${RECORD_REF}" --prefix timer_record --symbol-prefix timer_record_
       --files 1 --externals "${RECORD_REF}/externals.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_BOZO_DATA}/images/main.elf" "${VP2S_ROOT}/tools/vp2_bozo_timer_record_fixture.py"
@@ -1258,7 +1258,7 @@ if(VP2S_BOZO_CODE)
     endif()
     add_custom_command(
       OUTPUT "${TIMING_DIR}/timing_${VARIANT}_000.cpp" "${TIMING_DIR}/timing_${VARIANT}_table.cpp" "${TIMING_DIR}/timing_${VARIANT}_functions.h"
-      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_timing_fixture.py" "${VP2S_BOZO_DATA}/images/main.elf" "${TIMING_DIR}" --build "${VP2S_BOZO_DATA}/.."
+      COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_timing_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/main.elf" "${TIMING_DIR}" --build "${VP2S_BOZO_DATA}/.."
       COMMAND $<TARGET_FILE:bozo-recomp> "${TIMING_DIR}/fixture.elf" "${TIMING_DIR}" --prefix timing_${VARIANT}
         --symbol-prefix timing_${VARIANT}_ --files 1 --externals "${TIMING_DIR}/externals.txt" ${TIMING_PATCH_ARGS} --no-comments
       DEPENDS bozo-recomp "${VP2S_BOZO_DATA}/images/main.elf" "${VP2S_ROOT}/tools/vp2_bozo_timing_fixture.py"
@@ -1275,7 +1275,7 @@ if(VP2S_BOZO_CODE)
   set(TIMER_REF "${CMAKE_CURRENT_BINARY_DIR}/timer-reference")
   add_custom_command(
     OUTPUT "${TIMER_REF}/timer_ref_000.cpp" "${TIMER_REF}/timer_ref_table.cpp" "${TIMER_REF}/timer_ref_functions.h"
-    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_timer_fixture.py" "${VP2S_BOZO_DATA}/images/main.elf" "${TIMER_REF}" --build "${VP2S_BOZO_DATA}/.."
+    COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_bozo_timer_fixture.py" --kernel-dir "${VP2S_ROOT}/tools" "${VP2S_BOZO_DATA}/images/main.elf" "${TIMER_REF}" --build "${VP2S_BOZO_DATA}/.."
     COMMAND $<TARGET_FILE:bozo-recomp> "${TIMER_REF}/fixture.elf" "${TIMER_REF}" --prefix timer_ref --symbol-prefix timer_original_
       --files 1 --externals "${TIMER_REF}/externals.txt" --no-comments
     DEPENDS bozo-recomp "${VP2S_BOZO_DATA}/images/main.elf" "${VP2S_ROOT}/tools/vp2_bozo_timer_fixture.py"

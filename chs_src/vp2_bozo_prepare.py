@@ -1,0 +1,614 @@
+"""Prepare VP2S USA ELF metadata for BozoEngine without changing load bytes.
+
+Inputs are the player's existing extracted ELFs and offline function/SDK maps.
+Generated ELFs, identities and reports must stay in an ignored build directory.
+"""
+import argparse
+import bisect
+import csv
+import hashlib
+import json
+import re
+import struct
+from pathlib import Path
+
+EH = struct.Struct('<16sHHIIIIIHHHHHH')
+PH = struct.Struct('<8I')
+SH = struct.Struct('<10I')
+SY = struct.Struct('<IIIBBH')
+
+
+def elf_parts(data):
+    if len(data) < EH.size:
+        raise ValueError('truncated ELF header')
+    h = list(EH.unpack_from(data))
+    if h[0][:7] != b'\x7fELF\x01\x01\x01' or h[2] != 8:
+        raise ValueError('expected little-endian ELF32 MIPS image')
+    if h[9] != PH.size or h[11] != SH.size:
+        raise ValueError('unexpected ELF table entry size')
+    segments = [PH.unpack_from(data, h[5] + i * PH.size) for i in range(h[10])]
+    sections = [list(SH.unpack_from(data, h[6] + i * SH.size)) for i in range(h[12])]
+    for s in segments:
+        if s[0] == 1 and (s[1] + s[4] > len(data) or s[4] > s[5]):
+            raise ValueError('invalid load segment')
+    return h, segments, sections
+
+
+def load_identity(data):
+    _, segments, _ = elf_parts(data)
+    return [(s[2], s[5], s[6], data[s[1]:s[1] + s[4]]) for s in segments if s[0] == 1]
+
+
+def inside(spans):
+    """Whether an address is in one of the spans (lo <= address < hi): sorted once, then a binary search each."""
+    merged=[]
+    for lo,hi in sorted(s for s in spans if s[0]<s[1]):
+        if merged and lo<=merged[-1][1]:merged[-1][1]=max(hi,merged[-1][1])
+        else:merged.append([lo,hi])
+    starts=[lo for lo,_ in merged]
+    def test(pc):
+        i=bisect.bisect_right(starts,pc)-1
+        return i>=0 and pc<merged[i][1]
+    return test
+
+
+def empty_stub_entries(data,rows):
+    """Empty methods (jr ra plus its delay slot) on a 16-byte boundary after zero padding or another function's return that no listed function
+    covers: the export omits them, and vtables built at run time reach them (the camp menu's Items page calls
+    mod001 30c470). Original bytes, exposed to static compilation."""
+    _,segments,_=elf_parts(data)
+    spans=[(int(r['Start'],16),int(r['End'],16)) for r in rows if r.get('Start') and r.get('End')]
+    covered=inside(spans)
+    entries=[]
+    for kind,offset,vaddr,_,size,*_ in segments:
+        if kind!=1:continue
+        for at in range(16,size-8,16):
+            word,=struct.unpack_from('<I',data,offset+at);before,=struct.unpack_from('<I',data,offset+at-4)
+            ended,=struct.unpack_from('<I',data,offset+at-8)   # the previous function's jr ra + delay slot (30c230)
+            if word==0x03e00008 and (before==0 or ended==0x03e00008) and not covered(vaddr+at):
+                entries.append(dict(Name=f'empty_method_{vaddr+at:08x}',Start=hex(vaddr+at),End=hex(vaddr+at+8)))
+    return entries
+
+def slot_call_entries(data,rows,targets):
+    """Calls the common images make to fixed addresses in an overlay slot (mod003 461138 calls 496110, the camp
+    menu's Items overlay mod020, whose export omits that function): each overlay that has a clean function start
+    there (16-byte aligned, after zero padding or another function's jr ra pair, no listed function covering it)
+    takes the call. A target meant for another overlay of the same slot lands mid-code here and is not taken."""
+    _,segments,_=elf_parts(data)
+    spans=[(int(r['Start'],16),int(r['End'],16)) for r in rows if r.get('Start') and r.get('End')]
+    covered=inside(spans)
+    entries=[]
+    for target in sorted(targets):
+        if target&15 or covered(target):continue
+        segment=next((s for s in segments if s[0]==1 and s[2]+16<=target<s[2]+s[4]),None)
+        if segment is None:continue
+        at=segment[1]+target-segment[2];word,before,ended=(struct.unpack_from('<I',data,at-k)[0] for k in (0,4,8))
+        if word and (before==0 or ended==0x03e00008):entries.append(target)
+    return entries
+
+def overlay_entries(name,data):
+    if not re.fullmatch(r'mod\d{3}',name):return []
+    header,segments,sections=elf_parts(data)
+    def span(lo,hi):
+        s=next(s for s in segments if s[0]==1 and s[2]<=lo<hi<=s[2]+s[4]);at=s[1]+lo-s[2]
+        return data[at:at+hi-lo]
+    if name=='mod001':
+        if hashlib.sha256(span(0x2074a0,0x2074e0)).hexdigest()!='8a33d27e0d348f0f84706afafb19ca1839e0f61cbfe381e2c008b894fa8f9973':
+            raise ValueError('USA empty child publication epilogue mismatch')
+        for lo,hi,expected in ((0x35da00,0x35e210,'6ac09bc2eb5fe751bb23ae2196b0e24c4d73746cd029ddafda13e89964de689d'),
+                               (0x35e210,0x35e27c,'533c7ed7bd90f5800abe3f640f3b43b9a2f98071b03661f247c828d1cded8dac')):
+            if hashlib.sha256(span(lo,hi)).hexdigest()!=expected:
+                raise ValueError('USA mod001 static initializer signature mismatch')
+        if hashlib.sha256(span(0x29e140,0x29e180)).hexdigest()!='61e74aea8ce56b5168befd42277ffed08f902d4747a05ae774f737a6940bfebe':
+            raise ValueError('USA graphics resource entry signature mismatch')
+        for lo,hi,expected in ((0x1e7ed0,0x1e8120,'cc7815a27c5eccf5056000fee64f2479d5f1869476c064b13d1a401e6c1f6ac0'),
+                               (0x1fad30,0x1fadb0,'561a27fd31e459ff8431f3d39f460bd7c71836e9cc63a3dcb556f0f793692c34')):
+            if hashlib.sha256(span(lo,hi)).hexdigest()!=expected:
+                raise ValueError('USA camera vtable method signature mismatch')
+        for lo,hi,expected in ((0x2ea210,0x2ea5b0,'9acbc29824eb4a1cfbfdf399f2d7f6399ad3ef27310e8ba77fb85918e233c7c5'),
+                               (0x35d160,0x35d184,'8212511960c6bcb9be11008e67446bae16e5fbf0f37a42af6b49ddcf9f329551')):
+            if hashlib.sha256(span(lo,hi)).hexdigest()!=expected:
+                raise ValueError('USA scalar UI transition jump-table signature mismatch')
+    # Constructor sections are authoritative static entry metadata, independent
+    # of whether the analysis export found every prologue. Never discover code
+    # from runtime bytes or skip these application initializers.
+    names_section=sections[header[13]]
+    names=data[names_section[4]:names_section[4]+names_section[5]]
+    targets=[]
+    for section in sections:
+        if names[section[0]:].split(b'\0')[0]!=b'.ctors':continue
+        if section[5]%4 or section[4]+section[5]>len(data):raise ValueError('invalid constructor section')
+        listed=[value[0] for value in struct.iter_unpack('<I',data[section[4]:section[4]+section[5]])]
+        # Trailing zeros end the list (mod028's terminator, mod027's section padding).
+        while listed and listed[-1]==0:listed.pop()
+        targets += listed
+    targets=sorted(set(targets));entries=[]
+    for lo in targets:
+        section=next((s for s in sections if s[2]&6==6 and s[3]<=lo<s[3]+s[5]),None)
+        if lo&3 or section is None:raise ValueError(f'{name}: constructor target {lo:x} outside explicit code')
+        hi=next((pc for pc in targets if pc>lo),section[3]+section[5]);hi=min(hi,section[3]+section[5])
+        entries.append(dict(Name=f'module_initializer_{lo:08x}',Start=hex(lo),End=hex(hi)))
+    if name=='mod001':
+        entries.append(dict(Name='resource_upload_0029e240',Start='0x29e140',End='0x29e174'))
+        # One scalar function, including all nine switch branches. The export
+        # ended at its computed jump and omitted the intervening branch bodies.
+        # Preserve original bytes; this only exposes them to static compilation.
+        entries.append(dict(Name='ui_transition_002ea350',Start='0x2ea210',End='0x2ea5b0'))
+        # Explicit methods referenced by the camera's original main-image
+        # vtable (guarded by game_entries). Tiny setters/getters were omitted
+        # by the analysis export; preserve their original CPU bodies.
+        bounds=[0x1e7ed0,0x1e7ee0,0x1e7f00,0x1e7f10,0x1e7f20,0x1e7f30,
+                0x1e7f40,0x1e7f60,0x1e7f80,0x1e7fa0,0x1e7fc0,0x1e7fe0,0x1e8000]
+        bounds += [0x1e80a0,0x1e80c0,0x1e80e0,0x1e8100,0x1e8120]
+        for lo,hi in zip(bounds,bounds[1:]):
+            if lo==0x1e8000:continue # existing exported methods cover this span
+            entries.append(dict(Name=f'camera_method_{lo:08x}',Start=hex(lo),End=hex(hi)))
+        for lo in range(0x1fad30,0x1fadb0,16):
+            entries.append(dict(Name=f'camera_accessor_{lo:08x}',Start=hex(lo),End=hex(lo+16)))
+    if name=='mod001':entries.append(dict(Name='native_empty_child_draw',Start='0x2074a0',End='0x2074e0'))
+    if name=='mod003':
+        if hashlib.sha256(span(0x3d8e50,0x3d8e90)).hexdigest()!='4454d251046ef12b7a8a0cadd5a69581834c4f4c4f19c2f586c2187eb1261675':
+            raise ValueError('USA native fade publication epilogue mismatch')
+        entries.append(dict(Name='native_flat_fade_draw',Start='0x3d8e50',End='0x3d8e90'))
+        # Four this-adjustment thunks (j method; addiu a0,a0,-k) reached through
+        # a vtable from mod001 246760; the analysis export omitted them.
+        # Original bytes only; each is exposed as its own tiny entry.
+        if hashlib.sha256(span(0x42fb70,0x42fbb0)).hexdigest()!='849bf94a291c344249db3a777327b88844648ad876a2a22f868d34ad495ab7be':
+            raise ValueError('USA adjustment thunk run mismatch')
+        for lo in range(0x42fb70,0x42fbb0,16):
+            entries.append(dict(Name=f'adjustment_thunk_{lo:08x}',Start=hex(lo),End=hex(lo+16)))
+        # Omitted virtual leaf getter (packs record fields; jr ra), reached from 3cdd74.
+        if hashlib.sha256(span(0x3d26e0,0x3d2708)).hexdigest()!='85c00c0b2f761810b3601ba167d0e2a6d19992d06dcf33344e69e443d07a1527':
+            raise ValueError('USA omitted getter 3cceb0 mismatch')
+        entries.append(dict(Name='virtual_getter_003cceb0',Start='0x3d26e0',End='0x3d2708'))
+        # Omitted deleting destructor (slot 8 of main's vtable 15dd20), reached
+        # from main 120480 when the town dialogue releases its object.
+        if hashlib.sha256(span(0x38c720,0x38c7c0)).hexdigest()!='f362d9502a43051a72ad27b14c49ccb6547ada707c252bc44311475223f76655':
+            raise ValueError('USA omitted destructor 386f60 mismatch')
+        entries.append(dict(Name='virtual_destructor_00386f60',Start='0x38c720',End='0x38c7c0'))
+        # Omitted leaf lookup (walks the 16-byte records at *(a0+600)+8 for key a1,
+        # -1 ends; returns the record or 0), reached from mod010 4906cc's event code.
+        if hashlib.sha256(span(0x3f2ae0,0x3f2b50)).hexdigest()!='61d87acc1951ab91c033812a0c55336f8fa52e6d0b53446c0033453bf3220899':
+            raise ValueError('USA omitted lookup 3ed310 mismatch')
+        entries.append(dict(Name='record_lookup_003ed310',Start='0x3f2ae0',End='0x3f2b50'))
+        # One scalar state machine with a 7-way computed jump (table 48d9c0).
+        # The export ended its first fragment at the jump and omitted case 0
+        # (443780..443800); expose the whole original function.
+        for lo,hi,expected in ((0x448920,0x448c70,'fbcbbe29a032d5dd74ab7e31e10f0f6b9c7af9682dcab82ca5d6e3853875e110'),
+                               (0x492a60,0x492a7c,'ff510095443f1af24f14cb859ca67ee7a986d26fd69c8a62eb367cc927e28e12')):
+            if hashlib.sha256(span(lo,hi)).hexdigest()!=expected:
+                raise ValueError('USA event state machine 443720 signature mismatch')
+        entries.append(dict(Name='event_state_00443720',Start='0x448920',End='0x448c70'))
+    if name=='mod010':
+        # Omitted virtual leaves 4949b0..494ab0, reached only through vtables
+        # built at run time (no static reference): empty, +4a0 setter, return 0,
+        # clear *t2, empty (4949f0: vtable +74, called by mod003 383de0 during
+        # the Rufus event), clear +2bc bit 6, empty, three-float zero test, return 0.
+        if hashlib.sha256(span(0x499a30,0x499b30)).hexdigest()!='d3376c1a470dcb5067358d7d4a3d6e781660be7b97e443b076de1b79637ee29c':
+            raise ValueError('USA mod010 virtual leaves 4949b0 mismatch')
+        for lo,hi in ((0x499a30,0x499a40),(0x499a40,0x499a50),(0x499a50,0x499a60),(0x499a60,0x499a70),(0x499a70,0x499a80),
+                      (0x499a80,0x499aa0),(0x499aa0,0x499ab0),(0x499ab0,0x499b20),(0x499b20,0x499b30)):
+            entries.append(dict(Name=f'virtual_leaf_{lo:08x}',Start=hex(lo),End=hex(hi)))
+    if name=='mod028':
+        # The screen lens's closing block 375c80 (called from its build 377180; native site 375d8c at its
+        # commit), which the export omitted.
+        if hashlib.sha256(span(0x37b580,0x37b6a4)).hexdigest()!='8c170c3166e9590d8025dc0535144ddfc3008e4da15dbfa19121878a46540d2d':
+            raise ValueError('USA screen lens restore 375c80 mismatch')
+        entries.append(dict(Name='lens_restore_00375c80',Start='0x37b580',End='0x37b6a4'))
+    return entries
+
+
+def static_call_targets(data,rows):
+    _,segments,sections=elf_parts(data)
+    spans=sorted((int(r['Start'],0),int(r['End'],0)) for r in rows
+                 if any(s[2]&6==6 and s[3]<=int(r['Start'],0)<int(r['End'],0)<=s[3]+s[5] for s in sections))
+    merged=[]
+    for lo,hi in spans:
+        if merged and lo<=merged[-1][1]:merged[-1][1]=max(hi,merged[-1][1])
+        else:merged.append([lo,hi])
+    targets=set()
+    for lo,hi in merged:
+        segment=next(s for s in segments if s[0]==1 and s[2]<=lo<hi<=s[2]+s[4])
+        for pc in range(lo,hi,4):
+            word=int.from_bytes(data[segment[1]+pc-segment[2]:segment[1]+pc-segment[2]+4],'little')
+            if word>>26 in (2,3):targets.add(((pc+4)&0xf0000000)|((word&0x3ffffff)<<2))
+    return targets
+
+
+def literal_vtable_targets(callers,table_image):
+    """Offline C++ method pointers, from literal vtable stores in admitted code.
+
+    A table must have the original two-zero RTTI header and start with two
+    method pointers into the input images' explicit code sections. Only a
+    literal stored at a nonnegative aligned object offset is considered (base
+    classes also have vptrs at nonzero offsets); arbitrary data words
+    and runtime RAM never seed code. Constant tracking stops at control flow.
+    """
+    _,table_segments,_=elf_parts(table_image)
+    code=[]
+    for data,_ in callers:
+        _,_,sections=elf_parts(data)
+        code.extend((s[3],s[3]+s[5]) for s in sections if s[2]&6==6 and s[5])
+    def executable(pointer):return pointer%4==0 and any(lo<=pointer<hi for lo,hi in code)
+    def table_at(pointer):
+        segment=next((s for s in table_segments if s[0]==1 and s[2]<=pointer< pointer+16<=s[2]+s[4]),None)
+        if segment is None:return []
+        at=segment[1]+pointer-segment[2];limit=segment[1]+segment[4]
+        if table_image[at:at+8]!=bytes(8):return []
+        first=struct.unpack_from('<2I',table_image,at+8)
+        if not all(executable(value) for value in first):return []
+        result=[]
+        for offset in range(at+8,min(limit,at+8+1024),4):
+            value=struct.unpack_from('<I',table_image,offset)[0]
+            if value==0 and offset+8<=limit and executable(struct.unpack_from('<I',table_image,offset+4)[0]):
+                continue # an unimplemented virtual slot inside this same table
+            if not executable(value):break
+            result.append(value)
+        return result
+    tables=set()
+    for data,rows in callers:
+        _,segments,sections=elf_parts(data)
+        for row in rows:
+            lo,hi=int(row['Start'],0),int(row['End'],0)
+            if not any(s[2]&6==6 and s[3]<=lo<hi<=s[3]+s[5] for s in sections):continue
+            segment=next(s for s in segments if s[0]==1 and s[2]<=lo<hi<=s[2]+s[4])
+            constants={};clear_after=None
+            for pc in range(lo,hi,4):
+                if clear_after is not None and pc>=clear_after:
+                    constants.clear();clear_after=None
+                word=struct.unpack_from('<I',data,segment[1]+pc-segment[2])[0]
+                op=word>>26;rs=(word>>21)&31;rt=(word>>16)&31;rd=(word>>11)&31;imm=word&65535
+                if op==0x2b and imm<=0x1000 and imm%4==0 and rt in constants:
+                    value,at=constants[rt]
+                    if pc-at<=64 and table_at(value):tables.add(value)
+                if op==15:
+                    constants[rt]=(imm<<16,pc)
+                elif op in (8,9,0x18,0x19,13) and (rs==0 or rs in constants):
+                    value,at=(0,pc) if rs==0 else constants[rs]
+                    value=(value+(imm-65536 if imm&32768 else imm))&0xffffffff if op!=13 else value|imm
+                    constants[rt]=(value,at)
+                elif word==0 or op in (0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x1f,0x31,0x35,0x36,0x39,0x3d,0x3e,0x3f):
+                    pass # stores/nop do not modify the tracked CPU constants
+                elif op==0 and word&63 in (12,13):
+                    constants.clear() # syscall/break has no delay-slot ABI
+                elif op==0 and (word&63) not in (8,9):
+                    constants.pop(rd,None)
+                elif op==0x1c:
+                    constants.pop(rd,None)
+                elif op in (8,9,10,11,12,13,14,0x18,0x19,0x1a,0x1b,0x1e,0x20,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x37):
+                    constants.pop(rt,None)
+                elif op in (1,2,3,4,5,6,7,20,21,22,23) or (op==0 and word&63 in (8,9)) or (op in (16,17,18) and rs==8):
+                    # The delay instruction still sees the caller's constants;
+                    # destructors frequently store their vptr in a JAL delay.
+                    if op==3:constants.pop(31,None)
+                    elif op==0 and word&63==9:constants.pop(rd,None)
+                    clear_after=pc+8
+                elif op in (16,17,18) and rs in (0,1,2):
+                    constants.pop(rt,None) # move/control result into a CPU register
+                elif op in (16,17,18) and rs in (4,5,6):
+                    pass # CPU-to-coprocessor move
+                elif op in (17,18) and rs>=16:
+                    pass # arithmetic outside the CPU register file
+                else:
+                    constants.clear() # no speculation across calls/branches/COP operations
+                constants.pop(0,None)
+    return {target for table in tables for target in table_at(table)}
+
+
+def jump_table_targets(data,segments,sections,start,end):
+    """A switch in [start, end): `sltiu rX, rY, N` bounds the index, `lui`/`addiu` build the table base, and a `jr` through a
+    register other than ra dispatches; the N words at the base that point into code are its cases (mod024 0x4a2878, the
+    camp menu page's 43-case switch at 0x4aef80, Serdberg map 109)."""
+    word_at=lambda a:next((int.from_bytes(data[s[1]+a-s[2]:s[1]+a-s[2]+4],'little') for s in segments
+                           if s[0]==1 and s[2]<=a and a+4<=s[2]+s[4]),None)
+    constants={};bound=None;targets=set()
+    for pc in range(start,end,4):
+        word=word_at(pc)
+        if word is None:break
+        op=word>>26;rs=(word>>21)&31;rt=(word>>16)&31;imm=word&0xffff
+        if op==15:constants[rt]=imm<<16
+        elif op==9 and rs in constants:constants[rt]=(constants[rs]+(imm-0x10000 if imm&0x8000 else imm))&0xffffffff
+        elif op==11:bound=imm
+        elif op==0 and word&63==8 and rs!=31 and bound and bound<=256:
+            for base in constants.values():
+                cases=[word_at(base+4*i) for i in range(bound)]
+                if all(c is not None and not c&3 and any(s[2]&6==6 and s[3]<=c<s[3]+s[5] for s in sections) for c in cases):
+                    targets|=set(cases)
+    return targets
+
+
+def linked_call_entries(data,rows,targets,known=()):
+    """Admit cross-image static references, bounded by the original code/map.
+
+    This is offline metadata discovery, never a runtime instruction path.
+    Existing covered interiors become labels; omitted leaves stop at return/tail
+    transfer after all forward branches, or at the next declared function.
+    """
+    _,segments,sections=elf_parts(data)
+    declared={int(r['Start'],0) for r in rows}|set(known)
+    ranges=[(int(r['Start'],0),int(r['End'],0)) for r in rows]
+    pending=set(targets)-declared;entries=[]
+    while pending:
+        start=min(pending);pending.remove(start)
+        if start in declared:continue
+        section=next((s for s in sections if s[2]&6==6 and s[3]<=start<s[3]+s[5]),None)
+        if section is None or start&3:continue
+        covered=next((hi for lo,hi in ranges if lo<start<hi),None)
+        if covered is not None:end=min(start+4,covered)
+        else:
+            limit=min([section[3]+section[5]]+[pc for pc in declared|pending if start<pc<section[3]+section[5]])
+            segment=next(s for s in segments if s[0]==1 and s[2]<=start<limit<=s[2]+s[4])
+            end=limit;forward=start
+            for pc in range(start,limit,4):
+                at=segment[1]+pc-segment[2];word=int.from_bytes(data[at:at+4],'little');op=word>>26
+                if op in (1,4,5,6,7,20,21,22,23) or (op in (16,17,18) and (word>>21)&31==8):
+                    offset=word&0xffff;offset=offset-0x10000 if offset&0x8000 else offset
+                    target=pc+4+offset*4
+                    if start<=target<limit:forward=max(forward,target)
+                terminal=(op==0 and word&63==8) or op==2
+                if terminal and forward<=pc+4:
+                    end=min(pc+8,limit);break
+        row=dict(Name=f'linked_entry_{start:08x}',Start=hex(start),End=hex(end))
+        entries.append(row);declared.add(start);ranges.append((start,end))
+        pending |= static_call_targets(data,[row])-declared
+        pending |= jump_table_targets(data,segments,sections,start,end)-declared
+        if len(entries)>4096:raise ValueError('static linked entry discovery exceeded its bound')
+    return entries
+
+
+def link_static_images(inputs,known):
+    """Complete literal calls without mixing overlapping overlay code.
+
+    Later overlays retain their own entry provenance. Alternating common-image
+    call chains converge offline; there is no runtime code discovery.
+    """
+    counts={name:0 for name in inputs}
+    for _ in range(32):
+        references=set().union(*(static_call_targets(data,rows) for data,rows in inputs.values()))
+        added=0
+        for name,(data,rows) in inputs.items():
+            targets=references if name in ('main','mod001') else static_call_targets(data,rows)
+            entries=linked_call_entries(data,rows,targets,known.get(name,()))
+            rows+=entries;counts[name]+=len(entries);added+=len(entries)
+        if not added:return counts
+        if sum(counts.values())>4096:raise ValueError('common-image linking exceeded its entry bound')
+    raise ValueError('common-image linking did not converge')
+
+
+def prepare(data, rows, sdk):
+    h, segments, sections = elf_parts(data)
+    code = [(s[3], s[3] + s[5], i) for i, s in enumerate(sections) if s[2] & 6 == 6 and s[5]]
+    if not code:
+        raise ValueError('input needs explicit executable sections')
+    entries = {}
+    skipped = 0
+    for row in rows:
+        start, end = int(row['Start'], 0), int(row['End'], 0)
+        region = next((r for r in code if r[0] <= start < r[1]), None)
+        if region is None:
+            skipped += 1
+            continue
+        # A function may span several executable sections (the CHS build
+        # splits some functions the USA build keeps in one section): only
+        # require the end to lie in some executable section too.
+        if not any(r[0] <= end <= r[1] for r in code):
+            raise ValueError(f'function crosses executable section: {start:x}..{end:x}')
+        if start & 3 or end & 3 or end <= start:
+            raise ValueError(f'invalid function span {start:x}..{end:x}')
+        old = entries.get(start)
+        if old is None or end > old[0]:
+            entries[start] = (end, row['Name'], region[2])
+    # Ghidra exports carved entries inside larger functions. Merge overlapping
+    # extents into the primary function, keeping each interior address as a label.
+    # BozoEngine otherwise truncates a function at every overlapping STT_FUNC.
+    primaries = []
+    for start, (end, name, section) in sorted(entries.items()):
+        if primaries and section == primaries[-1][3] and start < primaries[-1][1]:
+            primaries[-1][1] = max(end, primaries[-1][1])
+        else:
+            primaries.append([start, end, name, section])
+    primary_by_start = {p[0]: p for p in primaries}
+    symbols = []
+    for start, (end, name, section) in sorted(entries.items()):
+        primary = primary_by_start.get(start)
+        symbols.append((sdk.get(start, name), start, primary[1] - start if primary else 0,
+                        0x12 if primary else 0x10, section))
+    # A zero-size SDK function symbol binds native libraries without splitting
+    # a containing game function. Never mark symbols outside this image as code.
+    for start, name in sorted(sdk.items()):
+        region = next((r for r in code if r[0] <= start < r[1]), None)
+        if region is None:
+            raise ValueError(f'SDK symbol outside executable image: {name}@{start:x}')
+        if start not in entries or start not in primary_by_start:
+            symbols.append((name, start, 0, 0x12, region[2]))
+    # The retail executable sections also contain embedded data/VU images.
+    # Describe only the offline EE function-map coverage as executable. Unknown
+    # addresses stay unsupported rather than being guessed as runnable code.
+    ee_code = []
+    for start, end, _, section in primaries:
+        # The CHS function map misses some short functions (main 100220, 136cf0; mod001 1eed20): a gap of at most 0x20
+        # bytes between two functions is code or padding, never a table, and stays in the executable range.
+        if ee_code and 0 <= start - ee_code[-1][1] <= 0x20 and section == ee_code[-1][2]:
+            ee_code[-1][1] = end
+        else:
+            ee_code.append([start, end, section])
+    # Replace only metadata; original segment offsets and bytes remain intact.
+    if h[13] >= len(sections):
+        raise ValueError('invalid section-name table index')
+    old_names = sections[h[13]]
+    names = (bytearray(data[old_names[4]:old_names[4] + old_names[5]])
+             if h[13] and old_names[1] == 3 else bytearray(b'\0'))
+    out = bytearray(data)
+    new_code = []
+    for index, (start, end, section) in enumerate(ee_code):
+        original = sections[section]
+        n = len(names); names.extend(f'.vp2s.ee{index}'.encode() + b'\0')
+        new_code.append((start, end, len(sections)))
+        sections.append([n, 1, 6, start, original[4] + start - original[3], end - start, 0, 0, 4, 0])
+    for _, _, section in code:
+        sections[section][2] &= ~4
+    strings = bytearray(b'\0')
+    table = bytearray(SY.size)
+    for name, start, size, kind, section in symbols:
+        section = next((i for lo, hi, i in new_code if lo <= start < hi), section)
+        offset = len(strings)
+        strings += name.encode('utf-8') + b'\0'
+        table += SY.pack(offset, start, size, kind, 0, section)
+    # Remove stale symbol tables without renumbering the original sections.
+    for s in sections:
+        if s[1] == 2:
+            s[1] = 0; s[5] = 0
+    def add_section(name, kind, payload, link=0, info=0, entry=0):
+        out.extend(bytes((-len(out)) % 4))
+        offset = len(out); out.extend(payload)
+        n = len(names); names.extend(name.encode() + b'\0')
+        sections.append([n, kind, 0, 0, offset, len(payload), link, info, 4, entry])
+        return len(sections) - 1
+    strings_index = add_section('.vp2s.strtab', 3, strings)
+    add_section('.vp2s.symtab', 2, table, strings_index, 1, SY.size)
+    out.extend(bytes((-len(out)) % 4))
+    n = len(names); names.extend(b'.vp2s.shstrtab\0')
+    h[13] = len(sections)
+    sections.append([n, 3, 0, 0, len(out), len(names), 0, 0, 1, 0])
+    out.extend(names); out.extend(bytes((-len(out)) % 4))
+    h[6] = len(out); h[12] = len(sections)
+    out.extend(b''.join(SH.pack(*s) for s in sections))
+    EH.pack_into(out, 0, *h)
+    result = bytes(out)
+    if load_identity(result) != load_identity(data):
+        raise ValueError('prepared ELF changed a load segment')
+    return result, dict(functions=len(primaries), entries=len(entries), sdk=len(sdk),
+                        entry_addresses=sorted(entries),
+                        skipped_outside_code=skipped, code=[[a, b] for a, b, _ in ee_code],
+                        original_code=[[a, b] for a, b, _ in code])
+
+
+# The battle modules were captured from memory (not in the disc's archive), and
+# Ghidra's export leaves gaps in them: functions only reached through vtables the
+# modules fill in main's data at run time (mod027 0x3645c0..0x3649f0). The old
+# pipeline's static entry finder (tools/find_entry_points.py, build/entries)
+# lists them; each spans to the next known function start in its code section.
+def captured_battle_modules(build):
+    """Every module in build/captured_modules (tools/battle_modules.py adds the packs' overlays): mod<id>."""
+    return {f'mod{int(p.stem.split("_")[1]):03d}' for p in (Path(build)/'captured_modules').glob('*.bin')}
+
+
+# The disc's field overlays in slot 0x494260 (mod004-mod013): the same gaps (maps 289-321 call mod008's 0x494380, reached only
+# through a vtable). The core modules (main, mod001-mod003) keep Ghidra's boundaries, which the native sites are written against.
+FIELD_OVERLAY_MODULES={f'mod{i:03d}' for i in range(4,14)}
+# mod003 keeps its boundaries, but code between Ghidra's functions that only a pointer or another module reaches is
+# added (Coriander's shop, mod023, calls 0x470cb0, right after FUN_0046ba60): entries outside every function only.
+CORE_GAP_MODULES={'mod003'}
+
+
+def outside_gap_entries(path,rows,data):
+    covered=inside([(int(r['Start'],0),int(r['End'],0)) for r in rows])
+    return [r for r in gap_entries(path,rows,data) if not covered(int(r['Start'],0))]
+
+
+def gap_entries(path,rows,data):
+    if not path.exists():return []
+    _,_,sections=elf_parts(data)
+    code=[(s[3],s[3]+s[5]) for s in sections if s[2]&6==6 and s[5]]
+    known={int(r['Start'],0) for r in rows}
+    listed=[int(v,0) for v in path.read_text().split()]
+    starts=sorted(known|set(listed))
+    result=[]
+    for at in listed:
+        if at in known:continue
+        region=next((r for r in code if r[0]<=at<r[1]),None)
+        if region is None or at&3:raise ValueError(f'{path.name}: entry {at:x} outside explicit code')
+        following=bisect.bisect_right(starts,at)
+        end=min(starts[following],region[1]) if following<len(starts) else region[1]
+        result.append(dict(Name=f'gap_entry_{at:08x}',Start=hex(at),End=hex(end)))
+    return result
+
+
+def sdk_names(path):
+    # Only the actual stub list, not the analyzer's untracked candidates.
+    text = path.read_text()
+    match = re.search(r'^stubs\s*=\s*\[(.*?)\]', text, re.M | re.S)
+    result = {}
+    for name, address in re.findall(r'"([^"@]+)@(0x[0-9a-fA-F]+)"', match[1] if match else ''):
+        address = int(address, 16)
+        if address in result and result[address] != name:
+            raise ValueError(f'ambiguous SDK name at {address:x}')
+        result[address] = name
+    return result
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--build', type=Path, default=Path('build_usa'))
+    ap.add_argument('--out', type=Path, default=Path('build_usa/bozo/images'))
+    ap.add_argument('--inputs', default='main,mod001')
+    args = ap.parse_args()
+    if not args.out.resolve().is_relative_to(args.build.resolve()) or args.out.resolve() == (args.build/'elf').resolve():
+        raise ValueError('generated images must remain in a separate directory inside the build tree')
+    main_image = (args.build/'elf/main.elf').read_bytes()
+    if main_image != (args.build/'extract/iso/SLPM_664.19').read_bytes():
+        raise ValueError('expected unchanged SLPM-66419 USA main ELF')
+    names = args.inputs.split(',') if args.inputs != 'all' else ['main'] + sorted(p.stem for p in (args.build/'elf').glob('mod*.elf'))
+    if len(names) != len(set(names)) or any(not re.fullmatch(r'main|mod\d{3}', n) for n in names):
+        raise ValueError('invalid/duplicate image names')
+    args.out.mkdir(parents=True, exist_ok=True)
+    report = {}
+    inputs={}
+    for name in names:
+        data=(args.build/'elf'/f'{name}.elf').read_bytes()
+        with (args.build/'ghidra/export'/f'{name}_functions.csv').open(newline='') as stream:
+            rows=list(csv.DictReader(stream))
+        rows+=overlay_entries(name,data)
+        rows+=empty_stub_entries(data,rows)
+        if name in captured_battle_modules(args.build) or name in FIELD_OVERLAY_MODULES:rows+=gap_entries(args.build/'entries'/f'{name}.txt',rows,data)
+        elif name in CORE_GAP_MODULES:rows+=outside_gap_entries(args.build/'entries'/f'{name}.txt',rows,data)
+        if name=='main':
+            from vp2_bozo_kernel import game_entries,bootstrap_tables
+            rows+=game_entries(data)
+            (args.out/'bootstrap.bin').write_bytes(bootstrap_tables(data))
+        inputs[name]=(data,rows)
+    common_calls=set().union(*(static_call_targets(data,rows) for key,(data,rows) in inputs.items() if key in ('main','mod001','mod003','mod027')))
+    for name,(data,rows) in inputs.items():
+        if name in ('main','mod001','mod003','mod027'):continue
+        slot=slot_call_entries(data,rows,common_calls)
+        if slot:
+            rows+=linked_call_entries(data,rows,slot,sdk_names(args.build/'sdk'/f'{name}.toml'))
+            print(f'{name}: {len(slot)} slot call entries exposed')
+    vtable_references={}
+    for name,(data,rows) in inputs.items():
+        # Only this image's constructor stores nominate its virtual methods.
+        # The common images supply legal base-class code ranges, without their
+        # constructors nominating methods in an overlapping overlay.
+        shared=[(other,[]) for key,(other,_) in inputs.items() if key in ('main','mod001') and key!=name]
+        vtable_references[name]=literal_vtable_targets([(data,rows)]+shared,main_image)
+    common_references=set().union(*vtable_references.values())
+    for name,(data,rows) in inputs.items():
+        references=common_references if name in ('main','mod001') else vtable_references[name]
+        additions=linked_call_entries(data,rows,references,sdk_names(args.build/'sdk'/f'{name}.toml'))
+        rows+=additions
+        print(f'{name}: {len(additions)} static vtable entries exposed')
+    linked=link_static_images(inputs,{name:sdk_names(args.build/'sdk'/f'{name}.toml') for name in names})
+    for name,count in linked.items():print(f'{name}: {count} static call entries exposed')
+    for name in names:
+        data,rows=inputs[name]
+        prepared, metadata = prepare(data, rows, sdk_names(args.build/'sdk'/f'{name}.toml'))
+        target = args.out/f'{name}.elf'
+        if not target.exists() or target.read_bytes() != prepared:
+            target.write_bytes(prepared)
+        metadata['sha256'] = hashlib.sha256(data).hexdigest()
+        (args.out/f'{name}.entries').write_text(''.join(f'0x{a:x}\n' for a in metadata['entry_addresses']))
+        if name != 'main':
+            loads = load_identity(data)
+            if len(loads) != 1 or len(loads[0][3]) < 128:
+                raise ValueError('overlay needs a complete module header')
+            metadata['load'] = loads[0][0]
+            metadata['end'] = loads[0][0] + loads[0][1]
+            identity = loads[0][3][:64]
+            (args.out/f'{name}.identity').write_bytes(identity)
+        report[name] = metadata
+        print(f'{name}: {metadata["functions"]} primary functions, {metadata["entries"]} entries, {metadata["sdk"]} SDK names; load bytes unchanged')
+    (args.out/'manifest.json').write_text(json.dumps(report, indent=2) + '\n')
+
+
+if __name__ == '__main__':
+    main()

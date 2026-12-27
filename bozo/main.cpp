@@ -1479,12 +1479,24 @@ public:
     void vu0Microprogram(bozo::ee::Dispatcher &,R5900Context *c,uint32_t address) override {
         throw std::runtime_error(std::format("unported VP2S VU0 algorithm {:x} at pc={:x}",address,c->pc));
     }
-    void ioRead(bozo::ee::Dispatcher &d,R5900Context *c,uint32_t address,uint32_t,uint64_t[2]) override {
+    void ioRead(bozo::ee::Dispatcher &d,R5900Context *c,uint32_t address,uint32_t size,uint64_t value[2]) override {
         boundaryHash(d);
         // Diagnostic: the code addresses on the first 0x200 stack bytes (saved return addresses) name the path.
         std::string stack;
         for(uint32_t k=0;k<0x200;k+=4)if(const auto *p=d.runtime().memory.hostPointer(c->r[29].uw[0]+k,4)){uint32_t v;std::memcpy(&v,p,4);
             if(v>=0x100000 && v<0x600000 && !(v&3))stack+=std::format(" sp+{:x}={:x}",k,v);}
+        // Real hardware never stops on a read of an unported device region - it returns bus junk. Answer zero and report the
+        // first three occurrences per site; VP2S_BOZO_STRICT_IO=1 restores the old fatal throw.
+        static const bool strict=VP2S_ENV("VP2S_BOZO_STRICT_IO")!=nullptr;
+        if(!strict){
+            value[0]=value[1]=0;
+            static std::unordered_map<uint64_t,unsigned> sites;
+            unsigned &n=sites[(uint64_t(c->pc)<<32)|address];
+            ++n;
+            if(n<=3)std::fprintf(stderr,"[vp2s:bozo] unported device read %x at pc=%x (ra %x, a0 %x, t9 %x, sp %x) frames=%llu stack:%s [answered 0]\n",
+                address,c->pc,c->r[31].uw[0],c->r[4].uw[0],c->r[25].uw[0],c->r[29].uw[0],(unsigned long long)native.framesEnded(),stack.c_str());
+            return;
+        }
         throw std::runtime_error(std::format("unported device read {:x} at pc={:x} (ra {:x}, a0 {:x}, t9 {:x}, sp {:x}) stack:{}",address,c->pc,c->r[31].uw[0],c->r[4].uw[0],c->r[25].uw[0],c->r[29].uw[0],stack));
     }
     void ioWrite(bozo::ee::Dispatcher &d,R5900Context *c,uint32_t address,uint32_t,const uint64_t[2]) override {

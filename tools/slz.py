@@ -208,4 +208,6 @@ def decompress_chain(buf: bytes, off: int = 0, key: bytes | None = None) -> list
         nxt = parse_header(buf, off)[4]
         if nxt == 0:
             return parts
+        if buf[off + nxt:off + nxt + 3] not in (b'SLZ', b'SLE'):
+            return parts  # the CHS patcher's next points into the zero padding before the next chain
         off += nxt

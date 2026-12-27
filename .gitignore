@@ -19,3 +19,29 @@ build_*_pipeline.log
 # The BozoEngine release cmake/bozo_engine.json pins (cmake/bozo_engine_fetch.cmake)
 /external/BozoEngine/
 /external/.BozoEngine-unpack/
+
+# Per-region build trees and play sessions (generated sources, diag prints, logs)
+/_chs_game/
+/_scratch/
+/_jp/
+/tools/chs/__pycache__/
+
+# Root-level RE scratch: analysis scripts, dumps, screenshots, crash logs
+/_dbg_*.py
+/_fix_*.py
+/_map_*.py
+/_dump_addr.py
+/_cov.py
+/_decomp_font.py
+/_find154f90.py
+/_font_decomp.txt
+/actuals.txt
+/*.log
+hs_err_pid*.log
+/_game_screen*.png
+/_game_crop*.png
+/_usa_screen.png
+/_usa_crop.png
+/_mod001_map.py
+/_dbg027.py
+/engine_local_0.7.102.patch

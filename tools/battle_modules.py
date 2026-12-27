@@ -36,21 +36,21 @@ import vp2_asset_store  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SLOTS = (0x514000, 0x550000)
-BATTLE_CORE = 0x36d900                 # mod028's slot
+BATTLE_CORE = (0x36d900, 0x373100)     # mod028's slot: USA, then JP/CHS
 MOD027_FILE = 1780
 DISC_MODULES = 25                      # mod001-mod025: the extractor's, always generated
-CORE = ('0035ec80_027.bin', '0036d900_028.bin')
+CORE = {'usa': ('0035ec80_027.bin', '0036d900_028.bin'), 'chs': ('00364480_027.bin', '00373100_028.bin')}   # by region
 LIST = 'modules.txt'
 
 
-def missing(folder: Path):
+def missing(folder: Path, region='usa'):
     """The module files a player's build needs that are not in the folder (a list written by main; the battle core always)."""
     folder = Path(folder)
     try:
         names = [line.strip() for line in (folder / LIST).read_text(encoding='utf-8').splitlines() if line.strip()]
     except OSError:
         names = []
-    return [n for n in dict.fromkeys(list(CORE) + names) if not (folder / n).is_file() or not (folder / n).stat().st_size]
+    return [n for n in dict.fromkeys(list(CORE[region]) + names) if not (folder / n).is_file() or not (folder / n).stat().st_size]
 
 
 def module_parts(assets: Path):
@@ -68,7 +68,7 @@ def module_parts(assets: Path):
         if len(head) < 32:
             continue
         zero, ident, load, text, _, _, ctor_lo, ctor_hi = struct.unpack_from('<8I', head)
-        if zero or not (SLOTS[0] <= load < SLOTS[1] or load == BATTLE_CORE) or load & 0x7F or not 0 < ident < 1000:
+        if zero or not (SLOTS[0] <= load < SLOTS[1] or load in BATTLE_CORE) or load & 0x7F or not 0 < ident < 1000:
             continue
         data = store.read(asset)
         if text < 0x80 or not load < ctor_hi <= load + len(data) or ctor_lo > ctor_hi:
@@ -101,8 +101,8 @@ def mod027(iso: Path):
         struct.pack_into('<H', data, 2 * i, struct.unpack_from('<H', data, 2 * i)[0] ^ ((s >> 12) & 0xFFFF))
     image = b''.join(slz.decompress_chain(bytes(data), 0, slz.SLE_KEY))
     zero, ident, load, text, size = struct.unpack_from('<5I', image)
-    if zero or ident != 27 or load != 0x35ec80 or 0x40 + text + size > len(image):
-        raise SystemExit('file 1780 is not module 27')
+    if zero or ident != 27 or 0x40 + text + size > len(image):
+        raise SystemExit('file 1780 is not module 27')  # the load differs by region (USA 0x35ec80, JP/CHS 0x364480)
     return ident, load, image[:0x40 + text + size]
 
 
@@ -132,10 +132,12 @@ def main():
     print(f'modules added: {added}, replaced: {replaced}, captured now: {len(list(out.glob("*.bin")))}')
     if a.iso:
         (out / LIST).write_text(''.join(n + '\n' for n in names), encoding='utf-8')
-        if gone := missing(out):
+        # The disc's region by its module 28 (its slot differs); without one, the USA names are reported.
+        region = 'chs' if CORE['chs'][1] in names else 'usa'
+        if gone := missing(out, region):
             raise SystemExit(f'battle modules missing after the extraction: {", ".join(gone[:6])}'
                              f'{" ..." if len(gone) > 6 else ""} in {out}. Not in this disc image, or removed by a '
-                             'security program: make a fresh copy of the USA disc, or allow this folder, and prepare again.')
+                             'security program: make a fresh copy of the disc, or allow this folder, and prepare again.')
     return 0
 
 

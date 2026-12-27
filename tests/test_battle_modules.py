@@ -52,6 +52,13 @@ class BattleModules(unittest.TestCase):
         (self.out / '0036d900_028.bin').write_bytes(b'')
         self.assertEqual(battle_modules.missing(self.out), ['0036d900_028.bin', '00514080_040.bin'])
 
+    def test_missing_chs(self):
+        self.run_tool([1])
+        self.assertEqual(battle_modules.missing(self.out, 'chs'), list(battle_modules.CORE['chs']))
+        for name in battle_modules.CORE['chs']:
+            (self.out / name).write_bytes(b'x')
+        self.assertEqual(battle_modules.missing(self.out, 'chs'), [])
+
 
 if __name__ == '__main__':
     unittest.main()

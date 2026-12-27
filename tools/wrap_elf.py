@@ -98,6 +98,9 @@ def wrap(module: bytes, flags: int) -> bytes:
     init = ctor_code_range(module)
     if init:
         init_lo, table_lo, table_hi = init
+        if init_lo < text_hi:   # text_end ran past the constructor code (JP/CHS mod027): .text ends at the .init
+            parts[1] = (".text", 1, 6, text_lo, init_lo - text_lo, 0x80)
+            data_lo = init_lo
         # The table may lie just past the header's data size, still inside the image.
         parts += [(".data", 1, 3, data_lo, init_lo - data_lo, 0x10),
                   (".init", 1, 6, init_lo, table_lo - init_lo, 0x10),

@@ -52,6 +52,8 @@ def chains(buf):
                     break
                 if not nx:
                     break
+                if buf[q + nx:q + nx + 3] not in (b'SLZ', b'SLE'):
+                    break  # the CHS patcher's next points into the zero padding before the next chain
                 q += nx
             if ok:
                 out.append((p, q + 16 + c))
@@ -604,6 +606,10 @@ def main():
         files = sorted(files + [(SPAN_BEFORE[f], [(WHOLE_USA, WHOLE_USA, 0xFFFF)]) for f in served
                                 if f in SPAN_BEFORE and SPAN_BEFORE[f] not in served])
         ids = [(f[0], r) for f, rs in found for r in rs]
+        # Two pressings can share a boot file (the CHS fan translation on the Japanese disc, SLPM_664.19): the second
+        # one gets a C, so its table is not the first one's.
+        if any(r[0] == exe for r in rows):
+            exe += 'C'
         rows.append((exe, files, ids))
     # One layout for the European discs: a text block whose string counts are alike on several discs takes the blocks
     # of the one whose stretches are the shortest (a stretch where a block's place is unclear is shorter on the disc

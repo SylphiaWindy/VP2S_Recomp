@@ -349,6 +349,7 @@ static const LanguageInfo kLanguages[] = {
     {"fr", "SLES_546.45", "SLES-54645", "French", "français"},   {"de", "SLES_546.46", "SLES-54646", "German", "allemand"},
     {"it", "SLES_546.47", "SLES-54647", "Italian", "italien"},   {"es", "SLES_546.48", "SLES-54648", "Spanish", "espagnol"},
     {"ja", "SLPM_664.19", "SLPM-66419", "Japanese", "japonais"},
+    {"zh", "SLPM_664.19C", "SLPM-66419", "Simplified Chinese", "chinois simplifié"},   // the CHS fan translation (Japanese disc, different image size)
 };
 // Fan translations built on the USA disc (<user>/languages/<code>.txt, written by vp2s_build.py --translation from the
 // image the player picks; bozo/native_language.cpp loadFanTranslations reads the same files).
@@ -581,6 +582,10 @@ struct App
         if (boot == std::string::npos)
             return {};
         const std::string line = head.substr(boot, 48);
+        // The CHS fan translation is built on the Japanese disc (same SLPM_664.19, different image size).
+        std::error_code ec;
+        if (line.find("SLPM_664.19") != std::string::npos && fs::file_size(plat::path(file), ec) == 4656070656ull && !ec)
+            return "zh";
         for (const LanguageInfo &l : kLanguages)
             if (line.find(l.executable) != std::string::npos)
                 return l.code;

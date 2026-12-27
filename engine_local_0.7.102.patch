@@ -1,0 +1,552 @@
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/core/runtime_core.cpp" "b/external\\BozoEngine/runtime/core/runtime_core.cpp"
+index eea6551..ae6e545 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/core/runtime_core.cpp"
++++ "b/external\\BozoEngine/runtime/core/runtime_core.cpp"
+@@ -8,6 +8,7 @@
+ #include <algorithm>
+ #include <array>
+ #include <atomic>
++#include <cstdio>
+ #include <cstring>
+ #include <stdexcept>
+ #include <vector>
+@@ -27,9 +28,23 @@ namespace bozo
+             return kFlatScratchpadOffset + (address - kScratchpadBase);
+         if (address >= kVu0DataBase && address - kVu0DataBase + uint64_t(size) <= kVu0DataBytes)
+             return kFlatVu0Offset + (address - kVu0DataBase);
+-        const uint32_t phys = physicalAddress(address);
+-        if (uint64_t(phys) + size <= kRamSize)
+-            return kFlatRamOffset + phys;
++        // RAM is mirrored every kRamSize: fold any RAM-alias address into RAM.
++        // RAM aliases: 0x00000000-0x01FFFFFF (direct), 0x20000000-0x3FFFFFFF, 0x80000000-0xBFFFFFFF.
++        // Device addresses (0x10000000-0x1FFFFFFF, etc.) are not folded.
++        if (address < 0x02000000u || (address >= 0x20000000u && address < 0x40000000u) || (address >= 0x80000000u && address < 0xC0000000u))
++        {
++            const uint32_t folded = physicalAddress(address) & kRamMask;
++            if (uint64_t(folded) + size <= kRamSize + kRamOvershoot)
++                return kFlatRamOffset + folded;
++            return -1;
++        }
++        // Only addresses above the I/O space (0x10000000-0x1FFFFFFF) fold into RAM; I/O addresses are never RAM.
++        if (address >= 0x40000000u)
++        {
++            const uint32_t phys = physicalAddress(address);
++            if (uint64_t(phys) + size <= kRamSize + kRamOvershoot)
++                return kFlatRamOffset + phys;
++        }
+         return -1;
+     }
+ 
+@@ -37,6 +52,18 @@ namespace bozo
+     {
+         bool reserved = false;
+         const Module *module = moduleAt(pc, reserved);
++        if (!module && reserved)
++        {
++            for (const Module &m : modules_)
++            {
++                if (pc >= m.start && pc < m.end)
++                {
++                    const BozoResumeEntry *it = std::upper_bound(m.resume, m.resume + m.resumeCount, pc, [](uint32_t a, const BozoResumeEntry &e) { return a < e.start; });
++                    if (it != m.resume) { --it; if (pc < it->end) return it; }
++                }
++            }
++            return nullptr;
++        }
+         const BozoResumeEntry *resume = module ? module->resume : resume_;
+         const size_t count = module ? module->resumeCount : resumeCount_;
+         if ((!module && reserved) || !count)
+@@ -122,9 +149,11 @@ namespace bozo
+             cache.mainCount = count_;
+             cache.entries.fill({});
+         }
++        // Bisection probe: BOZO_NO_CALLCACHE skips the cache hit + resident identity re-check. Diagnostic only.
++        static const bool noCallCache = []{const char *v=std::getenv("BOZO_NO_CALLCACHE");return v && *v=='1';}();
+         Entry &slot = cache.entries[(address >> 2) & (cache.entries.size() - 1)];
+         const bool indirect = isOverride != nullptr;
+-        if (slot.function && slot.address == address && slot.indirect == indirect)
++        if (!noCallCache && slot.function && slot.address == address && slot.indirect == indirect)
+         {
+             if (indirect)
+                 *isOverride = slot.overridden;
+@@ -155,6 +184,22 @@ namespace bozo
+         }
+         bool reserved = false;
+         const Module *module = moduleAt(address, reserved);
++        if (!module && reserved)
++        {
++            for (const Module &m : modules_)
++            {
++                if (address >= m.start && address < m.end)
++                {
++                    const BozoFunctionEntry *it = std::lower_bound(m.functions, m.functions + m.count, address, [](const BozoFunctionEntry &e, uint32_t a) { return e.address < a; });
++                    if (it != m.functions + m.count && it->address == address)
++                    {
++                        slot = {address, &m, it->function, indirect, false, address >= m.inner};
++                        return it->function;
++                    }
++                }
++            }
++            return nullptr;
++        }
+         const BozoFunctionEntry *table = module ? module->functions : table_;
+         const size_t count = module ? module->count : count_;
+         if ((!module && reserved) || !count)
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/decomp/lib/access.h" "b/external\\BozoEngine/runtime/decomp/lib/access.h"
+index ae04cef..1b56f34 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/decomp/lib/access.h"
++++ "b/external\\BozoEngine/runtime/decomp/lib/access.h"
+@@ -30,7 +30,7 @@ namespace bozo::decomp::lib::access
+             a &= 0x0FFFFFFFu;
+         else if (a >= 0x80000000u && a < 0xC0000000u)
+             a &= 0x1FFFFFFFu;
+-        if (a + size <= bozo::kRamSize && a + size >= a)
++        if (a + size <= bozo::kRamSize + bozo::kRamOvershoot && a + size >= a)
+             return true;
+         return a - bozo::kScratchpadAt <= bozo::kScratchpadSize - size;
+     }
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/ee/dispatcher.cpp" "b/external\\BozoEngine/runtime/ee/dispatcher.cpp"
+index cd3fc6b..c1d28fb 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/ee/dispatcher.cpp"
++++ "b/external\\BozoEngine/runtime/ee/dispatcher.cpp"
+@@ -345,6 +345,14 @@ namespace bozo::ee
+     {
+         QueuedHandler q = h;
+         q.sequence = kernel_.sequence();
++        if (std::getenv("BOZO_DMA_TRACE") && h.pc == 0x112100u)
++        {
++            const uint32_t *bp = reinterpret_cast<const uint32_t *>(rt_.memory.hostPointer(0x1d8d70u, 4));
++            const uint32_t base = bp ? *bp : 0;
++            const uint32_t *cp = base ? reinterpret_cast<const uint32_t *>(rt_.memory.hostPointer(base + 0x143c, 4)) : nullptr;
++            const uint8_t *fp = base ? rt_.memory.hostPointer(base + 0x351, 1) : nullptr;
++            std::fprintf(stderr, "[enter] pc=112100 base=%x count=%x flag351=%x\n", base, cp ? *cp : 0, fp ? *fp : 0);
++        }
+         Frame &f = kernel_.stackOn(*current_, q);
+         host_.invoked(*this, *current_, f, true);
+         return f;
+@@ -704,6 +712,16 @@ namespace bozo::ee
+             {
+                 Thread *on = t ? t : &kernel_.pseudoThread();
+                 kernel_.setRunning(on->id);
++                if (std::getenv("BOZO_DMA_TRACE"))
++                {
++                    const uint32_t *bp = reinterpret_cast<const uint32_t *>(rt_.memory.hostPointer(0x1d8d70u, 4));
++                    const uint32_t base = bp ? *bp : 0;
++                    const uint32_t *cp = base ? reinterpret_cast<const uint32_t *>(rt_.memory.hostPointer(base + 0x143c, 4)) : nullptr;
++                    const uint8_t *fp = base ? rt_.memory.hostPointer(base + 0x351, 1) : nullptr;
++                    const uint32_t *pp = base ? reinterpret_cast<const uint32_t *>(rt_.memory.hostPointer(base + 0xc, 4)) : nullptr;
++                    std::fprintf(stderr, "[enter] on=%d base=%x count=%x flag351=%x pbase=%x\n", on->id, base, cp ? *cp : 0,
++                                 fp ? *fp : 0, pp ? *pp : 0);
++                }
+                 Frame &h = kernel_.stackHandler(*on);
+                 ++handlersRun;
+                 host_.invoked(*this, *on, h, false);
+@@ -917,10 +935,14 @@ namespace bozo::ee
+             o(rt_.memory.flat(), ctx, &rt_);
+             rt_.tailCall = false;
+             ctx->pc = ctx->r[31].uw[0]; // an out-call at the bottom returns to its caller
++            if (std::getenv("BOZO_DMA_TRACE"))
++                std::fprintf(stderr, "[outcall] entry=%x ret -> %x\n", pc, ctx->pc); // diagnostic: every out-call return target
+             return;
+         }
+         if (const BozoResumeEntry *e = rt_.functions.resumeEntry(pc))
+         {
++            if (std::getenv("BOZO_DMA_TRACE") && pc >= 0x2bc0e0u && pc < 0x2bc330u)
++                std::fprintf(stderr, "[resumeTeardown] pc=%x ra=%x a0=%x\n", pc, ctx->r[31].uw[0], ctx->r[4].uw[0]); // diagnostic
+             e->resume(rt_.memory.flat(), ctx, &rt_);
+             return;
+         }
+@@ -1060,6 +1082,8 @@ namespace bozo::ee
+             }
+         if (syncVCallback_ && !syncVAtVblank_)
+         {
++            static bool warned=false;   // diagnostic: the registered callback once per run
++            if (!warned) { warned=true; std::fprintf(stderr,"[vp2s:synccv] pc=%x gp=%x\n", syncVCallback_, syncVGp_); }
+             QueuedHandler h;
+             h.kind = kInvokeGsCallback;
+             h.pc = syncVCallback_;
+@@ -1071,6 +1095,7 @@ namespace bozo::ee
+ 
+     uint32_t Dispatcher::setSyncVCallback(uint32_t pc, uint32_t gp)
+     {
++        std::fprintf(stderr,"[vp2s:synccv] set %x -> %x (gp %x)\n", syncVCallback_, pc, gp); // diagnostic: every registration change
+         const uint32_t old = syncVCallback_;
+         syncVCallback_ = pc;
+         syncVGp_ = gp;
+@@ -1359,7 +1384,7 @@ namespace bozo::ee
+         uint8_t *const flat = rt_.memory.flat();
+         a.begin("memory");
+         rt_.memory.visit(0, kConsoleRamSize, [&](uint8_t *p, uint32_t n) { a.raw(p, n); });
+-        a.raw(flat + kFlatScratchpadOffset, kFlatBytes - kFlatScratchpadOffset);
++        a.raw(flat + kRamSize, kFlatBytes - kRamSize);
+         a.end();
+         if constexpr (kRamSize > kConsoleRamSize)
+         {
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/ee/kernel.cpp" "b/external\\BozoEngine/runtime/ee/kernel.cpp"
+index 5633269..e2ea5ec 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/ee/kernel.cpp"
++++ "b/external\\BozoEngine/runtime/ee/kernel.cpp"
+@@ -5,6 +5,8 @@
+ #include <bit>
+ 
+ #include <algorithm>
++#include <cstdio>
++#include <cstdlib>
+ #include <sstream>
+ #include <stdexcept>
+ 
+@@ -195,6 +197,13 @@ namespace bozo::ee
+         {
+             removeFromQueue(*t);
+             t->state = ThreadState::Running;
++            if (std::getenv("BOZO_DMA_TRACE") && id > 0)
++            {
++                std::fprintf(stderr, "[run] id=%d pc=%x\n", id, t->top().ctx.pc);
++                if (t->top().ctx.pc == 0x11f528u || t->top().ctx.pc == 0x11f608u)
++                    std::fprintf(stderr, "[spin] id=%d a0=%x a1=%x ra=%x\n", id, t->top().ctx.r[4].uw[0], t->top().ctx.r[5].uw[0],
++                                 t->top().ctx.r[31].uw[0]);
++            }
+         }
+     }
+ 
+@@ -437,6 +446,8 @@ namespace bozo::ee
+         t->waitToken = token;
+         t->fixedResult = fixedResult;
+         t->waitCompletion = completion;
++        if (std::getenv("BOZO_DMA_TRACE"))
++            std::fprintf(stderr, "[block] id=%d pc=%x reason=%u object=%u\n", id, t->top().ctx.pc, reason, object);
+         if (running_ == id)
+             running_ = 0;
+     }
+@@ -452,6 +463,8 @@ namespace bozo::ee
+             if (Semaphore *s = sema(static_cast<int32_t>(t->waitObject)))
+                 s->waiters.erase(std::remove(s->waiters.begin(), s->waiters.end(), id), s->waiters.end());
+         t->top().ctx.r[2].sd[0] = static_cast<int32_t>(result);
++        if (std::getenv("BOZO_DMA_TRACE"))
++            std::fprintf(stderr, "[wake] id=%d pc=%x result=%u reason=%u\n", id, t->top().ctx.pc, result, reason);
+         t->waitReason = kWaitNone;
+         t->completionDue = completion;
+         if (suspended)
+@@ -574,6 +587,8 @@ namespace bozo::ee
+     int32_t Kernel::addHandler(bool dmac, uint32_t cause, uint32_t pc, int32_t next, uint32_t arg, uint32_t gp, uint32_t sp)
+     {
+         emit(kOpHandlerAdd, {dmac ? 1u : 0u, cause, pc, static_cast<uint32_t>(next), arg, gp, sp});
++        if (std::getenv("BOZO_DMA_TRACE") && pc == 0x112100u)
++            std::fprintf(stderr, "[handler] pc=112100 dmac=%d cause=%u next=%d arg=%x gp=%x sp=%x\n", int(dmac), cause, next, arg, gp, sp);
+         InterruptHandler h;
+         h.id = dmac ? nextDmacHandler_++ : nextIntcHandler_++;
+         h.cause = cause;
+@@ -626,6 +641,8 @@ namespace bozo::ee
+ 
+     void Kernel::queue(const QueuedHandler &h, int32_t thread)
+     {
++        if (std::getenv("BOZO_DMA_TRACE"))
++            std::fprintf(stderr, "[queue] seq=%d kind=%u pc=%x a0=%x a1=%x gp=%x sp=%x ra=%x thr=%d tag=%u\n", sequence_ + 1, h.kind, h.pc, h.a[0], h.a[1], h.gp, h.sp, h.ra, thread, h.tag); // diagnostic: every push
+         QueuedHandler q = h;
+         q.sequence = ++sequence_; // counted from 1
+         if (thread)
+@@ -670,7 +687,9 @@ namespace bozo::ee
+         const auto offset = GuestMemory::flatOffset(owner->stack, owner->stackSize);
+         if (offset < 0 || uint64_t(offset) + owner->stackSize > kFlatScratchpadOffset)
+             throw std::runtime_error("native handler stack declaration is outside RAM");
+-        const auto contains = [&](uint32_t sp) { return sp >= begin && sp <= end; };
++        // The main thread's sp can sit above the declared top (the CHS build
++        // starts it 0x240 above end); allow a small overflow.
++        const auto contains = [&](uint32_t sp) { return sp >= begin && sp <= end + 0x400u; };
+         const auto liveStack = [&](const Thread &thread) -> uint32_t {
+             for (auto it = thread.frames.rbegin(); it != thread.frames.rend(); ++it)
+             {
+@@ -762,6 +781,8 @@ namespace bozo::ee
+         if (at == queued_.end())
+             throw std::runtime_error("no queued handler may run on this thread");
+         const QueuedHandler h = *at;
++        if (std::getenv("BOZO_DMA_TRACE"))
++            std::fprintf(stderr, "[stack] on=%d pc=%x kind=%u a0=%x a1=%x\n", on.id, h.pc, h.kind, h.a[0], h.a[1]);
+         Frame &frame = stackOn(on, h);
+         handlerThreads_.erase(h.sequence);
+         queued_.erase(at);
+@@ -823,6 +844,10 @@ namespace bozo::ee
+             self->stack = undeclared ? stack - kUndeclaredStackBytes : stack;
+             self->stackSize = undeclared ? kUndeclaredStackBytes : stackSize;
+             self->gp = gp;
++            // A parked annotation was measured against the previous bounds; re-declaring the
++            // stack can leave it outside the new ones, so liveStack would find no live frame.
++            for (auto &frame : self->frames)
++                frame->parkedStack = 0;
+         }
+         return stack + stackSize;
+     }
+@@ -1144,3 +1169,5 @@ namespace bozo::ee
+         a.end();
+     }
+ }
++
++
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/host/free_host.cpp" "b/external\\BozoEngine/runtime/host/free_host.cpp"
+index 5ed528e..6d562c9 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/host/free_host.cpp"
++++ "b/external\\BozoEngine/runtime/host/free_host.cpp"
+@@ -13,6 +13,7 @@
+ 
+ #include <chrono>
+ #include <cstdio>
++#include <cstdlib>
+ #include <algorithm>
+ #include <cmath>
+ #include <cstring>
+@@ -369,8 +370,13 @@ namespace bozo::host
+     void FreeHost::fault(ee::Dispatcher &, R5900Context *ctx, const std::string &what)
+     {
+         const auto *thread=d_ ? d_->currentThread() : nullptr;
++        std::fprintf(stderr, "[native:fault] current=%p ctx=%p running=%d\n", static_cast<const void *>(thread),
++                     static_cast<const void *>(ctx), d_ ? d_->kernel().running() : -99);
+         for(int id=1;id<16;++id) if(const auto *t=d_->kernel().thread(id))
+-            std::fprintf(stderr,"[native:fault] thread %d state=%u wait=%u object=%u entry=%x pc=%x\n",id,unsigned(t->state),t->waitReason,t->waitObject,t->entry,t->frames.empty()?0:t->frames.front()->ctx.pc);
++            std::fprintf(stderr,"[native:fault] thread %d state=%u wait=%u object=%u entry=%x pc=%x depth=%zu\n",id,unsigned(t->state),t->waitReason,t->waitObject,t->entry,t->frames.empty()?0:t->frames.front()->ctx.pc,t->frames.size());
++        if (thread)
++            for (size_t i = 0; i < thread->frames.size(); ++i)
++                std::fprintf(stderr, "  frame %zu pc=%x ra=%x sp=%x\n", i, thread->frames[i]->ctx.pc, thread->frames[i]->ctx.r[31].uw[0], thread->frames[i]->ctx.r[29].uw[0]);
+         const uint32_t root=thread && !thread->frames.empty() ? thread->frames.front()->ctx.pc : 0;
+         // BOZO_FAULT_REGISTERS=1: the faulting context's 128-bit GPRs (the pc a fault reports is the last one the
+         // generated code set: a call's return point, a branch target), to find the access that faulted.
+@@ -577,6 +583,9 @@ namespace bozo::host
+             fault(*d_, ctx, "native graphics reached the retired DMA completion condition");
+         watchdog(ctx);
+         if (opt_.profileIo) ++stats_.ioSites[{ctx->pc, kCop0ConditionSite}][0];
++        if (std::getenv("BOZO_DMA_TRACE"))
++            std::fprintf(stderr, "[dma] pc=%x pcr=%x done=%x pcrWritten=%d\n", ctx->pc, libs_.io.pcr, libs_.io.cpcondDone,
++                         int(libs_.io.pcrWritten));
+         return transfersAlwaysDone_ || libs_.io.cpcond0();
+     }
+ 
+@@ -606,6 +615,23 @@ namespace bozo::host
+         if (!opt_.stallFields)
+             return;
+         const uint64_t now = d_->now(ctx);
++        if (std::getenv("BOZO_DMA_TRACE") && ctx && (ctx->pc == 0x112100u || ctx->pc == 0x112150u))
++        {
++            const uint32_t *base = reinterpret_cast<const uint32_t *>(
++                d_->runtime().memory.hostPointer(ctx->pc == 0x112100u ? 0x1d8d70u : 0x1d8e70u, 4));
++            const uint32_t ptr = base ? *base : 0;
++            const uint32_t *cnt = ptr ? reinterpret_cast<const uint32_t *>(d_->runtime().memory.hostPointer(ptr + 0x143c, 4)) : nullptr;
++            auto byteAt = [&](uint32_t a) -> uint32_t {
++                const uint8_t *p = d_->runtime().memory.hostPointer(a, 1);
++                return p ? *p : 0;
++            };
++            const uint32_t *p4 = reinterpret_cast<const uint32_t *>(d_->runtime().memory.hostPointer(ptr + 0xc, 4));
++            const uint32_t pbase = p4 ? *p4 : 0;
++            std::fprintf(stderr, "[loop] pc=%x ptr=%x count=%x flag351=%x pbase=%x pbase+40d0=%x pbase+40dc=%x pbase+40dd=%x pbase+40de=%x\n", ctx->pc, ptr,
++                         cnt ? *cnt : 0, byteAt(ptr + 0x351), pbase,
++                         d_->runtime().memory.hostPointer(pbase + 0x40d0, 4) ? *reinterpret_cast<const uint32_t *>(d_->runtime().memory.hostPointer(pbase + 0x40d0, 4)) : 0,
++                         byteAt(pbase + 0x40dc), byteAt(pbase + 0x40dd), byteAt(pbase + 0x40de));
++        }
+         if (now - lastFrameCycle_ > static_cast<uint64_t>(opt_.stallFields) * d_->kernel().field())
+             fault(*d_, ctx, std::format("no game frame ended for {} fields: the main loop waits at 0x{:x} ({}), ra 0x{:x} ({})",
+                                         opt_.stallFields, ctx ? ctx->pc : 0, ctx ? functionAt(ctx->pc) : "?",
+@@ -1189,9 +1215,9 @@ namespace bozo::host
+     uint64_t FreeHost::hashMemory()
+     {
+         // EE RAM (32 MB, or the port's: kRamSize) then the scratchpad, one run in the flat space.
+-        static_assert(kFlatScratchpadOffset == kRamSize);
++        static_assert(kFlatScratchpadOffset == kRamSize + kRamOvershoot);
+         hash::Xxh64 h(0);
+-        d_->runtime().memory.visit(0, kRamSize + 0x4000u, [&](const uint8_t *p, uint32_t n) { h.update(p, n); });
++        d_->runtime().memory.visit(0, kRamSize + kRamOvershoot + 0x4000u, [&](const uint8_t *p, uint32_t n) { h.update(p, n); });
+         return h.digest();
+     }
+ 
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/include/bozo/decomp/call.h" "b/external\\BozoEngine/runtime/include/bozo/decomp/call.h"
+index 1c7173d..0727b6b 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/include/bozo/decomp/call.h"
++++ "b/external\\BozoEngine/runtime/include/bozo/decomp/call.h"
+@@ -46,7 +46,7 @@ namespace bozo::decomp
+         if (g_nativeAt)
+             if (uint8_t *p = g_nativeAt(a, size))
+                 return p;
+-        if (a + size <= bozo::kRamSize && a + size >= a)
++        if (a + size <= bozo::kRamSize + bozo::kRamOvershoot && a + size >= a)
+             return ram + a;
+         if (a - bozo::kScratchpadAt <= bozo::kScratchpadSize - size)
+             return ram + bozo::kScratchpadInFlat + (a - bozo::kScratchpadAt);
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/include/bozo/ops_mem.h" "b/external\\BozoEngine/runtime/include/bozo/ops_mem.h"
+index 6102f39..532b075 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/include/bozo/ops_mem.h"
++++ "b/external\\BozoEngine/runtime/include/bozo/ops_mem.h"
+@@ -13,6 +13,8 @@
+ #include "bozo/ram_size.h"
+ #include "bozo/runtime_api.h"
+ 
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ 
+ #if defined(__GNUC__)
+@@ -35,11 +37,8 @@ namespace bozo
+     // views of RAM. The scratchpad (0x70000000) has no physical address: the runtime checks it before calling this.
+     inline uint32_t physicalAddress(uint32_t addr)
+     {
+-        if (addr >= 0x80000000u && addr < 0xC0000000u)
+-            return addr & 0x1FFFFFFFu;
+-        if (addr >= 0x20000000u && addr < 0x40000000u)
+-            return addr & 0x0FFFFFFFu; // RAM aliases at 0x20000000/0x30000000
+-        return addr;
++        // RAM is mirrored every kRamSize (32 MB): any guest address folds into RAM.
++        return addr & kRamMask;
+     }
+ 
+     template <typename T>
+@@ -74,12 +73,14 @@ namespace bozo
+     // The scratchpad (16 KB at 0x70000000) lies right after RAM in the runtime's flat block (GuestMemory, runtime.h:
+     // kFlatScratchpadOffset, kRamSize), and rdram is that block's start: reached in place as RAM is, instead of two
+     // calls an access (bozo_memory_slow, GuestMemory::flatOffset). The same bytes either way.
+-    constexpr uint32_t kScratchpadAt = 0x70000000u, kScratchpadSize = 0x4000u, kScratchpadInFlat = kRamSize;
++    constexpr uint32_t kScratchpadAt = 0x70000000u, kScratchpadSize = 0x4000u, kScratchpadInFlat = kRamSize + kRamOvershoot;
+ 
+     template <typename T>
+     BOZO_INLINE T load(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t addr)
+     {
+-        if (BOZO_LIKELY(addr <= kRamSize - sizeof(T)))
++        if (std::getenv("BOZO_DMA_TRACE") && ctx->pc == 0x100858u)
++            std::fprintf(stderr, "[flagload] pc=%x addr=%x val=%x\n", ctx->pc, addr, static_cast<uint32_t>(loadRaw<T>(rdram + addr)));
++        if (BOZO_LIKELY(addr <= kRamSize + kRamOvershoot - sizeof(T)))
+             return loadRaw<T>(rdram + addr);
+         if (BOZO_LIKELY(addr - kScratchpadAt <= kScratchpadSize - sizeof(T)))
+             return loadRaw<T>(rdram + kScratchpadInFlat + (addr - kScratchpadAt));
+@@ -88,7 +89,21 @@ namespace bozo
+     template <typename T>
+     BOZO_INLINE void store(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t addr, T v)
+     {
+-        if (BOZO_LIKELY(addr <= kRamSize - sizeof(T)))
++        if (std::getenv("BOZO_DMA_TRACE") && addr == 0x1ca08cu)
++            std::fprintf(stderr, "[watch] pc=%x write %x\n", ctx->pc, static_cast<uint32_t>(v));
++        if (std::getenv("BOZO_DMA_TRACE") && (addr == 0x1c8d10u || addr == 0x1c8e10u))
++            std::fprintf(stderr, "[flag] pc=%x addr=%x write %x\n", ctx->pc, addr, static_cast<uint32_t>(v));
++        if (std::getenv("BOZO_DMA_TRACE") && (addr == 0x67b514u || addr == 0x67b51cu || addr == 0x661b84u || addr == 0x661b8cu))
++            std::fprintf(stderr, "[struct] pc=%x addr=%x write %x\n", ctx->pc, addr, static_cast<uint32_t>(v));
++        if (std::getenv("BOZO_DMA_TRACE") && ((addr & 0x1ffffffu) == 0x364498u || (addr & 0x1ffffffu) == 0x36449cu))
++            std::fprintf(stderr, "[g] pc=%x addr=%x size=%zu write %x\n", ctx->pc, addr, sizeof(T), static_cast<uint32_t>(v));
++        if (std::getenv("BOZO_DMA_TRACE") && (addr & 0x1ffffffu) >= 0x364480u && (addr & 0x1ffffffu) < 0x3644c0u)
++            std::fprintf(stderr, "[h] pc=%x addr=%x size=%zu write %x\n", ctx->pc, addr, sizeof(T), static_cast<uint32_t>(v));
++        if (std::getenv("BOZO_DMA_TRACE") && (addr & 0x1ffffffu) == 0u)
++            std::fprintf(stderr, "[zero] pc=%x size=%zu write %x\n", ctx->pc, sizeof(T), static_cast<uint32_t>(v));
++        if (std::getenv("BOZO_DMA_TRACE") && (addr & 0x1ffffffu) == 0u && sizeof(T) == 16u)
++            std::fprintf(stderr, "[zero128] pc=%x\n", ctx->pc);
++        if (BOZO_LIKELY(addr <= kRamSize + kRamOvershoot - sizeof(T)))
+             storeRaw<T>(rdram + addr, v);
+         else if (BOZO_LIKELY(addr - kScratchpadAt <= kScratchpadSize - sizeof(T)))
+             storeRaw<T>(rdram + kScratchpadInFlat + (addr - kScratchpadAt), v);
+@@ -100,7 +115,7 @@ namespace bozo
+     inline void load128(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t addr, void *out)
+     {
+         addr &= ~15u;
+-        if (BOZO_LIKELY(addr < kRamSize))
++        if (BOZO_LIKELY(addr < kRamSize + kRamOvershoot))
+         {
+             std::memcpy(out, rdram + addr, 16);
+             return;
+@@ -122,7 +137,11 @@ namespace bozo
+     inline void store128(uint8_t *rdram, R5900Context *ctx, Runtime *rt, uint32_t addr, const void *in)
+     {
+         addr &= ~15u;
+-        if (BOZO_LIKELY(addr < kRamSize))
++        if (std::getenv("BOZO_DMA_TRACE") && (addr & 0x1ffffffu) == 0x364490u)
++            std::fprintf(stderr, "[g128] pc=%x addr=%x +0x18=%x +0x1c=%x\n", ctx->pc, addr, reinterpret_cast<const uint32_t *>(in)[2], reinterpret_cast<const uint32_t *>(in)[3]);
++        if (std::getenv("BOZO_DMA_TRACE") && (addr & 0x1ffffffu) == 0u)
++            std::fprintf(stderr, "[zero128] pc=%x val=%x\n", ctx->pc, reinterpret_cast<const uint32_t *>(in)[0]);
++        if (BOZO_LIKELY(addr < kRamSize + kRamOvershoot))
+         {
+             std::memcpy(rdram + addr, in, 16);
+             return;
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/include/bozo/ram_size.h" "b/external\\BozoEngine/runtime/include/bozo/ram_size.h"
+index ce5d6ff..7a030d6 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/include/bozo/ram_size.h"
++++ "b/external\\BozoEngine/runtime/include/bozo/ram_size.h"
+@@ -17,4 +17,7 @@ namespace bozo
+     constexpr uint32_t kRamSize = uint32_t(BOZO_EE_RAM_MB) * 1024u * 1024u;
+     constexpr uint32_t kRamMask = kRamSize - 1u;          // a RAM address taken modulo its size
+     constexpr uint32_t kConsoleRamSize = 0x2000000u;      // the console's 32 MB: the game's own addresses
++    // The CHS build's main thread starts its stack 0x240 above the declared top, which lands 0x230 above the
++    // 32 MB RAM top: the flat block keeps 0x400 bytes of overshoot above RAM so those stack stores stay RAM.
++    constexpr uint32_t kRamOvershoot = 0x400u;
+ }
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/include/bozo/runtime.h" "b/external\\BozoEngine/runtime/include/bozo/runtime.h"
+index a435553..ce7c107 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/include/bozo/runtime.h"
++++ "b/external\\BozoEngine/runtime/include/bozo/runtime.h"
+@@ -27,9 +27,9 @@ namespace bozo
+     // (4 KB), in that order: the "flat space" of docs/specs/capture.md section 3. Every other guest address has no memory behind it (it goes to
+     // the services as I/O).
+     constexpr uint32_t kFlatRamOffset = 0x0000000u;
+-    constexpr uint32_t kFlatScratchpadOffset = kRamSize;
+-    constexpr uint32_t kFlatVu0Offset = kRamSize + 0x4000u;
+-    constexpr uint32_t kFlatBytes = kRamSize + 0x5000u;
++    constexpr uint32_t kFlatScratchpadOffset = kRamSize + kRamOvershoot;
++    constexpr uint32_t kFlatVu0Offset = kRamSize + kRamOvershoot + 0x4000u;
++    constexpr uint32_t kFlatBytes = kRamSize + kRamOvershoot + 0x5000u;
+     constexpr uint32_t kScratchpadBase = 0x70000000u;
+     constexpr uint32_t kScratchpadBytes = 0x4000u;
+     constexpr uint32_t kVu0DataBase = 0x11004000u; // VU0 data memory as the EE sees it
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/libs/gs.cpp" "b/external\\BozoEngine/runtime/libs/gs.cpp"
+index ff38a40..d949ff1 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/libs/gs.cpp"
++++ "b/external\\BozoEngine/runtime/libs/gs.cpp"
+@@ -6,6 +6,8 @@
+ #include "bozo/ee/dispatcher.h"
+ #include "bozo/port.h"
+ 
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <format>
+ #include <stdexcept>
+@@ -301,6 +303,8 @@ namespace bozo::libs
+         // start, and the result is that field's parity (the vblanks started by then, odd or even).
+         void syncV(Libraries &l, Guest &g)
+         {
++            if (std::getenv("BOZO_DMA_TRACE"))
++                std::fprintf(stderr, "[syncV] pc=%x a0=%x\n", g.context()->pc, g.arg(0));
+             if (l.syncVWaitsForVblank && l.dispatcher())
+             {
+                 const ee::Kernel &k = l.dispatcher()->kernel();
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/libs/pad.cpp" "b/external\\BozoEngine/runtime/libs/pad.cpp"
+index 11cdbb1..a70bc23 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/runtime/libs/pad.cpp"
++++ "b/external\\BozoEngine/runtime/libs/pad.cpp"
+@@ -115,6 +115,12 @@ namespace bozo::libs
+             if (frame >= p.from && frame < p.until)
+                 out.buttons |= p.button;
+         applyButtons(out);
++        static uint32_t last[2]={~0u,~0u};   // diagnostic: BOZO_PAD_TRACE prints each change the game-side read would see
++        if (std::getenv("BOZO_PAD_TRACE") && player < 2 && out.buttons != last[player])
++        {
++            last[player]=out.buttons;
++            std::fprintf(stderr,"[pad] frame=%u p%d buttons=%04x\n",frame,player,out.buttons);
++        }
+         // Stick entries after the D-pad: they win on their axis.
+         for (const Press &p : it->second)
+             if (p.axis && frame >= p.from && frame < p.until)
+diff --git "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/recompiler/src/program.cpp" "b/external\\BozoEngine/recompiler/src/program.cpp"
+index fd5ce58..f96c955 100644
+--- "a/C:\\Users\\admin\\AppData\\Local\\Temp\\BozoEngine-0.7.102/recompiler/src/program.cpp"
++++ "b/external\\BozoEngine/recompiler/src/program.cpp"
+@@ -139,7 +139,19 @@ namespace bozo
+             if (at < r.end)
+                 code.push_back({at, r.end, r.name});
+         }
+-        p.code = std::move(code);
++        // Merge adjacent code ranges separated by a small gap (the CHS build
++        // splits some sections the USA build keeps whole; the gap holds code).
++        // Only merge when the gap is smaller than 0x20 bytes: larger gaps
++        // usually hold data sections (e.g. mod147's table at 0x5390c0).
++        std::vector<AddressRange> merged;
++        for (const auto &r : code)
++        {
++            if (!merged.empty() && r.start - merged.back().end <= 0x20u)
++                merged.back().end = r.end;
++            else
++                merged.push_back(r);
++        }
++        p.code = std::move(merged);
+         return p;
+     }
+ }

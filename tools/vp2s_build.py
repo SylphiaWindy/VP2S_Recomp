@@ -56,6 +56,11 @@ ps2_disc = None  # BozoEngine's tools/native_pack/ps2_disc.py, imported by load_
 
 ELF_NAME = 'SLUS_214.52'
 ELF_SHA1 = '0534bfe1a7e6877b4430f2221ea7ce614fea4afd'
+# Boot file -> (SHA-1 of the boot ELF, region the port's generated sources use).
+RELEASES = {
+    'SLUS_214.52': ('0534bfe1a7e6877b4430f2221ea7ce614fea4afd', 'usa'),
+    'SLPM_664.19': ('5b49945a8e95cd843123a07c7e6822bd86afd506', 'chs'),
+}
 OTHER_RELEASES = {
     'SLES_546.45': 'the European release (SLES-54645)',
     'SLPM_666.80': 'the Japanese release (SLPM-66680)',
@@ -203,6 +208,17 @@ class Build:
         except (OSError, ValueError):
             self.state = {}
         self.env = dict(os.environ)
+        self.elf_name, self.elf_sha1, self.region = ELF_NAME, ELF_SHA1, 'usa'
+        # Region from the disc itself (SYSTEM.CNF's BOOT2, in the first sectors): step_verify may be cached away.
+        try:
+            with open(self.disc_input(), 'rb') as f:
+                head = f.read(0x300000)
+            for name, (sha1, region) in RELEASES.items():
+                if name.encode() in head:
+                    self.elf_name, self.elf_sha1, self.region = name, sha1, region
+                    break
+        except OSError:
+            pass
         self.step = None
         self.toolchain_bin = None
         self.kit = find_kit(args)
@@ -341,16 +357,19 @@ class Build:
             raise BuildError('%s: %s' % (os.path.basename(src), e))
         try:
             boot = disc.boot_elf()
-            if not boot or boot.upper() != ELF_NAME:
+            if not boot or boot.upper() not in RELEASES:
                 raise BuildError(wrong_disc(boot, src))
-            digest = hashlib.sha1(disc.read(ELF_NAME)).hexdigest()
+            self.elf_name = boot.upper()
+            self.elf_sha1, self.region = RELEASES[self.elf_name]
+            digest = hashlib.sha1(disc.read(self.elf_name)).hexdigest()
         finally:
             disc.close()
-        if digest != ELF_SHA1:
+        if digest != self.elf_sha1:
             raise BuildError('%s on this disc is not the one VP2S_Recomp supports (SHA-1 %s, expected %s): a different '
-                             'printing or a modified or damaged image. Make a fresh 1:1 copy of the USA disc '
-                             '(SLUS-21452).' % (ELF_NAME, digest, ELF_SHA1))
-        emit('INFO', 'verify', 'USA disc (SLUS-21452), %s SHA-1 ok' % ELF_NAME)
+                             'printing or a modified or damaged image. Make a fresh 1:1 copy of the disc '
+                             '(%s).' % (self.elf_name, digest, self.elf_sha1, self.elf_name))
+        emit('INFO', 'verify', '%s disc (%s), %s SHA-1 ok' % ('USA' if self.region == 'usa' else 'CHS',
+                                                              self.elf_name, self.elf_name))
 
     def step_disc(self):
         """<game>/disc.iso: a hard link to the player's .iso when it is on the same drive, else a copy (a .bin/.cue
@@ -409,7 +428,11 @@ class Build:
         # The battle's encrypted files, after the wrap: their keys come from mod028's image.
         self.py('vp2_encrypted_assets.py', iso, os.path.join(self.tree, 'elf', 'mod028.elf'),
                 os.path.join(extract, 'assets'), env=env)
-        self.py('vp2_function_maps.py', 'install', '--build', self.tree, env=env)
+        if self.region == 'chs':
+            self.py('vp2_function_maps.py', 'install', '--build', self.tree, '--maps',
+                    os.path.join(ROOT, 'chs_src', 'maps'), env=env)
+        else:
+            self.py('vp2_function_maps.py', 'install', '--build', self.tree, env=env)
 
     def native_tools(self):
         """The extraction's inner loops compiled (tools/vp2_native.c: 40 s instead of 10 minutes at 3 jobs); '' when that
@@ -440,7 +463,7 @@ class Build:
         self.py('vp2_warps.py', '--assets', assets, '--out', os.path.join(self.tree, 'bozo', 'warps.tsv'), env=env)
 
     def missing_modules(self):
-        return battle_modules.missing(os.path.join(self.tree, 'captured_modules'))
+        return battle_modules.missing(os.path.join(self.tree, 'captured_modules'), self.region)
 
     def step_build(self):
         gone = self.missing_modules()
@@ -453,7 +476,7 @@ class Build:
         env['PATH'] = self.env['PATH']
         cmd = ['vp2_bozo.py', '--build', self.tree, '--stage', 'build', '--player', '--jobs',
                str(max(1, min(self.args.jobs, 16))), '--iso', self.image(), '--toolchain', bin_dir,
-               '--engine', ENGINE]
+               '--engine', ENGINE, '--region', self.region]
         if self.ffmpeg_root:
             cmd += ['--ffmpeg', self.ffmpeg_root.replace('\\', '/')]
         if self.args.fetch_cache:
@@ -512,7 +535,7 @@ class Build:
                         'cd "$(dirname "$0")"\nexec ./%s --window --iso "$PWD/disc.iso" "$@"\n' % GAME_EXE)
             os.chmod(sh, 0o755)
         with open(os.path.join(self.game, 'vp2s_build.json'), 'w') as f:
-            json.dump({'built': time.strftime('%Y-%m-%d %H:%M:%S'), 'engine': 'BozoEngine', 'elf_sha1': ELF_SHA1,
+            json.dump({'built': time.strftime('%Y-%m-%d %H:%M:%S'), 'engine': 'BozoEngine', 'elf_sha1': self.elf_sha1,
                        'toolchain': self.find_toolchain(), 'kit': self.kit, 'exe': GAME_EXE + EXE}, f, indent=1)
         emit('INFO', 'stage', '%s, %.1f MB, data staged' % (GAME_EXE + EXE, os.path.getsize(dest) / 1e6))
 

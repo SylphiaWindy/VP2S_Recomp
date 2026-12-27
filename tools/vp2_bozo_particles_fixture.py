@@ -1,19 +1,31 @@
 """Compile the scalar mode-3 particle producer and explicit point publications."""
 import argparse
 from pathlib import Path
-from vp2_bozo_prepare import prepare,elf_parts
-from vp2_bozo_kernel import overlay_adaptations,PARTICLE_PUBLICATION_SITES
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('source',type=Path);p.add_argument('out',type=Path);p.add_argument('--build',type=Path,required=True)
+p.add_argument('--kernel-dir',type=Path,default=Path(__file__).resolve().parent)
 p.add_argument('--variant',choices=['original','adapted'],required=True);a=p.parse_args()
+import sys;sys.path.insert(0,str(a.kernel_dir))
+from vp2_bozo_prepare import prepare,elf_parts
+from vp2_bozo_kernel import overlay_adaptations,PARTICLE_PUBLICATION_SITES
+import json
+_addr_map={int(k,16):v for k,v in json.loads((a.kernel_dir.resolve().parent/'usa_to_chs_map.json').read_text()).items()} \
+    if a.kernel_dir.resolve().name=='chs_src' else {}
+_addr_keys=sorted(_addr_map)
+def A(usa):
+    if usa in _addr_map:
+        return _addr_map[usa]
+    import bisect
+    i=bisect.bisect_right(_addr_keys,usa)-1
+    return _addr_map[_addr_keys[i]]+(usa-_addr_keys[i]) if i>=0 else usa
 if not a.out.resolve().is_relative_to(a.build.resolve()):raise ValueError('private build directory required')
 data=a.source.read_bytes();patches=overlay_adaptations('mod001',data)
-fixture,_=prepare(data,[dict(Name='particle_producer',Start='0x22e650',End='0x22f0d4')],{})
-sites=[f'native 0x{pc:x}\n' for pc in PARTICLE_PUBLICATION_SITES]
+fixture,_=prepare(data,[dict(Name='particle_producer',Start=hex(A(0x22e650)),End=hex(A(0x22f0d4)))],{})
+sites=[]
 _,segments,_=elf_parts(fixture)
-for pc in range(0x22e650,0x22f0d4,4):
+for pc in range(A(0x22e650),A(0x22f0d4),4):
     s=next(s for s in segments if s[0]==1 and s[2]<=pc<pc+4<=s[2]+s[4]);word=int.from_bytes(fixture[s[1]+pc-s[2]:s[1]+pc-s[2]+4],'little')
     if word>>26 in (0x12,0x36,0x3e) and pc not in PARTICLE_PUBLICATION_SITES:sites.append(f'native 0x{pc:x}\n')
-sites += [f'stub 0x{pc:x}\n' for pc in (0x2a1230,0x137d90,0x137df8,*range(0x172000,0x1720b0,0x10))]
-patches=''.join(row+'\n' for row in patches.splitlines() if int(row.split()[0],16) in (0x22ee50,0x22f048))
+sites += [f'stub 0x{pc:x}\n' for pc in (A(0x2a1230),A(0x137d90),A(0x137df8),*range(A(0x172000),A(0x1720b0),0x10))]
+patches=''.join(row+'\n' for row in patches.splitlines() if int(row.split()[0],16) in (A(0x22ee50),A(0x22f048)))
 a.out.mkdir(parents=True,exist_ok=True);(a.out/'fixture.elf').write_bytes(fixture);(a.out/'externals.txt').write_text(''.join(sites));(a.out/'patches.txt').write_text(patches)

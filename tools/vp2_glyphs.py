@@ -22,15 +22,24 @@ class Font:
     border:int
     line_height:int
 
-def inspect_font(data):
+def inspect_font(data, where=''):
     if len(data)<0x80 or data[:8]!=b'mcps2lib':raise ValueError('not an admitted mcps font')
     size,=struct.unpack_from('<I',data,0x20)
     offset,count,_,stride,line_height,width,height,border=struct.unpack_from('<8I',data,0x30)
     if not count:return None
-    if not (0<size<=len(data) and 0<width<=256 and 0<height<=256 and 0<count<=16384 and
-            0<line_height<=height and border<=16 and stride>=(width*height+1)//2 and
-            offset>=0x80 and offset+count*stride<=size):
-        raise ValueError('invalid mcps glyph bounds/metrics')
+    checks=[('size',0<size<=len(data),f'size={size:#x} len={len(data):#x}'),
+            ('width',0<width<=256,f'width={width}'),
+            ('height',0<height<=256,f'height={height}'),
+            ('count',0<count<=16384,f'count={count}'),
+            ('line_height',0<line_height<=height,f'line_height={line_height} height={height}'),
+            ('border',border<=16,f'border={border}'),
+            ('stride',stride>=(width*height+1)//2,f'stride={stride} need>={(width*height+1)//2} (w={width} h={height})'),
+            ('offset',offset>=0x80,f'offset={offset:#x}'),
+            ('end',offset+count*stride<=len(data),f'offset+count*stride={offset+count*stride:#x} len={len(data):#x} size_field={size:#x}')]
+    bad=[f'{n}: {d}' for n,ok,d in checks if not ok]
+    if bad:
+        raise ValueError(f'invalid mcps glyph bounds/metrics {where}: ' + '; '.join(bad) +
+                         f' | offset={offset:#x} count={count} stride={stride} line_height={line_height} width={width} height={height} border={border} size={size:#x} len={len(data):#x}')
     return Font(offset,count,stride,width,height,border,line_height)
 
 def convert(data,palette):
@@ -92,10 +101,15 @@ def main():
             while at>=0:
                 if at%16==0 and at+0x80<=len(whole):
                     size,=struct.unpack_from('<I',whole,at+0x20)
-                    if 0<size<=len(whole)-at:yield source,whole[at:at+size],at
+                    if 0<size<=len(whole)-at:
+                        # The header's size field is stale in some CHS fonts: the glyph data
+                        # runs to offset+count*stride, past it. Slice to the larger extent.
+                        offset,count,_,stride,_,_,_,_=struct.unpack_from('<8I',whole,at+0x30)
+                        extent=max(size,offset+count*stride)
+                        if extent<=len(whole)-at:yield source,whole[at:at+extent],at
                 at=whole.find(b'mcps2lib',at+1)
     for source,data,base in embedded():
-        font=inspect_font(data)
+        font=inspect_font(data, where=f'{source}@{base:#x}')
         if font is None:skipped+=1;continue
         stem,part=source.stem.rsplit('_',1);key=(int(stem,16),int(part),base+font.offset)
         # Deduplicate source glyphs before conversion; repeated text bundles
