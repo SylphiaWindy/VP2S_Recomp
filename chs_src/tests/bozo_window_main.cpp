@@ -158,7 +158,7 @@ int main(int argc,char **argv){try{
         after.windows.panel(&r,panel,(uint64_t(0xff0009)<<32)|(uint64_t(30000)<<16)|29000u,(uint64_t(0xff0009)<<32)|(uint64_t(29500)<<16)|28000u,0x40000000u);
         const auto p=after.windows.window(panel);check(p && p->background.size()==1 && p->border.empty());const auto &s=p->background[0];
         check(s.depth==0xff0009 && s.corners==std::array<std::array<int32_t,2>,4>{{{28000,29500},{29000,29500},{28000,30000},{29000,30000}}});
-        check(s.colours==std::array<uint32_t,4>{0x40502c20u,0x40502c21u,0x40502c22u,0x40502c23u});
+        check(s.colours==std::array<uint32_t,4>{0x40507f70u,0x40507f71u,0x40507f72u,0x40507f73u});
         rejects([&]{after.windows.panel(&r,panel,uint64_t(0x1000000)<<32,0,0);});        // depth outside 24 bits
         rejects([&]{after.windows.panel(&r,panel,0,0,0x40000001u);});                    // alpha with colour bits
         rejects([&]{after.windows.panel(&r,panel,uint64_t(5)<<32,uint64_t(6)<<32,0);});  // depths differ between registers

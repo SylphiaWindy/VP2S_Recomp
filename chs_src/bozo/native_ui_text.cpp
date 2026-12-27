@@ -782,7 +782,7 @@ NativeHighlight nativeHighlightEdges(const NativeHighlightInputs &in){
     NativeHighlight out;
     out.y={I(A(in.offsetY,M(in.scaleY,A(y,in.height)))),I(A(in.offsetY,M(y,in.scaleY)))};
     out.x={I(A(in.offsetX,M(x,in.scaleX))),I(A(in.offsetX,M(in.scaleX,A(x,M(kQuarter,in.width))))),I(A(in.offsetX,M(in.scaleX,A(x,in.width))))};
-    out.outer=uint32_t(outer)<<24|0x2b50bdu;out.inner=uint32_t(a)<<24|0x2b50bdu;
+    out.outer=uint32_t(outer)<<24|0x2b51bdu;out.inner=uint32_t(a)<<24|0x2b51bdu;
     return out;
 }
 std::vector<bozo::render::Vertex> nativeHighlight(const NativeHighlightInputs &in){

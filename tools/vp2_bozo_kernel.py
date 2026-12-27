@@ -142,6 +142,15 @@ def bindings(data):
         if hashlib.sha256(data[start:start+hi-lo]).hexdigest() != expected:
             raise ValueError(f'USA syscall-bootstrap signature mismatch: {lo:x}')
     sites = sorted({pc for lo,hi in RETIRED_RANGES for pc in range(lo,hi,4)})
+    # The image's own function symbols. The emitter guards a native site only inside a function, and the CHS wrap
+    # keeps small function-map gaps executable, so a site no function names stays a stub alone.
+    funcs = []
+    for s in sections:
+        if s[1] == 2 and s[5]:
+            for off in range(s[4], s[4]+s[5]-15, 16):
+                _, val, size, info = struct.unpack_from('<IIIBBH', data, off)[:4]
+                if val and size and info & 0xf == 2:
+                    funcs.append((val, val+size))
     # Every possible interior entry is a rejecting out-call. Native-instruction
     # guards also protect generated resume paths that bypass the call table.
     declarations = []
@@ -153,7 +162,8 @@ def bindings(data):
         opcode = word >> 26
         control = opcode in (1, 2, 3, 4, 5, 6, 7, 20, 21, 22, 23) or (opcode == 0 and word & 63 in (8, 9))
         code = any(s[2]&6 == 6 and s[3]<=pc and pc+4<=s[3]+s[5] for s in sections)
-        if code and not control:
+        named = any(lo <= pc < hi for lo, hi in funcs)
+        if code and not control and named:
             declarations.append(f'native 0x{pc:x}\n')
     return ''.join(declarations)
 

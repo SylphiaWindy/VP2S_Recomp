@@ -109,10 +109,9 @@ int main(int argc,char **argv){try{
                 check(std::fabs(v.x-x)<1e-6f && std::fabs(v.y-y)<1e-6f && v.z==.5f);
                 if(listed)check(v.u==((k&1)?.75f:.25f)+.125f && v.v==((k>>1)?.5f:0.f)+.25f);
                 else check(v.u==float(k&1)+.125f && v.v==float(k>>1)+.25f);
-                if(v.rgba!=((seed<<24)|0x402010))std::printf("seed=%u k=%u rgba=%08x expect=%08x\n",seed,k,v.rgba,(seed<<24)|0x402010);
-                check(v.rgba==((seed<<24)|0x4077e0));}
+                check(v.rgba==((seed<<24)|0x402010));}
             check(!std::memcmp(before.data(),rt.memory.flat(),before.size()));
-            put(rt,object+0x30c,0.f);check(batch.vertices[0].rgba==((seed<<24)|0x4077e0)); // immutable captured data
+            put(rt,object+0x30c,0.f);check(batch.vertices[0].rgba==((seed<<24)|0x402010)); // immutable captured data
             // Light table A (mem[14].w = +31c) alone keeps the factor; its point (B, +314)
             // and spot (C, +318) tables reject in this fixture's mode 2 (mode 3 below).
             // PRIM.FGE is read live from the block's GIF tag in EE RAM (row 13: +70 EOP|nloop,
@@ -125,18 +124,18 @@ int main(int argc,char **argv){try{
                 put(rt,block+0x74,uint32_t(0x34u<<15));put(rt,block+0x78,uint32_t(0x413));check(!models.capture(&rt,assets,textures,scene,object).batches[0].material.fog);
                 for(uint32_t at:{0x70u,0x74u,0x78u})put(rt,block+at,uint32_t(0));}
             if(seed%8==3){put(rt,object+0x31c,uint32_t(1));
-                {const auto lit=models.capture(&rt,assets,textures,scene,object);check(lit.batches.size()==1 && lit.batches[0].vertices[0].rgba==0x4077e0u);} // alpha cleared above
+                {const auto lit=models.capture(&rt,assets,textures,scene,object);check(lit.batches.size()==1 && lit.batches[0].vertices[0].rgba==0x402010u);} // alpha cleared above
                 // Point lights (table B) serve mode 2 as modes 0 / 1: lights with no colour add nothing.
                 put(rt,object+0x314,uint32_t(1));put(rt,model+0x60+0x40+0x3c,int32_t(1));
-                {const auto lit=models.capture(&rt,assets,textures,scene,object);check(lit.batches.size()==1 && lit.batches[0].vertices[0].rgba==0x4077e0u);}
+                {const auto lit=models.capture(&rt,assets,textures,scene,object);check(lit.batches.size()==1 && lit.batches[0].vertices[0].rgba==0x402010u);}
                 put(rt,object+0x314,uint32_t(0));put(rt,model+0x60+0x40+0x3c,int32_t(0));
                 // Mode 2 itself (VU1 2f10): ambient + sum colour * max(0, n . dir)^(2^power); the normal is +z. Light 0 along
                 // +z / 2, colour (.5, .25, 1): power 2 gives d = .5^4; power 0 runs 65536 squarings (.5 -> 0, 1 stays 1).
                 if(algorithm==0){const uint32_t block=model+0x60+0x40;
                     put(rt,object+0x230+16*1,std::array<float,4>{0,0,.5f,0});put(rt,object+0x230+16*5,std::array<float,4>{.5f,.25f,1,0});
                     const auto lit=[&]{const auto r=models.capture(&rt,assets,textures,scene,object);check(r.batches.size()==1);return r.batches[0].vertices[0].rgba;};
-                    put(rt,block+0x3c,int32_t(2));check(lit()==0x447210u);          // (16, 32, 64) x (1.03125, 1.015625, 1.0625)
-                    put(rt,block+0x3c,int32_t(0));check(lit()==0x4077e0u);          // .5 squared away to 0
+                    put(rt,block+0x3c,int32_t(2));check(lit()==0x442010u);          // (16, 32, 64) x (1.03125, 1.015625, 1.0625)
+                    put(rt,block+0x3c,int32_t(0));check(lit()==0x402010u);          // .5 squared away to 0
                     put(rt,object+0x230+16*1,std::array<float,4>{0,0,1,0});check(lit()==0x802818u);   // 1 stays 1: factor (1.5, 1.25, 2)
                     put(rt,object+0x230+16*1,std::array<float,4>{});put(rt,object+0x230+16*5,std::array<float,4>{});
                     // Mode 2's spot light (table C, VU1 36a8): (max(0, u . n)^(2^power) * strength) * cone, colour (.5, .25, 1),
@@ -147,11 +146,11 @@ int main(int argc,char **argv){try{
                     put(rt,object+0x230+16*30,std::array<float,4>{0,0,1,0});put(rt,object+0x230+16*32,std::array<float,4>{.5f,.25f,1,0});
                     put(rt,object+0x230+16*34,std::array<float,4>{0,1,1,0});
                     put(rt,object+0x230+16*28,std::array<float,4>{-extent,-extent,2.5f,1});check(lit()==0x602414u);
-                    put(rt,object+0x230+16*28,std::array<float,4>{-extent+2,-extent,2.5f,1});check(lit()==0x4277d0u);
+                    put(rt,object+0x230+16*28,std::array<float,4>{-extent+2,-extent,2.5f,1});check(lit()==0x422010u);
                     for(unsigned r:{28u,30u,32u,34u})put(rt,object+0x230+16*r,std::array<float,4>{});
                     put(rt,object+0x318,uint32_t(0));put(rt,block+0x3c,int32_t(0));}
                 // Spot lights (table C, two of them) in mode 2: with no colour they add nothing.
-                put(rt,object+0x318,uint32_t(2));{const auto lit=models.capture(&rt,assets,textures,scene,object);check(lit.batches.size()==1 && lit.batches[0].vertices[0].rgba==0x4077e0u);}
+                put(rt,object+0x318,uint32_t(2));{const auto lit=models.capture(&rt,assets,textures,scene,object);check(lit.batches.size()==1 && lit.batches[0].vertices[0].rgba==0x402010u);}
                 put(rt,object+0x318,uint32_t(0));
                 put(rt,object+0x31c,uint32_t(0));
                 // Mode 0 keeps the object colour (row 13) with plain clear and no table A
@@ -159,7 +158,7 @@ int main(int argc,char **argv){try{
                 if(algorithm==0){fixture(dir/"mode0",0,0);vp2s::NativeModels flat(dir/"mode0");
                     put(rt,object+0x300,std::array<float,4>{.5f,.25f,1,0});
                     for(uint32_t plainWord:{0u,1u})for(uint32_t tableWord:{0u,1u}){put(rt,object+0x310,plainWord);put(rt,object+0x31c,tableWord);
-                        const auto lit=flat.capture(&rt,assets,textures,scene,object);check(lit.batches.size()==1 && lit.batches[0].vertices[0].rgba==0x405fd8u);}
+                        const auto lit=flat.capture(&rt,assets,textures,scene,object);check(lit.batches.size()==1 && lit.batches[0].vertices[0].rgba==0x400808u);}
                     put(rt,object+0x300,std::array<float,4>{1,1,1,0});put(rt,object+0x310,uint32_t(1));put(rt,object+0x31c,uint32_t(0));}
                 // Mode 3's point lights (VU1 routine 0x3350): light 0 at (0,0,2), strength 4,
                 // colour (.25,.5,.1); the eye at the origin; header 11 = (0,1,1,0), power 1.

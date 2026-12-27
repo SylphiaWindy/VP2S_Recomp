@@ -22,5 +22,5 @@ for index in (0x41,0x3d):
     pixels=struct.pack('<I',0x80402000|index)*256
     packed=struct.pack('<III',16,16,0)+pixels+pixels
     name='c_'+hashlib.sha1(packed).hexdigest()[:16]+'.tex';(assets/name).write_bytes(packed)
-    manifest+=f'004998d3 {index:x} {name}\n'
+    manifest+=f'00494853 {index:x} {name}\n'
 (assets/'manifest.txt').write_text(manifest)

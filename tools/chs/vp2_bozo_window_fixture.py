@@ -32,4 +32,4 @@ def half(index,palette,rows):
 top=half(1,[0,0x80102030,0x80405060]+[0]*253,256);bottom=half(2,[0,0,0xdeadbeef]+[0]*253,128)
 top_name='c_'+hashlib.sha1(top).hexdigest()[:16]+'.tex';(assets/top_name).write_bytes(top)
 bottom_name='c_'+hashlib.sha1(bottom).hexdigest()[:16]+'.tex';(assets/bottom_name).write_bytes(bottom)
-(assets/'manifest.txt').write_text(f'VPNT1\n004998d3 3d {name}\n004998d3 49 {top_name}\n004998d3 4a {bottom_name}\n')
+(assets/'manifest.txt').write_text(f'VPNT1\n00494853 3d {name}\n00494853 49 {top_name}\n00494853 4a {bottom_name}\n')
