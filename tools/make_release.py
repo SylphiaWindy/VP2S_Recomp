@@ -21,6 +21,7 @@ What it does, from <commit> (default HEAD; only committed files count, the worki
   player     README.txt, CHANGELOG.md (the commit's), recomplauncher.json (prepare's done renamed to
              game/built_<version>.ini) and "Build VP2S.cmd" (the same build without RecompLauncher).
   sources    --with-sources: the MSYS2 source packages and FFmpeg's tarball in VP2S_Recomp-<version>-sources.zip.
+             --sources-url URL --sources-sha256 X instead: another release's zip of the same kit (upstream's), linked.
   zip        VP2S_Recomp-<version>.zip (entries sorted, every timestamp the commit's), <zip>.sha256,
              RELEASE_NOTES.md. Audited again.
   publish    --publish: a DRAFT GitHub release (gh release create --draft); --dry-run prints the command only.
@@ -672,10 +673,16 @@ class Release:
             '',
             '1. MSYS2 UCRT64 packages (GCC, binutils, mingw-w64, winpthreads, CMake, Ninja and the DLLs they load):',
             '   the binaries in kit\\ucrt64 are those packages\' files, unmodified (some files left out). Each source',
-            '   package below is the exact source the binaries were built from. They are attached to the same GitHub',
-            '   release as %s-sources.zip, and are at the addresses below on MSYS2\'s repository.' % self.name,
-            '',
+            '   package below is the exact source the binaries were built from. They are',
         ]
+        if self.args.sources_url:
+            lines += ['   together in one zip attached to a release of the project this one is a fork of (the same kit):',
+                      '   %s' % self.args.sources_url,
+                      '   SHA-256 %s' % self.args.sources_sha256,
+                      '   and at the addresses below on MSYS2\'s repository.', '']
+        else:
+            lines += ['   attached to the same GitHub release as %s-sources.zip, and are at the addresses below on' % self.name,
+                      '   MSYS2\'s repository.', '']
         by_file = {e[4]: e for e in self.msys_sources}
         for name, info in self.msys_packages():
             files = self.source_names(info['base'], info['version'])
@@ -689,7 +696,8 @@ class Release:
         lines += [
             '',
             '2. FFmpeg %s (LGPL-2.1-or-later), built static into the game from the official release tarball:' % ff['version'],
-            '   kit\\sources\\%s (also in %s-sources.zip)' % (os.path.basename(ff['url']), self.name),
+            '   kit\\sources\\%s (also in %s)' % (os.path.basename(ff['url']), 'that zip' if self.args.sources_url
+                                                           else self.name + '-sources.zip'),
             '   %s  SHA-256 %s' % (ff['url'], ff['sha256']),
             '   configured: %s' % ' '.join(ff['configure']),
             '',
@@ -705,7 +713,7 @@ class Release:
             'Written offer: for at least three years from the date of this release, the authors (The Bozos,',
             'https://github.com/%s/issues) will provide anyone with a copy of the corresponding source' % REPO,
             'of the GPL / LGPL binaries in this download, on a medium customarily used for software interchange, for',
-            'no more than the cost of providing it. The sources zip attached to the release is that source.',
+            'no more than the cost of providing it. The sources zip named above is that source.',
             '',
         ]
         write_text(os.path.join(lic, 'SOURCES.txt'), '\n'.join(lines), crlf=True)
@@ -925,7 +933,10 @@ class Release:
             'programs (GCC, binutils, mingw-w64, CMake, Ninja) and FFmpeg (LGPL-2.1+): `LICENSES\\` in the zip has '
             'their licences, and `LICENSES\\SOURCES.txt` lists each package with its exact source on repo.msys2.org.' +
             (' Their corresponding source is attached to this release as `%s-sources.zip`.' % self.name
-             if sources else ' **Attach `%s-sources.zip` (make_release.py --with-sources) before publishing.**'
+             if sources else ' Their corresponding source is in one zip attached to upstream\'s release, which has the same '
+             'build kit: [%s](%s) (SHA-256 `%s`).' % (self.args.sources_url.rsplit('/', 1)[-1], self.args.sources_url,
+                                                     self.args.sources_sha256)
+             if self.args.sources_url else ' **Attach `%s-sources.zip` (make_release.py --with-sources) before publishing.**'
              % self.name) +
             ' For three years from this release we also provide it on request (GitHub issues).',
             '',
@@ -971,6 +982,8 @@ class Release:
         assets = [self.zip, self.zip + '.sha256']
         if os.path.isfile(self.sources_zip):
             assets += [self.sources_zip, self.sources_zip + '.sha256']
+        elif self.args.sources_url:
+            log('  the GPL source is linked, not attached: %s' % self.args.sources_url)
         else:
             raise ReleaseError('no %s: the GPL source would not be attached (--with-sources)'
                                % os.path.basename(self.sources_zip))
@@ -1561,6 +1574,9 @@ def main():
     ap.add_argument('--downloads', help='download cache: the engine, the MSYS2 source packages (default <out>/downloads)')
     ap.add_argument('--with-sources', action='store_true', help='download the MSYS2 source packages and write '
                     '<name>-sources.zip (the GPL / LGPL corresponding source, attached to the release)')
+    ap.add_argument('--sources-url', help='instead of --with-sources: the address of a sources zip already published '
+                    'with another release of the SAME kit; the notes and SOURCES.txt link it')
+    ap.add_argument('--sources-sha256', help='with --sources-url: that zip\'s SHA-256')
     ap.add_argument('--publish', action='store_true', help='create a DRAFT GitHub release with gh (never published, '
                     'nothing pushed)')
     ap.add_argument('--dry-run', action='store_true', help='with --publish: print the gh command only')
@@ -1604,6 +1620,8 @@ def main():
             return
         if not args.out or not args.kit:
             ap.error('--out and --kit are needed')
+        if args.sources_url and (args.with_sources or not re.match(r'^[0-9a-fA-F]{64}$', args.sources_sha256 or '')):
+            ap.error('--sources-url needs --sources-sha256 and excludes --with-sources')
         (LinuxRelease if args.linux else Release)(args).main()
     except ReleaseError as e:
         sys.exit('make_release: %s' % e)
