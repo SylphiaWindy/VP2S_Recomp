@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-28
+
 ### Fixed
 - Preparing the game could stop with "cannot open output file bozo-externals.exe: Permission denied" (#36): Windows does
   not let the build replace a program that still runs or that a security program is checking. The build now moves the old
@@ -358,7 +360,8 @@ decryption key included.
 - The function maps the recompiler needs are in the repository (`recomp/maps`), so no Ghidra or other analysis tool is
   needed on the player's PC; the battle core modules (27 and 28) are now read from the disc too.
 
-[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.20...HEAD
+[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.21...HEAD
+[0.1.21]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.17...v0.1.18
