@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-28
+
 ### Added
 - **F2 > Game > Stick Range:** how far a stick must be pushed to count as a full push. On a stick that stops short (some
   handhelds, worn sticks, a shortened range in Steam's controller settings) the leader turned but hardly walked outside
@@ -347,7 +349,8 @@ decryption key included.
 - The function maps the recompiler needs are in the repository (`recomp/maps`), so no Ghidra or other analysis tool is
   needed on the player's PC; the battle core modules (27 and 28) are now read from the disc too.
 
-[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.19...HEAD
+[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.20...HEAD
+[0.1.20]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.16...v0.1.17
