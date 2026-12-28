@@ -1220,7 +1220,9 @@ CHEAT_SITES={
               # the cutscene bit the field's step is picked by (native_frame.cpp unlockFieldRate)
               (0x3d6e10,0x906300df),(0x3d6e44,0x906300df),
               # the skip count that lets cloth and hair be computed every frame (native_frame.cpp, issue #32)
-              (0x3f2ce4,0x8c83009c)),
+              (0x3f2ce4,0x8c83009c),
+              # a falling floor's debris launched without a colour (native_frame.cpp, issue #34)
+              (0x360f54,0xe4a00038)),
     'mod014':((0x49d758,0x30a500ff),(0x49d764,0x00000000)),
     'mod018':((0x499af0,0x28a30004),),
     'mod022':((0x496314,0x2861000d),(0x496320,0x2403000c)),

@@ -102,6 +102,13 @@ std::optional<bool> nativeGameRateInstruction(R5900Context *ctx,Runtime *rt,uint
         static const bool turns=VP2S_ENV("VP2S_BOZO_CHAIN_TURNS")!=nullptr;
         if(turns || word!=0x8c83009cu)return false;
         ctx->r[3].ud[0]=1;return true;}
+    // The debris of a falling floor (mod003 360eb0, Serdberg's ruins, issue #34): the game launches a piece without a colour,
+    // and the step (360ac0) draws it once before giving it one. Not set yet: no colour, not what the heap held there.
+    if(pc==0x360f54){
+        uint32_t word=0;if(const auto *p=rt->memory.hostPointer(pc,4))std::memcpy(&word,p,4);
+        if(word!=0xe4a00038u)return false;
+        if(auto *piece=rt->memory.hostPointer(ctx->r[5].uw[0]+0x20,16))std::memset(piece,0,16);
+        return false;}
     switch(pc){case 0x3d625c:base=4;break;case 0x3d6f0c:case 0x3d7104:case 0x3d71a4:base=17;break;case 0x3d94f0:base=20;break;
         case 0x36ca38:break;default:return std::nullopt;}
     siteHits.fetch_or(base<0?2u:1u,std::memory_order_relaxed);
