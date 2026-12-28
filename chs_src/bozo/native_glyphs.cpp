@@ -2,6 +2,7 @@
 #include "native_picture_source.h"
 #include "native_env.h"
 #include "native_language.h"
+#include "native_port_text.h"
 #include <cstdio>
 #include <set>
 #include <algorithm>
@@ -20,6 +21,7 @@ uint32_t word(Runtime *rt,uint32_t address){
     if(!rt || address<0x100000 || address>0x2000000-4)throw std::runtime_error("native glyph metadata outside EE RAM");
     uint32_t result;std::memcpy(&result,rt->memory.hostPointer(address,4),4);return result;
 }
+constexpr GlyphFontKey kPortKey{0,0xffffffffu,0};   // the port's font: no disc file has this key
 uint32_t cellSize(uint32_t n){uint32_t result=1;while(result<n)result*=2;return result;}
 }
 // `part` is the palette part (1 or 2), plus a minimum picture width << 8: a glyph drawn with a UV span past its image
@@ -58,7 +60,11 @@ std::shared_ptr<const bozo::render::Texture> NativeGlyphFont::picture(uint32_t g
     auto texture=std::make_shared<bozo::render::Texture>();texture->width=width;texture->height=cellHeight;
     texture->key=(uint64_t(1)<<63)|(identity<<36)|key;texture->version=identity;
     texture->rgba.assign(size_t(width)*cellHeight,0);
-    if(!blank){
+    if(port){
+        const auto drawn=drawPortGlyph(glyph);
+        for(uint32_t y=0;y<height;++y)for(uint32_t x=0;x<this->width;++x)
+            texture->rgba[size_t(y)*width+x]=colours[(palettePart-1)*16+drawn[size_t(y)*this->width+x]];
+    }else if(!blank){
         const size_t pixels=size_t(cellWidth)*cellHeight,first=(size_t(palettePart-1)*count+glyph)*pixels;
         if(first>rgba.size() || pixels>rgba.size()-first)throw std::runtime_error("native glyph pixels outside converted font");
         for(uint32_t y=0;y<cellHeight;++y)std::copy_n(rgba.begin()+first+size_t(y)*cellWidth,cellWidth,texture->rgba.begin()+size_t(y)*width);
@@ -78,7 +84,18 @@ NativeGlyphs::NativeGlyphs(std::filesystem::path directory):root(std::move(direc
     }
     if(!input.eof())throw std::runtime_error("native glyph manifest read failed");
 }
+std::shared_ptr<const NativeGlyphFont> NativeGlyphs::portFont(){
+    if(own)return own;
+    const auto all=palette?palette():std::nullopt;
+    if(!all)throw std::runtime_error("native glyph palette unavailable for the port's font");
+    auto font=std::make_shared<NativeGlyphFont>();font->port=true;font->width=kPortGlyphWidth;font->height=kPortGlyphHeight;font->count=0x10000;
+    font->stride=kPortGlyphWidth*kPortGlyphHeight/2;font->cellWidth=cellSize(font->width);font->cellHeight=cellSize(font->height);
+    font->border=kPortGlyphBorder;font->lineHeight=kPortLineHeight;font->identity=serial.fetch_add(1);font->key=kPortKey;
+    std::copy_n(all->begin()+16,32,font->colours.begin());
+    return own=font;
+}
 std::shared_ptr<const NativeGlyphFont> NativeGlyphs::load(GlyphFontKey key){
+    if(key==kPortKey)return portFont();
     if(auto it=converted.find(key);it!=converted.end())return it->second;
     const auto found=files.find(key);if(found==files.end())throw std::runtime_error(std::format("font provenance requires offline glyph conversion ({:x}/{:x}+{:x})",key.disc,key.part,key.offset));
     if(auto it=loaded.find(found->second);it!=loaded.end())return it->second;
@@ -126,7 +143,7 @@ std::shared_ptr<const NativeGlyphFont> NativeGlyphs::convert(Runtime *rt,uint32_
     converted.emplace(key,font);return font;
 }
 std::shared_ptr<const NativeGlyphFont> NativeGlyphs::restore(Runtime *rt,const NativeAssets *assets,GlyphFontKey key){
-    if(files.contains(key) || converted.contains(key) || !rt || !assets || !palette)return load(key);
+    if(key==kPortKey || files.contains(key) || converted.contains(key) || !rt || !assets || !palette)return load(key);
     for(const auto &[begin,end,origin]:assets->held()){
         if(origin.kind!=AssetOrigin::Kind::Part || origin.disc!=key.disc || origin.part!=key.part)continue;
         for(uint32_t base=(begin+15)&~15u;base+0x80<=end;base+=16){
@@ -139,6 +156,7 @@ std::shared_ptr<const NativeGlyphFont> NativeGlyphs::restore(Runtime *rt,const N
     return load(key);   // not in RAM: the offline error names the font
 }
 std::shared_ptr<const NativeGlyphFont> NativeGlyphs::font(Runtime *rt,const NativeAssets &assets,uint32_t object){
+    if(NativeAssets::address(object)==kPortFont)return portFont();
     const auto pixels=word(rt,object+0x10),base=word(rt,object);
     const auto origin=assets.origin(pixels),source=assets.origin(base);
     if(!origin || !source || origin->kind!=AssetOrigin::Kind::Part || source->kind!=AssetOrigin::Kind::Part ||

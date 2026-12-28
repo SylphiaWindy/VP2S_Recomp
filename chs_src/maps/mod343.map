@@ -1,0 +1,56 @@
+# VP2S function map mod343: elf sha256 3721669171385e889d809078560d64cb9a66e68bb6ff90a464bd3039fdf793e4
+f 54ca80 54caf0 112 entry
+f 54cad8 54caf0 24 @
+f 54cb40 54cb6c 44
+f 54cb60 54cb6c 12 @
+f 54cb80 54cb9c 28
+f 54cba0 54cda4 512
+f 54cc50 54cc60 16 @
+f 54cc60 54cc88 40 @
+f 54cc88 54cca8 32 @
+f 54cca8 54cd28 128 @
+f 54cd28 54cd50 40 @
+f 54cd50 54cd70 32 @
+f 54cd70 54cd78 8 @
+f 54cd78 54cda4 44 @
+f 54cdb0 54d02c 636
+f 54cec0 54cf28 104 @
+f 54cf28 54cf58 48 @
+f 54cf58 54cf7c 36 @
+f 54cf7c 54cfa0 36 @
+f 54cfa0 54cfb0 16 @
+f 54cfb0 54cfc8 24 @
+f 54cfc8 54d008 64 @
+f 54d008 54d02c 36 @
+f 54d030 54d0cc 156
+f 54d080 54d0b0 48 @
+f 54d0b0 54d0b8 8 @
+f 54d0b8 54d0cc 20 @
+f 54d0d0 54d1c8 244
+f 54d128 54d130 8 @
+f 54d130 54d158 40 @
+f 54d158 54d178 32 @
+f 54d178 54d198 32 @
+f 54d198 54d1b0 24 @
+f 54d1b0 54d1b8 8 @
+f 54d1b8 54d1c8 16 @
+f 54d1d0 54d220 80
+f 54d220 54d280 96
+f 54d268 54d280 24 @
+entries
+e 54caf0
+e 54cb00
+e 54cb10
+e 54cb20
+e 54cb30
+e 54cb70
+e 54ce90
+e 54cea0
+e 54cf30
+e 54cfc0
+e 54cfe0
+e 54d140
+e 54d190
+e 54d280
+e 54d290
+e 54d2a0

@@ -8,12 +8,72 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string_view>
 #include <vector>
 
 namespace ui
 {
     float scale = 1.0f;
     Fonts fonts;
+    bool chineseGlyphs = false;
+
+    namespace
+    {
+        // Exo 2 and the monospace fonts have no Chinese: the system's font is merged into the font added last. Read
+        // once (Microsoft YaHei is 20 MB) and kept for the atlas, which makes the glyphs as they are shown.
+        void mergeChinese(float px)
+        {
+            static std::vector<char> data;
+            static bool looked = false;
+            if (!looked)
+            {
+                looked = true;
+#ifdef _WIN32
+                const std::string windir = plat::getEnv("WINDIR").empty() ? "C:\\Windows" : plat::getEnv("WINDIR");
+                std::vector<std::string> files;
+                for (const char *name : {"msyh.ttc", "msyh.ttf", "Deng.ttf", "simhei.ttf", "simsun.ttc"})
+                    files.push_back(windir + "\\Fonts\\" + name);
+#else
+                // TrueType outlines or CFF, both read by ImGui's stb_truetype.
+                const std::vector<std::string> files = {
+                    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                    "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",
+                    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", "/usr/share/fonts/wqy-microhei/wqy-microhei.ttc",
+                    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc",
+                    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"};
+#endif
+                for (const std::string &file : files)
+                {
+                    std::ifstream in(plat::path(file), std::ios::binary);
+                    data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+                    if (!data.empty())
+                        break;
+                }
+            }
+            if (data.empty())
+                return;
+            ImFontConfig cfg;
+            cfg.MergeMode = true;
+            cfg.FontDataOwnedByAtlas = false;
+            if (ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data.data(), static_cast<int>(data.size()), px, &cfg))
+                chineseGlyphs = true;
+        }
+
+        bool isChinese(unsigned c) { return (c >= 0x2E80 && c < 0xA000) || (c >= 0xF900 && c < 0xFB00) || (c >= 0xFF00 && c < 0xFFF0); }
+        // Not at the start of a line, and not at the end of one.
+        bool closes(unsigned c)
+        {
+            static const char32_t marks[] = U"，。、；：！？）》」』】”’…,.;:!?)%";
+            return std::u32string_view(marks).find(static_cast<char32_t>(c)) != std::u32string_view::npos;
+        }
+        bool opens(unsigned c)
+        {
+            static const char32_t marks[] = U"（《「『【“‘(";
+            return std::u32string_view(marks).find(static_cast<char32_t>(c)) != std::u32string_view::npos;
+        }
+    }
 
     ImU32 rgba(unsigned rgb, float alpha)
     {
@@ -40,6 +100,8 @@ namespace ui
             cfg.FontDataOwnedByAtlas = false; // the exe's resource, read only
             std::snprintf(cfg.Name, sizeof(cfg.Name), "Exo 2");
             fonts.text = io.Fonts->AddFontFromMemoryTTF(const_cast<void *>(exo), static_cast<int>(size), S(20), &cfg);
+            if (fonts.text)
+                mergeChinese(S(20));
         }
 #ifdef _WIN32
         const std::string windir = plat::getEnv("WINDIR").empty() ? "C:\\Windows" : plat::getEnv("WINDIR");
@@ -61,7 +123,10 @@ namespace ui
             {
                 fonts.mono = io.Fonts->AddFontFromFileTTF(file.c_str(), S(16));
                 if (fonts.mono)
+                {
+                    mergeChinese(S(16));
                     break;
+                }
             }
         }
         if (!fonts.text)
@@ -230,9 +295,55 @@ namespace ui
     {
         ImGui::PushFont(fonts.text, S(size));
         ImGui::PushStyleColor(ImGuiCol_Text, vec(rgb, alpha));
-        ImGui::TextWrapped("%s", s);
+        // The width TextWrapped takes: to the wrap position in force, else to the window's right edge.
+        const float wrapPos = ImGui::GetCurrentWindow()->DC.TextWrapPos;
+        const float width = ImGui::CalcWrapWidthForPos(ImGui::GetCursorScreenPos(), wrapPos < 0.0f ? 0.0f : wrapPos);
+        ImGui::TextWrapped("%s", wrapChinese(s, fonts.text, ImGui::GetFontSize(), width).c_str());
         ImGui::PopStyleColor();
         ImGui::PopFont();
+    }
+
+    std::string wrapChinese(const char *s, ImFont *font, float px, float width)
+    {
+        std::vector<std::pair<unsigned, const char *>> chars; // each character and where it starts
+        bool chinese = false;
+        const char *end = s;
+        while (*end)
+        {
+            unsigned c = 0;
+            const char *at = end;
+            end += std::max(1, ImTextCharFromUtf8(&c, end, nullptr));
+            chars.push_back({c, at});
+            chinese |= isChinese(c);
+        }
+        if (!chinese || width <= 0)
+            return s;
+        chars.push_back({0, end});
+        std::string out;
+        size_t line = 0, cut = 0; // the line's first character; the last place it can be cut (0: none yet)
+        for (size_t i = 0; i + 1 < chars.size(); ++i)
+        {
+            const unsigned c = chars[i].first, before = i > line ? chars[i - 1].first : 0;
+            if (c == '\n')
+            {
+                out.append(chars[line].second, chars[i + 1].second);
+                line = i + 1;
+                cut = 0;
+                continue;
+            }
+            if (before && !closes(c) && !opens(before) && c != ' ' && (before == ' ' || isChinese(c) || isChinese(before)))
+                cut = i;
+            if (cut > line && c != ' ' && font->CalcTextSizeA(px, FLT_MAX, 0.0f, chars[line].second, chars[i + 1].second).x > width)
+            {
+                out.append(chars[line].second, chars[cut].second);
+                out += '\n';
+                line = cut;
+                cut = 0;
+                i = line; // the characters after the cut again, for the next line's own cuts
+            }
+        }
+        out.append(chars[line].second, end);
+        return out;
     }
 
     ImVec2 measure(const char *s, float size, float spacing)

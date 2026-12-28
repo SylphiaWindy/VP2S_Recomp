@@ -213,6 +213,15 @@ def main():
             return match.group(0)
         text = re.sub(r"([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8})", patchrepl, text)
         text = recompute_fingerprints(text, apply_to_prepare=name == 'vp2_bozo_prepare.py')
+        # The build kit's Python lists only tools/ in its ._pth, not the script's folder: chs_src/ goes before it.
+        own = ("# This folder's modules before tools/ (the build kit's Python lists only tools/ in its ._pth, not the "
+               "script's folder).\nsys.path.insert(0, str(Path(__file__).resolve().parent))\n")
+        if name == 'vp2_bozo_prepare.py':
+            text = text.replace('import struct\nfrom pathlib import Path\n',
+                                'import struct\nimport sys\nfrom pathlib import Path\n' + own, 1)
+        if name == 'vp2_bozo_texture_manifest.py':
+            text = text.replace('from vp2_bozo_prepare import elf_parts\n',
+                                'import sys\n' + own + 'from vp2_bozo_prepare import elf_parts\n', 1)
         if name == 'vp2_music.py':  # vu1_native lives in tools/, not in chs_src/
             text = text.replace('from vu1_native import return_targets',
                                 'sys.path.insert(0, str(Path(__file__).resolve().parent.parent / \'tools\'))\nfrom vu1_native import return_targets')

@@ -2,7 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Valkyrie Profile 2: Silmeria",
-  "repo": "TheBozos/VP2S_Recomp",
+  "repo": "SylphiaWindy/VP2S_Recomp",
   "inputs": [
     {
       "id": "game",

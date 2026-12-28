@@ -2,7 +2,7 @@
 """Extract VP2's stream-encrypted disc files (the battle core's loader keys) as ordinary asset parts.
 
 Some battle resources are stored encrypted on the disc. The battle loader (mod028 3936f0) reads a file, looks its
-first word up in a six-entry table at 0x50fca0 (pairs of state, tag) and calls the battle core's decrypt job
+first word up in a six-entry table at 0x50fca0 (USA; pairs of state, tag) and calls the battle core's decrypt job
 (mod027 3698f0) with that state, multiplier 0xceb3, increment 0x1c7b, shift 5 and mode 2 (16-bit lanes): for each
 halfword k, s = 0xceb3 * s + 0x1c7b (mod 2^32) and the halfword is XORed with (s >> 5) & 0xffff. The decrypted
 file is an ordinary SLZ/SLE chain, which the game then decodes part by part. tools/extract.py finds chains by their
@@ -37,20 +37,30 @@ from vp2_archives import read_toc  # noqa: E402
 import vp2_asset_store  # noqa: E402
 
 SECTOR = 2048
-TABLE, ENTRIES = 0x50fca0, 6
+ENTRIES = 6
+TABLE_START = bytes.fromhex('d50a9200f8e456c8')   # the table's first pair, and the digest of all six
+TABLE_SHA256 = 'ec05a96080e593cb0c43c0f8ced0efd9f1800462d0fb72735edb51d89d7dd251'
 MULTIPLIER, INCREMENT, SHIFT = 0xceb3, 0x1c7b, 5
 BLOCK = 1 << 16       # halfwords per keystream block
 
 
 def key_table(elf: bytes):
+    """The six (state, tag) pairs. The table lies at 0x50fca0 on the USA disc and at 0x514fa0 on the CHS ones, byte for
+    byte the same, so the segments are searched for it: read at the USA address alone, the CHS image gave code words
+    for tags, and every encrypted file (enemy models of the battles) was silently left out."""
     ph = struct.unpack_from('<I', elf, 0x1c)[0]
     for i in range(struct.unpack_from('<H', elf, 0x2c)[0]):
         t, o, v, _, fs, _ = struct.unpack_from('<6I', elf, ph + 32 * i)
-        if t == 1 and v <= TABLE and TABLE + 8 * ENTRIES <= v + fs:
-            raw = elf[o + TABLE - v:o + TABLE - v + 8 * ENTRIES]
-            words = struct.unpack(f'<{2 * ENTRIES}I', raw)
-            return {words[2 * k + 1]: words[2 * k] for k in range(ENTRIES)}, hashlib.sha256(raw).hexdigest()
-    raise SystemExit('mod028 image has no key table at 0x50fca0')
+        if t != 1:
+            continue
+        seg = elf[o:o + fs]
+        at = -1
+        while (at := seg.find(TABLE_START, at + 1)) >= 0:
+            raw = seg[at:at + 8 * ENTRIES]
+            if hashlib.sha256(raw).hexdigest() == TABLE_SHA256:
+                words = struct.unpack(f'<{2 * ENTRIES}I', raw)
+                return {words[2 * k + 1]: words[2 * k] for k in range(ENTRIES)}, TABLE_SHA256
+    raise SystemExit('the mod028 image does not hold the battle loader\'s key table')
 
 
 # One keystream per key state (six tags), extended on demand and shared by every file under that tag: no numpy, so
@@ -181,7 +191,7 @@ def write_parts(assets, at: int, parts) -> int:
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('iso')
-    ap.add_argument('module', help='the USA mod028 ELF (its key table)')
+    ap.add_argument('module', help='the mod028 ELF of the same disc (its key table)')
     ap.add_argument('assets')
     a = ap.parse_args()
     keys, digest = key_table(open(a.module, 'rb').read())

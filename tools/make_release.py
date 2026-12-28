@@ -47,7 +47,7 @@ import urllib.request
 import zipfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-REPO = 'TheBozos/VP2S_Recomp'
+REPO = 'SylphiaWindy/VP2S_Recomp'
 ENGINE_REPO = 'TheBozos/BozoEngine'
 ENGINE_DIR = 'external/BozoEngine'
 NAME = 'VP2S_Recomp'

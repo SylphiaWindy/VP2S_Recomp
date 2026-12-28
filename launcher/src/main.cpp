@@ -19,6 +19,7 @@
 #include "config.h"
 #include "platform.h"
 #include "ui.h"
+#include "zh.h"
 
 #include "window.h"
 #include "imgui.h"
@@ -57,12 +58,12 @@ static const char *kSiteUrl = "https://thebozos.github.io/RecompWatcher/";
 static const char *kVersion = VP2S_VERSION;
 static const char *kCommit = VP2S_COMMIT;
 // The update check: GitHub's latest release of the main repository (drafts and pre-releases are never "latest").
-static const char *kLatestReleaseApi = "https://api.github.com/repos/TheBozos/VP2S_Recomp/releases/latest";
-static const char *kReleasePagePrefix = "https://github.com/TheBozos/VP2S_Recomp/releases/tag/";
+static const char *kLatestReleaseApi = "https://api.github.com/repos/SylphiaWindy/VP2S_Recomp/releases/latest";
+static const char *kReleasePagePrefix = "https://github.com/SylphiaWindy/VP2S_Recomp/releases/tag/";
 // A release's files (the Update button): <prefix><tag>/VP2S_Recomp-<version>-bozo.zip and its .sha256 (the build on
 // BozoEngine: the release's other zip, VP2S_Recomp-<version>.zip, is the fork build's), the address made here from the
 // tag like the page's, never one read from the API's response.
-static const char *kReleaseDownloadPrefix = "https://github.com/TheBozos/VP2S_Recomp/releases/download/";
+static const char *kReleaseDownloadPrefix = "https://github.com/SylphiaWindy/VP2S_Recomp/releases/download/";
 #ifdef _WIN32
 static std::string releaseZipName(const std::string &version) { return "VP2S_Recomp-" + version + ".zip"; }
 static const wchar_t *kGameExeName = L"vp2s-bozo.exe";
@@ -73,11 +74,17 @@ static const wchar_t *kGameExeName = L"vp2s-bozo";
 
 // ---- language ----
 
-static bool g_fr = false;
+static bool g_fr = false, g_zh = false; // neither: English
 // Tests (--offscreen): the window drawn off the screen and never activated, the game started hidden; nothing takes
 // the screen or the input of whoever uses the PC.
 static bool g_offscreen = false;
-static const char *L(const char *en, const char *fr) { return g_fr ? fr : en; }
+// The text in the launcher's language (Chinese by the English text, zh.h; English without a font that has it).
+static const char *L(const char *en, const char *fr) { return g_fr ? fr : g_zh && ui::chineseGlyphs ? zhText(en) : en; }
+static void setLanguage(const std::string &code)
+{
+    g_fr = code == "fr";
+    g_zh = code == "zh";
+}
 
 static const char *stepTitle(const std::string &id)
 {
@@ -534,7 +541,7 @@ struct App
         p.crashes = plat::str(u / L"crashes");
 
         cfg.load(p.launcherIni);
-        g_fr = (cfg.language.empty() ? plat::systemLanguage() : cfg.language) == "fr";
+        setLanguage(cfg.language.empty() ? plat::systemLanguage() : cfg.language);
         video.load(p.videoIni);
 
         if (!exists(p.script))
@@ -565,6 +572,7 @@ struct App
     std::vector<LanguageDiscFile> languageDiscs;
     std::string voices = "en", text = "en", languageError, languageErrorDetail;
     bool languagesRead = false, languagesSaved = false;
+    std::string gameDiscPath, gameDiscCode; // gameDisc()'s answer and the image it is for
 
     std::string languageIni() const { return plat::str(plat::path(p.user) / L"language.ini"); }
 
@@ -590,6 +598,17 @@ struct App
             if (line.find(l.executable) != std::string::npos)
                 return l.code;
         return line.find("SLUS_214.52") != std::string::npos ? "usa" : "";
+    }
+
+    // The release the game disc is ("usa", "ja", "zh"; empty when its image does not tell, as a .cue).
+    std::string gameDisc()
+    {
+        if (gameDiscPath != cfg.disc)
+        {
+            gameDiscPath = cfg.disc;
+            gameDiscCode = cfg.disc.empty() ? "" : identifyLanguage(cfg.disc);
+        }
+        return gameDiscCode;
     }
 
     const LanguageDiscFile *languageDisc(const std::string &code) const
@@ -651,7 +670,7 @@ struct App
 
     void saveLanguages()
     {
-        std::string out = "# VP2 languages from your other discs: next to the USA disc, in discs\\ here, or named by disc= lines (the launcher's\n"
+        std::string out = "# VP2 languages from your other discs: next to the game's disc, in discs\\ here, or named by disc= lines (the launcher's\n"
                           "# Languages tab writes them).\nvoices=" + voices + "\ntext=" + text + "\n";
         for (const LanguageDiscFile &d : languageDiscs)
             if (d.named)
@@ -680,9 +699,13 @@ struct App
         }
         const std::string code = identifyLanguage(file);
         const LanguageInfo *info = languageInfo(code);
-        if (code == "usa" && !samePath(file, cfg.disc) && wanted.empty())
+        const bool otherGame = gameDisc() == "ja" || gameDisc() == "zh"; // made from the Japanese disc or its translation
+        if (code == "usa" && !otherGame && !samePath(file, cfg.disc) && wanted.empty())
             return startTranslation(file), false; // a fan translation built on the USA disc
-        if (code == "usa")
+        if (code == "usa" && otherGame)
+            languageError = L("This is the USA disc: it adds no language to a game made from the Japanese disc.",
+                              "C'est le disque américain : il n'ajoute pas de langue à un jeu construit depuis le disque japonais.");
+        else if (code == "usa")
             languageError = L("This is the USA disc: the game's own languages are already there.",
                               "C'est le disque américain : ses langues sont déjà celles du jeu.");
         else if (!info)
@@ -700,7 +723,7 @@ struct App
             const LanguageInfo *w = languageInfo(wanted);
             char buf[256];
             std::snprintf(buf, sizeof(buf), L("This is the %s disc (kept), not the %s one.", "C'est le disque %s (gardé), pas le %s."),
-                          g_fr ? info->fr : info->en, w ? (g_fr ? w->fr : w->en) : "?");
+                          L(info->en, info->fr), w ? L(w->en, w->fr) : "?");
             languageError = buf;
             saveLanguages();
             return false;
@@ -719,7 +742,7 @@ struct App
             const LanguageInfo *info = languageInfo(code);
             char title[200];
             std::snprintf(title, sizeof(title), L("Select your %s disc image (%s)", "Choisir l'image du disque %s (%s)"),
-                          g_fr ? info->fr : info->en, info->serial);
+                          L(info->en, info->fr), info->serial);
             const std::string file = plat::pickDiscImage(win::nativeHandle(), title, L("Disc images", "Images disque"),
                                                          L("All files", "Tous les fichiers"));
             if (file.empty() || !addLanguageDisc(file, code))
@@ -907,7 +930,7 @@ struct App
             if (!ok)
             {
                 updateStep = updateCancel ? UpdateStep::Idle : UpdateStep::Failed;
-                updateError = std::string(L("The download failed: ", "Le téléchargement a échoué : ")) + error + ".";
+                updateError = std::string(L("The download failed: ", "Le téléchargement a échoué : ")) + error + L(".", ".");
                 return;
             }
             const std::string zip = plat::str(plat::path(updateDir()) / plat::path(releaseZipName(updateVersion)));
@@ -959,7 +982,7 @@ struct App
             updateStep = UpdateStep::Failed;
             if (updateError.empty())
                 updateError = std::string(L("The update stopped (exit code ", "La mise à jour s'est arrêtée (code ")) +
-                              std::to_string(installer.exitCode()) + ").";
+                              std::to_string(installer.exitCode()) + L(").", ").");
             return;
         }
         // Installed: the new launcher (now at this exe's path) takes over, and offers Rebuild.
@@ -1058,16 +1081,16 @@ struct App
         // In plain words, with vp2s_build's own message under it.
         discErrorDetail = err;
         if (err.find("European") != std::string::npos)
-            discError = L("This is the European disc. Only the USA disc (SLUS-21452) can be the game disc.",
-                          "C'est le disque européen. Seul le disque américain (SLUS-21452) peut servir de disque du jeu.");
+            discError = L("This is the European disc. The game disc must be the USA disc (SLUS-21452) or the Japanese disc (SLPM-66419), Chinese translation included.",
+                          "C'est le disque européen. Le disque du jeu doit être le disque américain (SLUS-21452) ou japonais (SLPM-66419), traduction chinoise comprise.");
         else if (err.find("Japanese") != std::string::npos)
-            discError = L("This is the Japanese disc. Only the USA disc (SLUS-21452) can be the game disc.",
-                          "C'est le disque japonais. Seul le disque américain (SLUS-21452) peut servir de disque du jeu.");
+            discError = L("This is another Japanese release. The game disc must be the USA disc (SLUS-21452) or the Japanese disc (SLPM-66419), Chinese translation included.",
+                          "C'est une autre version japonaise. Le disque du jeu doit être le disque américain (SLUS-21452) ou japonais (SLPM-66419), traduction chinoise comprise.");
         else if (err.find("boots") != std::string::npos)
             discError = L("This disc image is another game.", "Cette image disque est un autre jeu.");
         else if (err.find("SHA-1") != std::string::npos)
-            discError = L("This copy differs from the USA disc: modified or damaged. Make a fresh copy of your disc.",
-                          "Cette copie diffère du disque américain : modifiée ou abîmée. Refaites une copie de votre disque.");
+            discError = L("This copy differs from the original disc: modified or damaged. Make a fresh copy of your disc.",
+                          "Cette copie diffère du disque original : modifiée ou abîmée. Refaites une copie de votre disque.");
         else if (err.find("does not exist") != std::string::npos)
             discError = L("This file is no longer there.", "Ce fichier n'existe plus.");
         else
@@ -1147,7 +1170,7 @@ struct App
             saveConfig();
             readStamps();
             phase = Phase::Ready;
-            notice = std::string(L("The game is ready. Prepared in ", "Le jeu est prêt. Préparé en ")) + fmtDuration(cfg.lastBuildSeconds) + ".";
+            notice = std::string(L("The game is ready. Prepared in ", "Le jeu est prêt. Préparé en ")) + fmtDuration(cfg.lastBuildSeconds) + L(".", ".");
             noticeColor = ui::color::good;
             if (playAfterBuild && !codeChanged())
                 play();
@@ -1167,7 +1190,7 @@ struct App
             {
                 model.errorStep = model.current() >= 0 ? model.steps[model.current()].id : "";
                 model.errorMessage = std::string(L("The build stopped unexpectedly (exit code ", "La préparation s'est arrêtée (code ")) +
-                                     std::to_string(code) + ").";
+                                     std::to_string(code) + L(").", ").");
             }
             playAfterBuild = false;
             phase = Phase::Failed;
@@ -1426,6 +1449,30 @@ static void heading(const char *s, unsigned rgb = ui::color::ink)
 
 static void gap(float px) { ImGui::Dummy(ImVec2(1, S(px))); }
 
+// The launcher's own language: a pill for each (Chinese only with a font that has it).
+static void drawLauncherLanguages(App &app, float size)
+{
+    const bool zh = g_zh && ui::chineseGlyphs;
+    const struct
+    {
+        const char *code, *label;
+        bool on;
+    } languages[] = {{"en", "English##en", !g_fr && !zh}, {"fr", "Français##fr", g_fr}, {"zh", "中文##zh", !g_fr && zh}};
+    for (const auto &l : languages)
+    {
+        if (std::strcmp(l.code, "zh") == 0 && !ui::chineseGlyphs)
+            continue;
+        if (l.code != languages[0].code)
+            ImGui::SameLine(0, S(8));
+        if (ui::pill(l.label, l.on, size))
+        {
+            setLanguage(l.code);
+            app.cfg.language = l.code;
+            app.saveConfig();
+        }
+    }
+}
+
 static void drawHeader(App &app, float W)
 {
     const float gutter = S(44);
@@ -1437,13 +1484,8 @@ static void drawHeader(App &app, float W)
     // The tabs and the language, on the right.
     if (app.phase == Phase::Incomplete || app.phase == Phase::Welcome)
     {
-        ImGui::SetCursorScreenPos(ImVec2(W - gutter - S(110), S(30)));
-        if (ui::pill(g_fr ? "English##lang" : "Français##lang", false, 16))
-        {
-            g_fr = !g_fr;
-            app.cfg.language = g_fr ? "fr" : "en";
-            app.saveConfig();
-        }
+        ImGui::SetCursorScreenPos(ImVec2(W - gutter - S(ui::chineseGlyphs ? 228 : 166), S(30)));
+        drawLauncherLanguages(app, 16);
         return;
     }
     const char *names[5] = {L("Play", "Jouer"), L("Settings", "Réglages"), L("Languages", "Langues"), L("HD textures", "Textures HD"),
@@ -1471,10 +1513,13 @@ static void drawTitle(float x, float y)
                  19, ui::color::inkDim, 1.2f, false, 0);
 }
 
-static void noteBox(const char *title, const std::string &detail, unsigned rgb, float width)
+static void noteBox(const char *titleText, const std::string &detailText, unsigned rgb, float width)
 {
     // Measured first, then drawn: it sits inside a card, whose draw list is already split in channels.
     const float padX = S(18), padY = S(12), wrap = width - 2 * padX;
+    const std::string titleLines = ui::wrapChinese(titleText, ui::fonts.text, S(19), wrap);
+    const std::string detail = ui::wrapChinese(detailText.c_str(), ui::fonts.mono, S(15), wrap);
+    const char *title = titleLines.c_str();
     const ImVec2 titleSz = ui::fonts.text->CalcTextSizeA(S(19), FLT_MAX, wrap, title);
     const ImVec2 detailSz = detail.empty() ? ImVec2(0, 0) : ui::fonts.mono->CalcTextSizeA(S(15), FLT_MAX, wrap, detail.c_str());
     const float h = padY * 2 + titleSz.y + (detail.empty() ? 0 : S(6) + detailSz.y);
@@ -1500,10 +1545,10 @@ static void drawWelcome(App &app, float inner)
                       "fourni : le jeu est construit ici, sur votre PC, à partir de votre disque."),
                     19, ui::color::ink, 0.92f);
     gap(2);
-    ui::textWrapped(L("You need a disc image of the USA release (SLUS-21452): a .iso, or a .bin with its .cue. "
-                      "The European and Japanese discs can add their text and voices later, in the game's settings (F2).",
-                      "Il vous faut une image disque de la version américaine (SLUS-21452) : un .iso, ou un .bin avec "
-                      "son .cue. Les disques européen et japonais peuvent ensuite ajouter leurs textes et voix, dans les "
+    ui::textWrapped(L("You need a disc image: the USA release (SLUS-21452), or the Japanese one (SLPM-66419) or its Chinese "
+                      "fan translation; a .iso, or a .bin with its .cue. The other releases' discs can add their text and voices later, in the game's settings (F2).",
+                      "Il vous faut une image disque : la version américaine (SLUS-21452), ou la japonaise (SLPM-66419) ou sa "
+                      "traduction chinoise ; un .iso, ou un .bin avec son .cue. Les disques des autres versions peuvent ensuite ajouter leurs textes et voix, dans les "
                       "réglages du jeu (F2)."),
                     19, ui::color::inkDim);
     gap(10);
@@ -1674,7 +1719,12 @@ static void drawReady(App &app, float inner)
     {
         heading(app.cfg.buildPending ? L("Preparing was stopped", "La préparation a été interrompue")
                                      : L("Your disc is ready", "Votre disque est prêt"));
-        std::string line = std::string(L("USA disc (SLUS-21452)", "Disque américain (SLUS-21452)")) + "  \xC2\xB7  " + fileName(app.cfg.disc);
+        const std::string release = app.gameDisc();
+        const char *disc = release == "usa"  ? L("USA disc (SLUS-21452)", "Disque américain (SLUS-21452)")
+                           : release == "ja" ? L("Japanese disc (SLPM-66419)", "Disque japonais (SLPM-66419)")
+                           : release == "zh" ? L("Chinese translation (SLPM-66419)", "Traduction chinoise (SLPM-66419)")
+                                             : L("Game disc", "Disque du jeu");
+        std::string line = std::string(disc) + "  \xC2\xB7  " + fileName(app.cfg.disc);
         ui::text(line.c_str(), 17, ui::color::good);
         gap(4);
         ui::textWrapped(app.cfg.buildPending
@@ -1894,19 +1944,7 @@ static void drawSettings(App &app, float inner)
                  ui::color::good);
     gap(12);
     ui::text(L("Launcher", "Lanceur"), 17, ui::color::inkFaint);
-    if (ui::pill("English##en", !g_fr, 18))
-    {
-        g_fr = false;
-        app.cfg.language = "en";
-        app.saveConfig();
-    }
-    ImGui::SameLine(0, S(8));
-    if (ui::pill("Français##fr", g_fr, 18))
-    {
-        g_fr = true;
-        app.cfg.language = "fr";
-        app.saveConfig();
-    }
+    drawLauncherLanguages(app, 18);
     ImGui::SameLine(0, S(28));
     char id[96];
     std::snprintf(id, sizeof(id), "%s##motion", app.cfg.motion ? L("Background motion: on", "Animation du fond : oui")
@@ -2008,23 +2046,23 @@ static void drawLanguages(App &app, float inner)
         app.readLanguages();
     heading(L("Languages", "Langues"));
     gap(2);
-    ui::textWrapped(L("Your European and Japanese discs of the game add their text and voices: pick a language, and give "
-                      "that disc's image (.iso) once. A fan translation made from your USA disc (.iso) is added the same way. "
+    ui::textWrapped(L("Original is your game disc's own language. Your other discs of the game add their text and voices: pick a "
+                      "language, and give that disc's image (.iso) once. A fan translation made from your USA disc (.iso) is added the same way. "
                       "Used from the game's next start (F2 > Languages in the game too).",
-                      "Vos disques européens et japonais du jeu ajoutent leurs textes et voix : choisissez une langue, et donnez "
-                      "une fois l'image (.iso) de ce disque. Une traduction de fan faite à partir de votre disque américain (.iso) "
+                      "Original est la langue du disque du jeu. Vos autres disques du jeu ajoutent leurs textes et voix : choisissez "
+                      "une langue, et donnez une fois l'image (.iso) de ce disque. Une traduction de fan faite à partir de votre disque américain (.iso) "
                       "s'ajoute de la même façon. Utilisé dès le prochain démarrage du jeu (F2 > Langues en jeu aussi)."),
                     17, ui::color::inkDim);
     gap(6);
     ui::text(L("Text and menus", "Textes et menus"), 17, ui::color::inkFaint);
-    static const char *textNames[6][2] = {{"en", "English"}, {"fr", "Français"}, {"de", "Deutsch"},
-                                          {"it", "Italiano"}, {"es", "Español"}, {"ja", "Japanese"}};
-    for (int i = 0; i < 6; ++i)
+    static const char *textNames[7][2] = {{"en", "Original"}, {"fr", "Français"}, {"de", "Deutsch"},
+                                          {"it", "Italiano"}, {"es", "Español"}, {"ja", "Japanese"}, {"zh", "Chinese"}};
+    for (int i = 0; i < 7; ++i)
     {
         if (i)
             ImGui::SameLine(0, S(8));
         char id[64];
-        const char *name = i == 5 ? L("Japanese", "Japonais") : textNames[i][1];
+        const char *name = i == 0 ? L("Original", "Original") : i == 5 ? L("Japanese", "Japonais") : i == 6 ? L("Chinese", "Chinois") : textNames[i][1];
         std::snprintf(id, sizeof(id), "%s%s##text-%s", name, i && !app.languageDisc(textNames[i][0]) ? " \xE2\x80\xA6" : "",
                       textNames[i][0]);
         if (ui::pill(id, app.text == textNames[i][0], 18) && app.text != textNames[i][0])
@@ -2039,7 +2077,7 @@ static void drawLanguages(App &app, float inner)
     }
     gap(4);
     ui::text(L("Voices", "Voix"), 17, ui::color::inkFaint);
-    if (ui::pill(L("English##voices-en", "Anglais##voices-en"), app.voices == "en", 18) && app.voices != "en")
+    if (ui::pill(L("Original##voices-en", "Original##voices-en"), app.voices == "en", 18) && app.voices != "en")
         app.chooseLanguage(true, "en");
     ImGui::SameLine(0, S(8));
     char jaId[96];
@@ -2064,7 +2102,7 @@ static void drawLanguages(App &app, float inner)
     }
     ImGui::SetCursorPosY(titleY + S(30));
     if (app.languageDiscs.empty())
-        ui::text(L("None yet: the USA disc's English only.", "Aucun pour l'instant : l'anglais du disque américain seulement."), 16,
+        ui::text(L("None yet: the game disc's own language only.", "Aucun pour l'instant : la langue du disque du jeu seulement."), 16,
                  ui::color::inkDim);
     // Two columns, one line a disc: its language and file (shortened to fit), then Remove (the ones chosen here).
     std::string remove;
@@ -2078,7 +2116,7 @@ static void drawLanguages(App &app, float inner)
         const ImVec2 at(origin.x + (i % 2) * colW, origin.y + (i / 2) * rowH);
         const char *removeLabel = L("Remove", "Retirer");
         const float removeW = d.named ? ui::measure(removeLabel, 14).x + S(14) : 0;
-        std::string label = std::string(g_fr ? info->fr : info->en) + "  \xC2\xB7  ";
+        std::string label = std::string(L(info->en, info->fr)) + "  \xC2\xB7  ";
         const float room = colW - S(16) - removeW - ui::measure(label.c_str(), 16).x;
         std::string file = fileName(d.path) + (d.named ? "" : L(" (folder)", " (dossier)"));
         if (ui::measure(file.c_str(), 16).x > room)
@@ -2176,7 +2214,7 @@ static void drawMaintenance(App &app, float inner)
     std::string version, page, error;
     bool byHand = false;
     const UpdateCheck::State st = app.updates.get(&version, &page, &error, &byHand);
-    std::string status = std::string(L("This is version ", "Version installée : ")) + kVersion + ".";
+    std::string status = std::string(L("This is version ", "Version installée : ")) + kVersion + L(".", ".");
     if (st == UpdateCheck::State::Running)
         status += L(" Checking\xE2\x80\xA6", " Vérification\xE2\x80\xA6");
     else if (st == UpdateCheck::State::Available)
@@ -2184,7 +2222,7 @@ static void drawMaintenance(App &app, float inner)
     else if (st == UpdateCheck::State::Latest)
         status += L(" It is the latest.", " C'est la plus récente.");
     else if (st == UpdateCheck::State::Failed && byHand)
-        status += std::string(L(" Could not check: ", " Vérification impossible : ")) + error + ".";
+        status += std::string(L(" Could not check: ", " Vérification impossible : ")) + error + L(".", ".");
     if (row(L("Check for updates", "Vérifier les mises à jour"), status.c_str(), st != UpdateCheck::State::Running))
         app.updates.start(app.updateUrl, true);
 }

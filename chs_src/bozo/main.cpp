@@ -79,6 +79,8 @@ namespace vp2s { const char *buildId(); }   // the build's identity, generated (
 #include "native_trail.h"
 #include "native_camp_cheats.h"
 #include "native_settings_tabs.h"
+#include "native_panel_zh.h"
+#include "native_port_text.h"
 #include "native_spr_writer.h"
 #include "native_ui_text.h"
 #include "native_screen_zoom.h"
@@ -106,6 +108,7 @@ namespace vp2s { const char *buildId(); }   // the build's identity, generated (
 #include "native_ui_windows.h"
 #include "native_state_ui.h"
 #include "native_load_progress.h"
+#include "disc_warmer.h"
 #ifdef VP2S_BOZO_CAPTURE
 #include "native_capture.h"
 #endif
@@ -122,36 +125,6 @@ namespace vp2s { const char *buildId(); }   // the build's identity, generated (
 #include <iterator>
 #include <stdexcept>
 #include <set>
-
-// Diagnostic only: VP2S_ALLOC_TRACE=1 reports a failed allocation's size and the caller chain (executable offsets,
-// frames beyond .text are system libraries) at the moment operator new is about to throw bad_alloc. The success path
-// adds nothing; malloc, this new and its deletes stay one matched pair for the whole process.
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#include <new>
-namespace {
-bool allocTraceOn(){static const bool on=[]{const char *v=std::getenv("VP2S_ALLOC_TRACE");return v && *v=='1';}();return on;}
-}
-void *operator new(size_t size)
-{
-    if (void *p = std::malloc(size)) return p;
-    if (allocTraceOn()) {
-        void *frames[24]{};
-        const unsigned count = RtlCaptureStackBackTrace(0, 24, frames, nullptr);
-        const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-        std::fprintf(stderr, "[vp2s:alloc] failed at %llu bytes (%.1f MB), callers:", static_cast<unsigned long long>(size), size / 1048576.0);
-        for (unsigned i = 0; i < count && frames[i]; ++i)
-            std::fprintf(stderr, " %+llx", reinterpret_cast<uintptr_t>(frames[i]) - base);
-        std::fputc('\n', stderr);
-    }
-    throw std::bad_alloc();
-}
-void operator delete(void *p) noexcept { std::free(p); }
-void operator delete(void *p, size_t) noexcept { std::free(p); }
-#endif
 
 namespace {
 // A textured draw. The renderer keeps one GPU copy per material TEX0 (a port gives each texture its own); VP2S's draws
@@ -1172,7 +1145,7 @@ public:
             if(VP2S_ENV("VP2S_COOP_TRACE"))std::fprintf(stderr,"[vp2s:coop] ghost %d world %.0f %.0f %.0f view %.0f %.0f %.0f screen %.0f %.0f portrait %u%s\n",
                 g.player,g.x,g.y,g.z,v[0],v[1],v[2],behind?0.f:sx[kSegments],behind?0.f:sy[kSegments],unsigned(g.portrait),behind?" behind":"");
             if(behind)continue;
-            {const uint32_t tint[4]={0xffffff,0x30fe20,0xff6030,0x305faf};   // the token's colour (R low byte)
+            {const uint32_t tint[4]={0xffffff,0x30fe20,0xff6030,0x3060ff};   // the token's colour (R low byte)
              const float ry=std::abs(sy[0+kSegments/4]-sy[kSegments]);
              coopLabel(sx[kSegments],sy[kSegments]-ry-2,vp2s::coop::playerName(g.player),tint[g.player&3]);}
             bozo::render::Material mat;mat.depthTest=false;mat.depthWrite=false;mat.alphaBlend=true;mat.blend=bozo::render::Material::Blend::Alpha;mat.colourMask=7;
@@ -1180,7 +1153,7 @@ public:
             if(g.portrait)try{picture=textures.load({0x30327076,g.portrait})->picture(0);}catch(const std::exception &){}
             // The player's colour (R low byte) as a disc, and the portrait (a cut-out head) over it, cut to the same circle:
             // a round token. Without a known portrait the disc alone, stronger.
-            const uint32_t tint[4]={0,0x30fe20,0xff6030,0x305faf};
+            const uint32_t tint[4]={0,0x30fe20,0xff6030,0x3060ff};
             const auto fan=[&](uint32_t rgba,bozo::render::Vertex *q){
                 for(int t=0;t<kSegments;++t)for(int i=0;i<3;++i){const int k=i==0?kSegments:(t+i-1)%kSegments;auto &o=q[3*t+i];
                     o.x=sx[k];o.y=sy[k];o.u=cu[k];o.v=cv[k];o.rgba=rgba;}};
@@ -2273,6 +2246,8 @@ int main(int argc,char **argv) {
         if(const char *voices=VP2S_ENV("VP2S_VOICE_DISC"))vp2s::setVoiceDisc(voices);
         if(const char *text=VP2S_ENV("VP2S_TEXT_DISC"))vp2s::setTextDisc(text);
         vp2s::prepareLanguages(options.iso);
+        // Play: the discs read ahead, so the game never waits for a hard disk to wake (disc_warmer.h).
+        const vp2s::DiscWarmer discWarmer(options.realTime?std::vector<std::string>{options.iso,vp2s::textDisc(),vp2s::voiceDisc()}:std::vector<std::string>{});
         {auto previous=host.native.onFrame;Runtime *rt=&dispatcher.runtime();auto *libraries=&host.native.libraries();const std::string usa=options.iso;
             host.native.onFrame=[previous,rt,libraries,usa](uint64_t frame,const R5900Context *ctx){if(previous)previous(frame,ctx);
                 vp2s::applyLanguages(rt,libraries->cd.disc,usa);};}
@@ -2699,14 +2674,15 @@ int main(int argc,char **argv) {
             if(!vp2s::languageDiscs().empty())bozo::app::ui::registerTab("Languages",[]{
                 namespace ui=bozo::app::ui;
                 ui::heading("Voices");
-                {static const char *const kVoices[]={"English","Japanese"};
+                // "Original": the game disc's own (this disc's voices are Japanese, its text Chinese).
+                {static const char *const kVoices[]={"Original","Japanese"};
                  int voices=vp2s::voiceLanguage()=="ja";
                  if(vp2s::japaneseVoicesOffered()){
-                     if(ui::choiceRow("Voices","Japanese includes the lip sync. A line already playing finishes in its language.",&voices,kVoices,2))
+                     if(ui::choiceRow("Voices","Original: the game disc's own. Japanese: from your Japanese disc, with the lip sync. A line already playing finishes as it began.",&voices,kVoices,2))
                          vp2s::setVoiceLanguage(voices?"ja":"en");}
-                 else ui::beginRow("Voices","Japanese voices: add the Japanese disc (the launcher's Languages tab)."),ImGui::TextUnformatted("English"),ui::endRow();}
+                 else ui::beginRow("Voices","Japanese voices: add the Japanese disc (the launcher's Languages tab)."),ImGui::TextUnformatted("Original"),ui::endRow();}
                 ui::heading("Text");
-                {std::vector<std::string> codes={"en"},names={"English"};
+                {std::vector<std::string> codes={"en"},names={"Original"};
                  for(const auto *d:vp2s::textLanguagesOffered()){codes.push_back(d->code);names.push_back(d->name);}
                  std::vector<const char *> labels;for(const auto &n:names)labels.push_back(n.c_str());
                  int text=0;for(size_t k=0;k<codes.size();++k)if(codes[k]==vp2s::textLanguage())text=int(k);
@@ -2844,6 +2820,24 @@ int main(int argc,char **argv) {
                 ImGui::TextDisabled("Stage 0 is the field's default. Requests fire at the next event-script step (not on the title screen).");
                 if(!last.empty())ImGui::TextUnformatted(last.c_str());
             });
+            // The settings window (F2) in the launcher's language when that is Chinese (native_panel_zh.h);
+            // VP2S_PANEL_LANGUAGE=zh / en picks one.
+            const bool chinese=[]{
+                std::string language;
+                if(const char *v=VP2S_ENV("VP2S_PANEL_LANGUAGE"))language=v;
+                else{std::ifstream in(bozo::app::userDirectory()/"launcher.ini");
+                    for(std::string line;std::getline(in,line);){std::istringstream words(line);std::string name,equals,value;
+                        if(words>>name>>equals>>value && name=="language" && equals=="=")language=value;}}
+                if(!language.empty())return language=="zh";
+#ifdef _WIN32
+                return PRIMARYLANGID(GetUserDefaultUILanguage())==LANG_CHINESE;
+#else
+                for(const char *name:{"LC_ALL","LC_MESSAGES","LANG"})
+                    if(const char *v=std::getenv(name);v && *v)return std::string_view(v).starts_with("zh");
+                return false;
+#endif
+            }();
+            vp2s::setPanelChinese(chinese);vp2s::setPortTextChinese(chinese);   // and the port's entries in the game's menus
             bozo::app::WindowOptions window;
             if(!VP2S_ENV("PS2X_FRAME_STATS")){
 #ifdef _WIN32

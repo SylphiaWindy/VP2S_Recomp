@@ -3354,7 +3354,7 @@ int main(int argc,char **argv){try{
     // nA = e1 x e2 = (0,0,1), nA . p0 = 0, nB = f1 x f2 = (0,0,-4), the parallel test (|nA x nB|^2 = 0, |nA|^2 |nB|^2 =
     // 16, |nB|^2 = 16), e1 x f1 = (0,0,2), the coplanar axis nA x e1 = (0,1,0); 4905b0 projects B on (1,1,0): (0, 2).
     {auto &r=native.runtime();std::memset(r.memory.flat(),0,bozo::kFlatBytes);
-        const uint32_t e0=0x27bdff40u,e1=0x8cc90000u;std::memcpy(r.memory.hostPointer(0x495990,4),&e0,4);std::memcpy(r.memory.hostPointer(0x495630,4),&e1,4);
+        const uint32_t e0=0x27bdff40u,e1=0x8cc90000u;std::memcpy(r.memory.hostPointer(0x495990,4),&e0,4);std::memcpy(r.memory.hostPointer(0x495910,4),&e1,4);
         const uint32_t la=0x1e0000,lb=0x1e0010,v=0x1e1000,out=0x1e2000,axis=0x1e3000;
         const float V[6][4]={{0,0,0,1},{1,0,0,1},{0,1,0,1},{0,0,1,1},{0,2,1,1},{2,0,1,1}};
         for(unsigned i=0;i<6;++i){std::memcpy(r.memory.hostPointer(v+16*i,16),V[i],16);const uint32_t at=v+16*i;std::memcpy(r.memory.hostPointer((i<3?la:lb)+4*(i%3),4),&at,4);}

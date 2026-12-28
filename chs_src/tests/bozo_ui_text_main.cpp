@@ -277,10 +277,10 @@ int main(int argc,char **argv){try{
             // thunk 3b31b0) that calls FlushCache(0) and then the base producer 2ec9c0.
             entries(0x15fb60u,0x15fb7cu,0x15fbf8u);put(layerRam,0x15fb7cu+0x18,0x3b89f0u);put(layerRam,0x15fbf8u+0x18,0x3b5460u);
             put(layerRam,0x3b89f0u,0x080ed518u);put(layerRam,0x3b89f4u,0x2484ffe0u);
-            const auto producer=[&](uint32_t at){words(at,{0x27bdffe0u,0xffbf0010u,0x7fb00000u,0x0080802du,0x0c04dd18u,0x0000202du,0x0c0bb270u,0x0200202du});};
+            const auto producer=[&](uint32_t at){words(at,{0x27bdffe0u,0xffbf0010u,0x7fb00000u,0x0080802du,0x0c04dcd8u,0x0000202du,0x0c0bb220u,0x0200202du});};
             producer(0x3b5460u);
             types(0x15fb60u,0x15fb7cu,0x15fbf8u);layerAfter.texts.layer(&layerRam,layer);
-            for(auto [at,bad]:{std::pair{0x3b5470u,0x0c04dd1cu},{0x3b5474u,0x0000282du},{0x3b5478u,0x0c0bb268u},{0x3b89f0u,0x080ebf2cu}}){
+            for(auto [at,bad]:{std::pair{0x3b5470u,0x0c04dcdcu},{0x3b5474u,0x0000282du},{0x3b5478u,0x0c0bb218u},{0x3b89f0u,0x080ed51cu}}){
                 uint32_t good;std::memcpy(&good,layerRam.memory.hostPointer(at,4),4);
                 put(layerRam,at,bad);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,at,good);}                       // another call, argument, producer or thunk
             put(layerRam,0x15fbf8u+0x18,0x2ec880u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x15fbf8u+0x18,0x3b5460u); // half the pair
@@ -291,11 +291,11 @@ int main(int argc,char **argv){try{
             entries(0x15fc30u,0x15fc4cu,0x15fcc8u);put(layerRam,0x15fc4cu+0x18,0x3b89c0u);put(layerRam,0x15fcc8u+0x18,0x3b8810u);
             put(layerRam,0x3b89c0u,0x080ee204u);put(layerRam,0x3b89c4u,0x2484ffe0u);producer(0x3b8810u);
             types(0x15fc30u,0x15fc4cu,0x15fcc8u);layerAfter.texts.layer(&layerRam,layer);
-            put(layerRam,0x3b8828u,0x0c0bb268u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x3b8828u,0x0c0bb220u);     // another base producer
+            put(layerRam,0x3b8828u,0x0c0bb218u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x3b8828u,0x0c0bb220u);     // another base producer
             // ... and its own deferred completion 467f30 (job +10 = thunk 3b3190): the base call first, admitted by its prologue.
             put(layerRam,0x15fcc8u+0x10,0x3b89d0u);put(layerRam,0x15fcc8u+0x14,0x46d080u);put(layerRam,0x3b89d0u,0x0811b420u);put(layerRam,0x3b89d4u,0x2484ffe0u);
-            words(0x46d080u,{0x27bdffe0u,0xffbf0010u,0x7fb00000u,0x0c0bb280u,0x0080802du});layerAfter.texts.layer(&layerRam,layer);
-            put(layerRam,0x46d08cu,0x0c0bb284u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x46d08cu,0x0c0bb230u);     // another first call
+            words(0x46d080u,{0x27bdffe0u,0xffbf0010u,0x7fb00000u,0x0c0bb230u,0x0080802du});layerAfter.texts.layer(&layerRam,layer);
+            put(layerRam,0x46d08cu,0x0c0bb234u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x46d08cu,0x0c0bb230u);     // another first call
             // Maps 329-433's layer 168010: the pause's entries with the bracketed completion 44a540 (job +10 = thunk 44a710),
             // whose base call is checked.
             entries(0x167f10u,0x16802cu,0x1680a8u);put(layerRam,0x1680a8u+0x10,0x44f910u);put(layerRam,0x1680a8u+0x14,0x44f740u);
@@ -305,23 +305,23 @@ int main(int argc,char **argv){try{
             put(layerRam,0x44f914u,0x2484ff50u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x44f914u,0x2484ffe0u);       // another adjustment
             // Map 2's overlay layer 168b70: object +10 = thunk 490ee0 to a wrapper that only calls the base teardown 2ef0f0.
             entries(0x168a70u,0x168a8cu,0x168b08u);put(layerRam,0x168a8cu+0x10,0x495f60u);put(layerRam,0x495f60u,0x08125580u);put(layerRam,0x495f64u,0x2484ffe0u);
-            words(0x495600u,{0x27bdfff0u,0xffbf0000u,0x0c0bbc3cu,0x24840020u,0xdfbf0000u,0x03e00008u});
+            words(0x495600u,{0x27bdfff0u,0xffbf0000u,0x0c0bbbe8u,0x24840020u,0xdfbf0000u,0x03e00008u});
             types(0x168a70u,0x168a8cu,0x168b08u);layerAfter.texts.layer(&layerRam,layer);
             put(layerRam,0x49560cu,0x24840010u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x49560cu,0x24840020u);       // another object
             // mod003 layer 15fef0 (map 79): these entries with the mod001 completion 2f2390
             // (base 2eca00 first, then deferred actions; job +10 = thunk 3b3130).
             entries(0x15fdf0u,0x15fe0cu,0x15fe88u);put(layerRam,0x15fe88u+0x10,0x3b8970u);put(layerRam,0x15fe88u+0x14,0x2f2240u);
             put(layerRam,0x3b8970u,0x08000000u|(0x2f2240u>>2));put(layerRam,0x3b8974u,0x2484ffe0u);
-            words(0x2f2240u,{0x27bdffe0u,0xffbf0010u,0x7fb00000u,0x0c0bb280u,0x0080802du});
+            words(0x2f2240u,{0x27bdffe0u,0xffbf0010u,0x7fb00000u,0x0c0bb230u,0x0080802du});
             types(0x15fdf0u,0x15fe0cu,0x15fe88u);layerAfter.texts.layer(&layerRam,layer);
-            for(auto [at,bad]:{std::pair{0x2f224cu,0x0c0bb284u},{0x3b8970u,0x08000000u|(0x2ec8c0u>>2)},{0x15fe88u+0x14,0x2f2244u}}){
+            for(auto [at,bad]:{std::pair{0x2f224cu,0x0c0bb234u},{0x3b8970u,0x08000000u|(0x2ec8c0u>>2)},{0x15fe88u+0x14,0x2f2244u}}){
                 uint32_t good;std::memcpy(&good,layerRam.memory.hostPointer(at,4),4);
                 put(layerRam,at,bad);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,at,good);}                       // no base call, another thunk or completion
             // mod028's battle layer 16ec80 (16ec9c/16ed18): the same entries with its own copy of
             // that completion, 3830d0, behind thunk 44d570.
             entries(0x16eb80u,0x16eb9cu,0x16ec18u);put(layerRam,0x16ec18u+0x10,0x452770u);put(layerRam,0x16ec18u+0x14,0x3888a0u);
             words(0x452770u,{0x08000000u|(0x3888a0u>>2),0x2484ffe0u});
-            words(0x3888a0u,{0x27bdffe0u,0xffbf0010u,0x7fb00000u,0x0c0bb280u,0x0080802du});
+            words(0x3888a0u,{0x27bdffe0u,0xffbf0010u,0x7fb00000u,0x0c0bb230u,0x0080802du});
             types(0x16eb80u,0x16eb9cu,0x16ec18u);layerAfter.texts.layer(&layerRam,layer);
             put(layerRam,0x3888acu,0u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x38893cu,0x0c0bb230u);              // no base call
             // mod010's layer 1693d0: its own copies of the helpers (494c10, 494c60, 494d40, 494c90)
@@ -494,7 +494,7 @@ int main(int argc,char **argv){try{
             const float xs[4]={16*(L-24)/16,(384+16*(L-24))/16,16*R/16,16*(24+R)/16},yt=16*(24+Y)/16,yb=(48+16*(24+Y))/16;
             const auto near=[](float a,float b){return std::fabs(a-b)<=1.f/16+1e-3f;};
             for(unsigned i=0;i<6;++i)for(unsigned j=0;j<3;++j){const unsigned k=i+j;const auto &v=strip[3*i+j];
-                check(near(v.x,xs[k/2]) && near(v.y,k&1?yb:yt) && v.z==float(0xffff32u) && v.rgba==(k<2 || k>=6?0x2b40adu:0x802b41adu));}
+                check(near(v.x,xs[k/2]) && near(v.y,k&1?yb:yt) && v.z==float(0xffff32u) && v.rgba==(k<2 || k>=6?0x2b41adu:0x802b41adu));}
         }
         {   // Symbol sprite 167fe0 (46c3a0): layer (100, 50), element (0, 1), size 18 x 20 (or the rect's 30 x 40 when 0),
             // alpha 128; type 1 flips the rows and tints 804040, type 0 tints 404080, type 2 is neutral; the wide scales.
@@ -506,7 +506,7 @@ int main(int argc,char **argv){try{
                 const float y0=16*(1824+sy*51),y1=16*(1824+sy*71);
                 check(close(q.fixedCorners[0][0],16*(1728+sx*100)) && close(q.fixedCorners[1][0],16*(1728+sx*118)));
                 check(close(q.fixedCorners[0][1],type==1?y1:y0) && close(q.fixedCorners[2][1],type==1?y0:y1));
-                check(q.colour==((type==1?0x804040u:type==0?0x409850u:0x808080u)|0x80000000u) && q.depth==0xffff40u && q.uv[0]==0x100/4096.f && q.uv[3]==0x480/4096.f);}
+                check(q.colour==((type==1?0x804040u:type==0?0x404080u:0x808080u)|0x80000000u) && q.depth==0xffff40u && q.uv[0]==0x100/4096.f && q.uv[3]==0x480/4096.f);}
             y.type=0;y.width=W(0.f);y.height=W(-0.f);y.wide=true;const auto q=vp2s::nativeSymbol(y,nullptr).icons[0];
             check(close(q.fixedCorners[1][0],16*(1728+130.f)) && close(q.fixedCorners[2][1],16*(1824+std::bit_cast<float>(0x3f6eeeefu)*91)));
         }

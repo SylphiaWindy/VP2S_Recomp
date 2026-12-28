@@ -4,6 +4,7 @@
 #include "native_warp.h"
 #include "native_settings_tabs.h"
 #include "native_coop.h"
+#include "native_port_text.h"
 #include <array>
 #include <algorithm>
 #include <cstdlib>
@@ -22,15 +23,8 @@ uint16_t half(Runtime *rt,uint32_t at){uint16_t v=0;if(const auto *p=rt->memory.
 void put(Runtime *rt,uint32_t at,uint32_t v){if(auto *p=rt->memory.hostPointer(at,4))std::memcpy(p,&v,4);}
 void putFloat(Runtime *rt,uint32_t at,float f){uint32_t v;std::memcpy(&v,&f,4);put(rt,at,v);}
 void putByte(Runtime *rt,uint32_t at,uint8_t v){if(auto *p=rt->memory.hostPointer(at,1))*p=v;}
-// The camp message encoding (tools/vp2_item_names.py): letters byte - 0x1f, space 0x0e, '.' 0x19; digits are the font's
-// own codes 0x01..0x0a (the font record's +34 base, 1, as 2e8f50 maps them).
-// At most 47 characters: each string has a 0x40-byte slot.
-void putText(Runtime *rt,uint32_t at,std::string_view text){
-    text=text.substr(0,47);
-    auto *p=static_cast<uint8_t *>(rt->memory.hostPointer(at,uint32_t(text.size())+1));if(!p)return;
-    for(char c:text)*p++=c==' '?0x0e:c=='.'?0x19:c=='-'?0x0b:c>='0' && c<='9'?uint8_t(c-'0'+1):uint8_t(c-0x1f);
-    *p=0;
-}
+// The port's words in a string slot (0x40 bytes), for the port's font (native_port_text.h).
+void putText(Runtime *rt,uint32_t at,std::string_view text){putPortText(rt,at,portWords(text));}
 // String slots: kLabel (main entry), kHelp (main help), then the title, the list help and one per row.
 // The list help has a 0x40-byte slot of its own past the scrolled map (0x82200..0x82213): at 0x82090 it had 0x20 bytes,
 // and longer lines ran into row 0's text. The rows' texts sit past the card names (0x82840, up to 16 rows): from 0x820b0
@@ -322,7 +316,8 @@ void applyCampCheatsTable(Runtime *rt){
     const uint32_t row=camp::kLayout+0x10;
     if(count!=(on?9u:8u)){put(rt,row+4,on?0xd7u:0xbeu);put(rt,row+8,on?9u:8u);}
 }
-std::optional<bool> nativeCampCheatsInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
+namespace {
+std::optional<bool> instruction(R5900Context *c,Runtime *rt,uint32_t pc){
     if(settingsTabsSite(pc))return nativeSettingsTabsInstruction(c,rt,pc);   // the Settings page's Video / Quit tabs (mod017)
     if(pc!=camp::kSetupSite && pc!=camp::kTextSite && pc!=camp::kActionSite && pc!=camp::kRowSite && pc!=camp::kSwitchRowSite && pc!=camp::kModeSite &&
        pc!=camp::kSealSetupSite && pc!=camp::kScrollSite && pc!=camp::kTextIdSite)
@@ -446,5 +441,12 @@ std::optional<bool> nativeCampCheatsInstruction(R5900Context *c,Runtime *rt,uint
         else if(id==camp::kHelpId && word(rt,campObject+0xc8)==camp::kAction)c->r[2].ud[0]=camp::kHelp;
     }
     return false;
+}
+}
+std::optional<bool> nativeCampCheatsInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
+    const auto done=instruction(c,rt,pc);
+    // A string of the port's (its slots below the game's image) is drawn with the port's font.
+    if(done && pc==camp::kTextSite && c->r[2].uw[0]>=0x82000 && c->r[2].uw[0]<0x83000)usePortFont(rt,c->r[18].uw[0]);
+    return done;
 }
 }

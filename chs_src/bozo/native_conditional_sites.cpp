@@ -24,6 +24,7 @@ bool nativeScreenRectSite(uint32_t pc){
 }
 bool nativeSprWriterSite(uint32_t pc){
     if(pc>=0x20138c+0x2d68e0 && pc<=0x2013d0+0x2d68e0)return true;   // mod028's copy of the kick
+    if(pc>=0x20138c+0x2dbe70 && pc<=0x2013d0+0x2dbe70)return true;   // mod028's second copy, at FUN_004dc940's tail
     static constexpr uint32_t sites[]={0x20138c,0x2013b8,0x2013c0,0x2013c8,0x2013d0,0x200854,0x20089c,0x2008a8,0x2008c4,0x2008cc,0x2008d4};
     return listed(sites,pc);
 }

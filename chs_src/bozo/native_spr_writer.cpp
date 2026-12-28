@@ -53,8 +53,9 @@ std::vector<SprWriterSection> nativeSprWriterSections(Runtime *rt,uint32_t spr,u
 }
 std::optional<bool> nativeSprWriterInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
     if(!nativeSprWriterSite(pc))return std::nullopt;   // its sites: native_conditional_sites.h
-    // mod028 4d75f0 (the subclass's kick when +d0 is set) ends with mod001 201488..2014d0's
-    // poll and fromSPR start 2d6a20 higher, word for word: map it onto those sites.
+    // mod028 carries the kick twice: at 4d75f0's tail (0x2d68e0 above mod001's, never dispatched
+    // through externals) and at FUN_004dc940's tail (0x2dbe70 above), word for word: map the
+    // second onto mod001's sites.
     if(pc>=0x20138c+0x2dbe70 && pc<=0x2013d0+0x2dbe70 && rt){
         uint32_t here=0,there=0;const auto *a=rt->memory.hostPointer(pc,4),*b=rt->memory.hostPointer(pc-0x2dbe70,4);
         if(a && b){std::memcpy(&here,a,4);std::memcpy(&there,b,4);}

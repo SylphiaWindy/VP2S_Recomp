@@ -28,6 +28,8 @@ namespace ui
         ImFont *mono = nullptr; // Cascadia Mono or Consolas (logs), else Exo 2
     };
     extern Fonts fonts;
+    // A system font with Chinese glyphs was found (merged into both fonts, so file names in Chinese are readable too).
+    extern bool chineseGlyphs;
     // After win::open: Exo 2 from the exe's resources, the monospace font from Windows, the style.
     void setup();
 
@@ -42,6 +44,9 @@ namespace ui
     // Glowing text with a faux-bold weight and letter spacing (the wordmark, the title).
     void glowText(ImVec2 pos, const char *s, float size, unsigned rgb, float spacing, bool bold, float glow);
     ImVec2 measure(const char *s, float size, float spacing = 0.0f);
+    // The text with its line breaks written in, for a text with Chinese in it: ImGui only wraps at blanks and ASCII
+    // punctuation, which leaves such lines half empty. Any other text comes back as it is, for ImGui to wrap.
+    std::string wrapChinese(const char *s, ImFont *font, float px, float width);
 
     enum class Kind
     {

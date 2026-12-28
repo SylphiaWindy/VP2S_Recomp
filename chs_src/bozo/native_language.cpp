@@ -1221,10 +1221,21 @@ uint32_t eventGlyphBase(Runtime *rt,uint32_t font){
 namespace {
 struct FeatherSite{uint32_t pc,word;};
 constexpr FeatherSite kFeatherSites[]={{0x375ba0,0xe4550564},{0x376080,0xe4750564},{0x37648c,0xe595056c}};
+// The title's light animation runs on a clock at +0x2cc of the title object (s4) that the game only ever adds to: the
+// constructor (377250) leaves what the heap held. 0 at the first title; after a battle often a battle's leftovers, up to
+// 1e38, and its texture scroll is then infinite (the PS2 has no infinity and draws on; the capture stops). The first
+// feather store runs once a title, right after 375a6c gives the clock to the animation: a value no title can have
+// reached there starts from 0.
+void startTitleClock(R5900Context *c,Runtime *rt){
+    auto *clock=rt->memory.hostPointer((c->r[20].uw[0]+0x2cc)&0x1ffffff,4);if(!clock)return;
+    float now=0;std::memcpy(&now,clock,4);
+    if(!(now>=0.f && now<1e6f)){now=0;std::memcpy(clock,&now,4);}
+}
 std::optional<bool> featherInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
     const auto *site=std::find_if(std::begin(kFeatherSites),std::end(kFeatherSites),[&](const FeatherSite &s){return s.pc==pc;});
     if(site==std::end(kFeatherSites))return std::nullopt;
     uint32_t word=0;if(!c || !rt || !readWord(rt,pc,word) || word!=site->word)return std::nullopt;   // another overlay in the slot
+    if(pc==kFeatherSites[0].pc)startTitleClock(c,rt);
     struct Place{const char *code;float x,shift;};
     static constexpr Place kPlaces[]={{"fr",376.f,12.6f},{"de",394.f,16.65f},{"it",400.f,18.f},{"es",382.f,13.95f}};
     // The game's 16:9 place (26.55 left, 4 down) belongs to its narrower 16:9 title; Widescreen shows the 4:3 title's shape

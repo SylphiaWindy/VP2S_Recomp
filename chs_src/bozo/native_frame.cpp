@@ -5,7 +5,6 @@
 #include "bozo/ee/dispatcher.h"
 #include "bozo/port.h"
 #include <atomic>
-#include <cstdlib>
 #include <optional>
 #include <stdexcept>
 #include <cstdio>
@@ -144,7 +143,6 @@ static void applyGameRate(Runtime *rt){
 }
 bool nativeFrameInput(uint8_t *,R5900Context *ctx,Runtime *rt,uint32_t pc){
     if(pc==0x11f54c){
-        if(std::getenv("BOZO_DMA_TRACE"))std::fprintf(stderr,"[frame-end] pc=11f54c\n");
         if(!ctx || !rt || !rt->port)throw std::runtime_error("native game frame boundary requires its port host");
         // The original wait has completed and produced its return value.
         // Its query-only branch bypasses this site. Preserve all game state.

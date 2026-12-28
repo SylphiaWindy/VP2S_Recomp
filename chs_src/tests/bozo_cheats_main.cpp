@@ -27,7 +27,7 @@ void member(Runtime &rt,uint32_t r,uint32_t hp,uint32_t maxHp,uint32_t exp,uint1
     const uint16_t f=flags^kFlagsKey;std::memcpy(rt.memory.hostPointer(r+0x62,2),&f,2);
     put(rt,r+0x18,hpCheck(rt,r));put(rt,r+0x14,flagsCheck(rt,r));
 }
-uint32_t generalHash(Runtime &rt,uint32_t r){uint32_t h=word(rt,r+4);const auto *b=rt.memory.hostPointer(r+0x24,0xb2);for(unsigned i=0;i<0xb2;++i)h=(uint32_t(b[i])<<8)+((h*0x343fdu+0x269dc3u)>>1);return h;}
+uint32_t generalHash(Runtime &rt,uint32_t r){uint32_t h=word(rt,r+4);const auto *b=rt.memory.hostPointer(r+0x24,0xb2);for(unsigned i=0;i<0xb2;++i)h=(uint32_t(b[i])<<8)+((h*0x343fdu+0x269ec3u)>>1);return h;}
 }
 int main(){try{
     Host host;bozo::ee::Dispatcher d(host);auto &rt=d.runtime();auto &cheats=vp2s::nativeCheats();
@@ -126,13 +126,13 @@ int main(){try{
     put(rt,0x3d9804,0x00861026);cheats.expMultiplier=100;total.r[4].ud[0]=1075;vp2s::nativeExpTotalInstruction(&total,&rt,0x3d9804);check(total.r[4].ud[0]==107500,"x100");
     cheats.expMultiplier=1000;total.r[4].ud[0]=10000;vp2s::nativeExpTotalInstruction(&total,&rt,0x3d9804);check(total.r[4].ud[0]==0x75584b-0x2e76b,"x1000 stops at the game's own clamp");
     cheats.expMultiplier=1;total.r[4].ud[0]=30;vp2s::nativeExpTotalInstruction(&total,&rt,0x3d9804);check(total.r[4].ud[0]==30,"x1 leaves the total");
-    // Drops (issue #9): the enemy's roll s0 above every value mod 0x12ae88, the bonus item's grade a0 = 0x459; only with
+    // Drops (issue #9): the enemy's roll s0 above every value mod 0x12af98, the bonus item's grade a0 = 0x459; only with
     // the cheat on and the site's own instruction in memory.
     {R5900Context drop{};put(rt,0x4161a8,0x0050082b);put(rt,0x3e8594,0x24030459);
      drop.r[16].ud[0]=5;drop.r[4].ud[0]=0x456;cheats.alwaysDrop=false;
      check(vp2s::nativeDropInstruction(&drop,&rt,0x4161a8)==false && vp2s::nativeDropInstruction(&drop,&rt,0x3e8594)==false && drop.r[16].ud[0]==5 && drop.r[4].ud[0]==0x456,"drops off: rolls untouched");
      cheats.alwaysDrop=true;vp2s::nativeDropInstruction(&drop,&rt,0x4161a8);vp2s::nativeDropInstruction(&drop,&rt,0x3e8594);
-     check(drop.r[16].ud[0]==0x12ae88 && drop.r[4].ud[0]==0x459,"drops on: both rolls pass");
+     check(drop.r[16].ud[0]==0x12af98 && drop.r[4].ud[0]==0x459,"drops on: both rolls pass");
      put(rt,0x4161a8,0);drop.r[16].ud[0]=5;vp2s::nativeDropInstruction(&drop,&rt,0x4161a8);check(drop.r[16].ud[0]==5,"another overlay's code untouched");
      check(!vp2s::nativeDropInstruction(&drop,&rt,0x416494).has_value(),"other addresses not claimed");cheats.alwaysDrop=false;}
     // Issue #6 sites: off leaves the instruction to run; on replaces it (or sets the branch's register); another

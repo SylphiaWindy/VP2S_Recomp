@@ -210,10 +210,10 @@ void strengthen(Runtime *rt,uint32_t record,uint32_t value){
 }
 // The party's general record (the game-data manager's [1d3690], 0x130 bytes): money at +6c (XOR kMoneyKey, at
 // most 99 999 999) under the record's hash at +18, seeded by +04 over bytes +24..+d5 (mod003 3d7a40, also its
-// check at 3d7a94): h = (byte << 8) + ((h * 0x343fd + 0x269dc3) >> 1).
+// check at 3d7a94): h = (byte << 8) + ((h * 0x343fd + 0x269ec3) >> 1).
 static uint32_t generalHash(Runtime *rt,uint32_t record){
     uint32_t h;if(!readWord(rt,record+4,h))return 0;const auto *bytes=rt->memory.hostPointer(record+0x24,0xd6-0x24);if(!bytes)return 0;
-    for(unsigned i=0;i<0xd6-0x24;++i)h=(uint32_t(bytes[i])<<8)+((h*0x343fdu+0x269dc3u)>>1);
+    for(unsigned i=0;i<0xd6-0x24;++i)h=(uint32_t(bytes[i])<<8)+((h*0x343fdu+0x269ec3u)>>1);
     return h;
 }
 static void applyMoney(Runtime *rt){
@@ -284,7 +284,7 @@ std::optional<bool> nativeDropInstruction(R5900Context *c,Runtime *rt,uint32_t p
                           pc==0x4161a8?(c->r[2].uw[0]<c->r[16].uw[0]?"drops":"no drop"):(c->r[4].uw[0]==0x459?"given":"not given"));
     if(!activeCheats().alwaysDrop)return false;
     if(trace)std::fprintf(stderr,"[vp2s:cheats] forced by the drop cheat\n");
-    if(pc==0x4161a8)c->r[16].ud[0]=0x12ae88;   // above every roll (mod 0x12ae88): `sltu at, v0, s0` is 1, the item drops
+    if(pc==0x4161a8)c->r[16].ud[0]=0x12af98;   // above every roll (mod 0x12af98): `sltu at, v0, s0` is 1, the item drops
     else c->r[4].ud[0]=0x459;                  // the grade test 3e2ec8 passes: the bonus item is given
     return false;
 }

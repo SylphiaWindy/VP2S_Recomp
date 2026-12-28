@@ -65,6 +65,18 @@ OTHER_RELEASES = {
     'SLES_546.45': 'the European release (SLES-54645)',
     'SLPM_666.80': 'the Japanese release (SLPM-66680)',
 }
+CHS_IMAGE_BYTES = 4656070656  # the Chinese fan translations' images; the Japanese disc they are made from is larger
+
+
+def disc_label(elf_name, path):
+    """What the disc is, for the player: the Japanese disc and its Chinese translations boot the same program."""
+    if elf_name == ELF_NAME:
+        return 'USA disc (SLUS-21452)'
+    if os.path.getsize(path) == CHS_IMAGE_BYTES:
+        return 'Chinese fan translation (SLPM-66419)'
+    return 'Japanese disc (SLPM-66419)'
+
+
 STEPS = ['verify', 'disc', 'extract', 'convert', 'build', 'stage']
 STEP_TITLES = {
     'verify': 'Checking the disc',
@@ -333,16 +345,18 @@ class Build:
                                                     'vp2_native.py', 'vp2_native.c',
                                                     'vp2_asset_store.py',
                                                     'battle_modules.py', 'pipeline.py', 'vp2_function_maps.py'),
-                               tree_stamp(os.path.join(ROOT, 'recomp', 'maps')))
+                               tree_stamp(os.path.join(ROOT, 'recomp', 'maps')),
+                               *([tree_stamp(os.path.join(ROOT, 'chs_src', 'maps'))] if self.region == 'chs' else []))
         if step == 'convert':
             return fingerprint(prev('extract'), tools('vp2_texture_keys.py', 'vp2_textures.py', 'vp2_meshes.py',
                                                       'vp2_warps.py', 'vp2_asset_pack.py', 'vp2_asset_store.py'))
         if step == 'build':
             return fingerprint(prev('convert'), self.find_toolchain(), self.ffmpeg_root, self.args.fetch_cache,
-                               tree_stamp(TOOLS, ('.py',)), tree_stamp(os.path.join(ROOT, 'bozo')),
+                               tree_stamp(TOOLS, ('.py', '.txt')), tree_stamp(os.path.join(ROOT, 'bozo')),
                                tree_stamp(os.path.join(ROOT, 'port')), tree_stamp(os.path.join(ENGINE, 'runtime')),
                                tree_stamp(os.path.join(ENGINE, 'recompiler')), file_stamp(os.path.join(ROOT, 'cmake',
-                                                                                                    'bozo_engine.json')))
+                                                                                                    'bozo_engine.json')),
+                               *([tree_stamp(os.path.join(ROOT, 'chs_src'))] if self.region == 'chs' else []))
         if step == 'stage':
             return fingerprint(prev('build'), self.game)
         raise AssertionError(step)
@@ -368,8 +382,7 @@ class Build:
             raise BuildError('%s on this disc is not the one VP2S_Recomp supports (SHA-1 %s, expected %s): a different '
                              'printing or a modified or damaged image. Make a fresh 1:1 copy of the disc '
                              '(%s).' % (self.elf_name, digest, self.elf_sha1, self.elf_name))
-        emit('INFO', 'verify', '%s disc (%s), %s SHA-1 ok' % ('USA' if self.region == 'usa' else 'CHS',
-                                                              self.elf_name, self.elf_name))
+        emit('INFO', 'verify', '%s, %s SHA-1 ok' % (disc_label(self.elf_name, src), self.elf_name))
 
     def step_disc(self):
         """<game>/disc.iso: a hard link to the player's .iso when it is on the same drive, else a copy (a .bin/.cue
@@ -408,7 +421,28 @@ class Build:
         finally:
             disc.close()
 
+    def tree_region(self):
+        """The region the work tree was made for: as recorded, else by the sources its CMake cache was configured from
+        (a tree made before the record); None for a new tree."""
+        if self.state.get('region'):
+            return self.state['region']
+        try:
+            with open(os.path.join(self.tree, 'bozo_port', 'CMakeCache.txt'), encoding='utf-8', errors='replace') as f:
+                home = re.search(r'^CMAKE_HOME_DIRECTORY:\w+=(.*)$', f.read(), re.M)
+        except OSError:
+            return None
+        return ('chs' if '/chs_src/' in home.group(1).replace('\\', '/') else 'usa') if home else None
+
     def step_extract(self):
+        # Another region's disc: its modules, maps and port sources differ, and CMake refuses a build folder configured
+        # from other sources. The work tree (all of it made from the disc) starts afresh.
+        made_for = self.tree_region()
+        if made_for and made_for != self.region and os.path.isdir(self.tree):
+            emit('INFO', 'extract', 'another disc region (%s -> %s): the work folder starts afresh' % (made_for, self.region))
+            shutil.rmtree(self.tree)
+            os.makedirs(self.tree)
+        self.state['region'] = self.region
+        self.save_state()
         free = shutil.disk_usage(self.out).free
         if free < (15 << 30):
             raise BuildError('not enough free space on %s: %.1f GB free, about 15 GB needed (the disc\'s files, the '
@@ -518,8 +552,8 @@ class Build:
         for rel in DATA_FILES:
             src = os.path.join(self.tree, *rel.split('/'))
             if not os.path.isfile(src):
-                # vp2_bozo.py generates item_names.txt as optional (the F2 cheat's item search); the CHS disc's message
-                # files hold Chinese names and vp2_item_names.py only recognises the English list. The game says so.
+                # vp2_bozo.py generates item_names.txt as optional (the F2 cheat's item search): vp2_item_names.py knows
+                # the English list and the two Chinese discs', not the Japanese disc's. The game says so.
                 if rel.endswith('item_names.txt'):
                     emit('INFO', 'stage', 'no %s: the F2 cheat menu shows its own note instead' % rel)
                     continue
@@ -743,13 +777,14 @@ def linux_missing_message(missing):
 
 def wrong_disc(boot, src):
     if boot and boot.upper() in OTHER_RELEASES:
-        return ('%s is %s of Valkyrie Profile 2: Silmeria; VP2S_Recomp only supports the USA disc (SLUS-21452).'
+        return ('%s is %s of Valkyrie Profile 2: Silmeria; VP2S_Recomp supports the USA disc (SLUS-21452) '
+                'and the Japanese disc (SLPM-66419) with its Chinese translations.'
                 % (os.path.basename(src), OTHER_RELEASES[boot.upper()]))
     if boot:
-        return ('%s boots %s: not Valkyrie Profile 2: Silmeria (USA, SLUS-21452), the only disc VP2S_Recomp supports.'
+        return ('%s boots %s: not a disc of Valkyrie Profile 2: Silmeria that VP2S_Recomp supports (SLUS-21452, SLPM-66419).'
                 % (os.path.basename(src), boot))
-    return ('%s: no %s found: not the Valkyrie Profile 2: Silmeria USA disc (SLUS-21452), or not a PS2 disc image.'
-            % (os.path.basename(src), ELF_NAME))
+    return ('%s: no %s found: not a Valkyrie Profile 2: Silmeria disc (SLUS-21452, SLPM-66419), or not a PS2 disc image.'
+            % (os.path.basename(src), ' or '.join(RELEASES)))
 
 
 def find_kit(args):
@@ -803,7 +838,7 @@ def check_disc(path):
     except Exception as e:  # noqa: BLE001
         emit('ERROR', 'verify', '%s: %s' % (os.path.basename(path), e))
         return 1
-    emit('OK', 'USA disc (SLUS-21452)')
+    emit('OK', disc_label(b.elf_name, path))
     return 0
 
 

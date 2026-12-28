@@ -27,6 +27,8 @@ set(BOZO_APP ${VP2S_BOZO_WINDOW} CACHE BOOL "" FORCE)
 set(BOZO_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
 set(BOZO_REQUIRE_FFMPEG ON CACHE BOOL "" FORCE)
 add_subdirectory("${VP2S_BOZO_ENGINE_ROOT}" engine)
+include("${VP2S_ROOT}/cmake/bozo_panel_zh.cmake")   # the settings window (F2) in Chinese
+vp2s_panel_zh("${CMAKE_CURRENT_SOURCE_DIR}/native_panel_zh.cpp")
 # Online co-op's build identity (cmake/vp2s_build_id.cmake): the release, or the commit and its changes, not the
 # executable's bytes, which hold the install folder's paths. Checked on every build, rewritten only when it changes.
 set(VP2S_BUILD_ID_CPP "${CMAKE_CURRENT_BINARY_DIR}/vp2s_build_id.cpp")
@@ -54,7 +56,7 @@ add_test(NAME vp2s-bozo-prepare COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_S
 add_test(NAME vp2s-engine-pin COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/../tests/test_engine_pin.py")
 add_test(NAME vp2s-bozo-texture-manifest COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/../tests/test_bozo_texture_manifest.py")
 add_test(NAME vp2s-bozo-glyph-conversion COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/../tests/test_bozo_glyphs.py")
-add_library(vp2s_bozo_kernel STATIC native_kernel.cpp native_timer.cpp native_settings.cpp native_seed.cpp native_modules.cpp native_controller.cpp native_frame.cpp native_bootstrap.cpp native_random.cpp native_math.cpp native_object_math.cpp native_trig.cpp native_frustum.cpp native_textures.cpp native_scene.cpp native_assets.cpp native_debug_font.cpp native_state_setup.cpp native_screen_rect.cpp native_battle_sprites.cpp native_capture_fade.cpp native_spr_writer.cpp native_screen_zoom.cpp native_flare.cpp native_occlusion.cpp native_depth_blur.cpp native_depth_probe.cpp native_glyphs.cpp native_ui_text.cpp native_warp.cpp native_entry_capture.cpp native_trail.cpp native_column_capture.cpp native_conditional_sites.cpp native_cheats.cpp native_coop.cpp native_code_check.cpp native_camp_cheats.cpp native_settings_tabs.cpp native_asset_pack.cpp native_fis_convert.cpp native_mesh_convert.cpp native_paths.cpp native_texture_pack.cpp)
+add_library(vp2s_bozo_kernel STATIC native_kernel.cpp native_timer.cpp native_settings.cpp native_seed.cpp native_modules.cpp native_controller.cpp native_frame.cpp native_bootstrap.cpp native_random.cpp native_math.cpp native_object_math.cpp native_trig.cpp native_frustum.cpp native_textures.cpp native_scene.cpp native_assets.cpp native_debug_font.cpp native_state_setup.cpp native_screen_rect.cpp native_battle_sprites.cpp native_capture_fade.cpp native_spr_writer.cpp native_screen_zoom.cpp native_flare.cpp native_occlusion.cpp native_depth_blur.cpp native_depth_probe.cpp native_glyphs.cpp native_ui_text.cpp native_warp.cpp native_entry_capture.cpp native_trail.cpp native_column_capture.cpp native_conditional_sites.cpp native_cheats.cpp native_coop.cpp native_code_check.cpp native_camp_cheats.cpp native_settings_tabs.cpp native_asset_pack.cpp disc_warmer.cpp native_fis_convert.cpp native_mesh_convert.cpp native_paths.cpp native_texture_pack.cpp)
 target_sources(vp2s_bozo_kernel PRIVATE native_publication.cpp native_widescreen.cpp native_ui_anchor.cpp native_pad_icons.cpp native_sticks.cpp)
 target_sources(vp2s_bozo_kernel PRIVATE native_ui_sprites.cpp native_state_ui.cpp native_coop_move.cpp)
 target_sources(vp2s_bozo_kernel PRIVATE native_media_buffer.cpp native_movie_video.cpp)
@@ -63,6 +65,10 @@ target_sources(vp2s_bozo_kernel PRIVATE native_frame_filter.cpp)
 target_sources(vp2s_bozo_kernel PRIVATE native_frame_copy.cpp)
 target_sources(vp2s_bozo_kernel PRIVATE native_dof.cpp)
 target_sources(vp2s_bozo_kernel PRIVATE native_language.cpp)
+target_sources(vp2s_bozo_kernel PRIVATE native_port_text.cpp)   # draws with ImGui's copy of stb_truetype
+if(TARGET bozo_ui)
+  set_source_files_properties(native_port_text.cpp PROPERTIES INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:bozo_ui,INTERFACE_INCLUDE_DIRECTORIES>")
+endif()
 target_sources(vp2s_bozo_kernel PRIVATE native_haze.cpp)
 target_sources(vp2s_bozo_kernel PRIVATE native_scene_clip.cpp)
 target_sources(vp2s_bozo_kernel PRIVATE native_map_panel.cpp)

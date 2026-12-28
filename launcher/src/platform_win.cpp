@@ -107,7 +107,8 @@ namespace plat
 
     std::string systemLanguage()
     {
-        return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH ? "fr" : "en";
+        const LANGID language = PRIMARYLANGID(GetUserDefaultUILanguage());
+        return language == LANG_FRENCH ? "fr" : language == LANG_CHINESE ? "zh" : "en";
     }
 
     std::string findProgram(const std::string &name)

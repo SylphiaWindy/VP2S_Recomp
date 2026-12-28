@@ -542,7 +542,14 @@ bool nativeParticleCallbackInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
     if((pc==0x415f80 || pc==0x415f84) && c->r[3].uw[0]!=stack+0x30)throw std::runtime_error("particle callback restore address mismatch");
     if(pc==0x415f84)state.callbacks.erase(call);else ++call->second.phase;return true;
 }
+// The CHS overlays lie at other distances from the USA ones, so three native sites of mod028 (battle) share an address
+// with a field (mod003) site whose handler takes it by address alone. True there: the word is mod028's, not the field's.
+bool battleOverlayWord(Runtime *rt,uint32_t pc){
+    const uint32_t battle=pc==0x4102b4?0x4bc007c3u:pc==0x4102bc?0x4bd9ceaau:pc==0x3ed6e4?0xf8400000u:0u;if(!battle || !rt)return false;
+    uint32_t word=0;if(const auto *p=rt->memory.hostPointer(pc,4))std::memcpy(&word,p,4);return word==battle;
+}
 bool nativeParticlePhysicsInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
+    if(battleOverlayWord(rt,pc))return false;
     if(pc>=0x410120-kPhysicsCopyShift && pc<=0x410810-kPhysicsCopyShift)pc+=kPhysicsCopyShift;   // the mod001 copy
     const bool recordStore=pc==0x410388 || pc==0x41038c || pc==0x410390 || pc==0x4103fc || pc==0x410404 || pc==0x410408 ||
         pc==0x4104b0 || pc==0x4104b4 || pc==0x4104b8 || pc==0x410528 || pc==0x41052c || pc==0x410530 || pc==0x4105c0 || pc==0x4105c4 || pc==0x4105c8;
@@ -4589,7 +4596,14 @@ bool nativeBattleContact490e00(R5900Context *c,Runtime *rt,uint32_t pc){
 // = its rotation, vf11 = (0, 0, 0, 1)), CFC2.I (484278). After the scalar code (and the parent's +64 method, no COP2 in
 // the listing's path) LQC2 vf1..vf4 = the parent's rows at *(s0+208)+d0 (4842d0..dc); each row r becomes
 // ((vf8 r.x + vf9 r.y) + vf10 r.z) + vf11 r.w, SQC2 to sp+50.. (484320..2c). ps2f, nearest.
+// mod028's copy of 484130 runs its load, call and cfc at 0x3eb2dc / 0x3eb2e4 / 0x3eb314 (the
+// quaternion idiom claims those) and its row and store block 0x9e3e4 below the one above;
+// the rows read the quaternion the idiom captured.
+struct QuaternionCapture{VuWords quaternion{};uint32_t load=0;bool loaded=false;};
+QuaternionCapture &quaternionCapture(const Runtime *rt);
 bool nativeAttachedMatrix484130(R5900Context *c,Runtime *rt,uint32_t pc){
+    const uint32_t realPc=pc;
+    if(pc>=0x3eb37c && pc<=0x3eb3d8)pc+=0x9e3e4;
     if((pc&3) || !rt || pc<0x4896f4 || pc>0x4897bc)return false;
     static constexpr std::pair<uint32_t,uint32_t> sites[]={{0x4896f4,0xd8650000},{0x4896fc,0x4a003938},{0x489708,0x48490001},
         {0x489760,0xd8610000},{0x489764,0xd8620010},{0x489768,0xd8630020},{0x48976c,0xd8640030},
@@ -4598,7 +4612,7 @@ bool nativeAttachedMatrix484130(R5900Context *c,Runtime *rt,uint32_t pc){
         {0x4897a8,0x4be450be},{0x4897ac,0x4be4590b},{0x4897b0,0xf8410000},{0x4897b4,0xf8420010},{0x4897b8,0xf8430020},{0x4897bc,0xf8440030}};
     const auto site=std::find_if(std::begin(sites),std::end(sites),[&](auto &x){return x.first==pc;});
     if(site==std::end(sites))return false;
-    uint32_t word=0;if(const auto *p=rt->memory.hostPointer(pc,4))std::memcpy(&word,p,4);
+    uint32_t word=0;if(const auto *p=rt->memory.hostPointer(realPc,4))std::memcpy(&word,p,4);
     if(word!=site->second)return false;   // another overlay at these addresses
     if(!c)throw std::runtime_error("native attached matrix 484130 has no CPU record");
     struct State{std::array<VuWords,4> b{},a{};unsigned rows=0;bool turned=false;};
@@ -4614,7 +4628,16 @@ bool nativeAttachedMatrix484130(R5900Context *c,Runtime *rt,uint32_t pc){
     if(pc==0x4896fc)return true;
     if(pc==0x489708){c->r[9].ud[0]=0;return true;}   // VI0 is the constant zero
     if(pc<=0x48976c){const unsigned k=(pc-0x489760)/4;
-        if(!st.turned || st.rows!=(1u<<k)-1)throw std::runtime_error("native attached matrix rows out of order");
+        if(realPc>=0x3eb37c){
+            // mod028's copy runs its load through the quaternion idiom, so its rotation comes
+            // from there and is rebuilt every frame (the copy never reaches the head above)
+            const auto &capture=quaternionCapture(rt);
+            if(capture.load!=0x3eb2dc)throw std::runtime_error("native attached matrix rows out of order");
+            __m128 input;std::memcpy(&input,capture.quaternion.data(),16);
+            const auto rotation=math::quaternionMatrix(input);
+            for(unsigned r=0;r<4;++r)std::memcpy(st.b[r].data(),&rotation[r],16);}
+        else if(!st.turned)throw std::runtime_error("native attached matrix rows out of order");
+        if(st.rows!=(1u<<k)-1)throw std::runtime_error("native attached matrix rows out of order");
         st.a[k]=vuWords(rt,at());st.rows|=1u<<k;return true;}
     if(pc<0x4897b0)return true;   // arithmetic: folded into the stores
     if(st.rows!=15)throw std::runtime_error("native attached matrix stored without its rows");
@@ -8119,15 +8142,25 @@ constexpr TrailSite orbitSites[]={
     {0x411b34,0xf8440000,'a',5},{0x411b38,0x4bc4d6af,'b',6},{0x411b3c,0x4bc4deeb,'b',7}};
 // The two layouts: first/last site, frame = sp + frame, record stride, loads,
 // main-step sites, record stores, mode 2/5 publication (sp+), curve index reg.
-// offset: a byte-identical copy in another module runs at pc = listed - offset (mod001's
-// 2929e0 is mod003's trail emitter 1786a0 lower, 293da0 its orbit emitter 177bf0 lower;
-// only their module-local jal targets differ).
+// offset: a byte-identical copy in another module runs at pc = listed - offset (only their
+// module-local jal targets differ). mod001 carries both emitters of the CHS disc: the trail
+// copy's sites run 0x292984-0x293124 (word for word mod003's, 0x17df70 lower) and the orbit
+// copy's 0x293d58-0x29467c (0x17d4c0 lower). The battle-effect modules carry the trail
+// emitter again at their own placements: mod032/mod045 from 0x51f6b4, mod035/mod036 from
+// 0x51ec94, mod037/mod039 from 0x527494 (the ranges do not overlap, so the range and word
+// checks tell the copies apart without knowing which module is loaded); the two USA offsets
+// below never dispatch here.
 struct TrailLayout{uint32_t lo,hi,frame,stride;const TrailSite *begin,*end;bool orbit;unsigned loads,main,records;uint32_t mode2,mode5;unsigned curveIndex;uint32_t offset=0;};
 constexpr TrailLayout trailLayouts[]={
     {0x4108f4,0x411094,0x170,0xb0,std::begin(trailSites),std::end(trailSites),false,7,17,5,0x150,0x140,9},
     {0x411218,0x411b3c,0x1e0,0x120,std::begin(orbitSites),std::end(orbitSites),true,12,23,7,0x190,0x180,7},
     {0x4108f4,0x411094,0x170,0xb0,std::begin(trailSites),std::end(trailSites),false,7,17,5,0x150,0x140,9,0x1785a0},
-    {0x411218,0x411b3c,0x1e0,0x120,std::begin(orbitSites),std::end(orbitSites),true,12,23,7,0x190,0x180,7,0x177af0}};
+    {0x411218,0x411b3c,0x1e0,0x120,std::begin(orbitSites),std::end(orbitSites),true,12,23,7,0x190,0x180,7,0x177af0},
+    {0x4108f4,0x411094,0x170,0xb0,std::begin(trailSites),std::end(trailSites),false,7,17,5,0x150,0x140,9,0x17df70},
+    {0x411218,0x411b3c,0x1e0,0x120,std::begin(orbitSites),std::end(orbitSites),true,12,23,7,0x190,0x180,7,0x17d4c0},
+    {0x4108f4,0x411094,0x170,0xb0,std::begin(trailSites),std::end(trailSites),false,7,17,5,0x150,0x140,9,0xffef1240},
+    {0x4108f4,0x411094,0x170,0xb0,std::begin(trailSites),std::end(trailSites),false,7,17,5,0x150,0x140,9,0xffef1c60},
+    {0x4108f4,0x411094,0x170,0xb0,std::begin(trailSites),std::end(trailSites),false,7,17,5,0x150,0x140,9,0xffee9460}};
 struct TrailState{
     const TrailLayout *layout=nullptr;unsigned setup=0;uint32_t frame=0,emitter=0,dt=0;VuWords drift{},clamp{};
     uint32_t record=0,output=0;unsigned loads=0,orbit=0,curve=0,main=0,outputs=0,stored=0,extra=0,extraStep=0;
@@ -9068,10 +9101,14 @@ bool nativeRowEmitter(R5900Context *c,Runtime *rt,uint32_t pc){
     // 0x7de0 lower (only their calls to the helpers differ); their sites map onto mod037's first.
     // mod037 / mod039 51b2a0 and mod042 / mod044 51a2e0 (battle effect modules) carry the slim emitter 291140 word for word
     // (only their helper calls differ): their sites are slimSites 28a160 / 2891a0 higher, told apart by their prologue.
+    // The CHS disc places its copies differently: the slim ones run from 0x520640 (mod037 / mod039, the entry word
+    // 0x27bdfeb0 at 0x5205a0) and 0x51f680 (mod042 / mod044, at 0x51f5e0), slimSites 28f560 / 28e5a0 higher. The
+    // 0x527494-0x527c34 span the pre-shift feeds is mod037 / mod039's trail copy, which nativeTrailEmitter claims
+    // through its own offsets, so the plain-copy map below only ever falls out of the gate here.
     const uint32_t realPc=pc;
     uint32_t slimDelta=0;
-    for(const auto &[base,delta]:{std::pair<uint32_t,uint32_t>{0x5205a0,0x28a060},{0x51f5e0,0x2890a0}})
-        if(pc>=base+0xa0 && pc<=base+0x70c){uint32_t entry=0;if(const auto *e=rt?rt->memory.hostPointer(base,4):nullptr)std::memcpy(&entry,e,4);
+    for(const auto &[base,delta]:{std::pair<uint32_t,uint32_t>{0x5205a0,0x28f560},{0x51f5e0,0x28e5a0}})
+        if(pc>=base+0xa0 && pc<=base+0x71c){uint32_t entry=0;if(const auto *e=rt?rt->memory.hostPointer(base,4):nullptr)std::memcpy(&entry,e,4);
             if(entry==0x27bdfeb0u){slimDelta=delta;break;}}
     if(slimDelta)pc-=slimDelta;
     else for(const uint32_t delta:{0x8800u,0x7de0u})if(pc+delta>=0x527494 && pc+delta<=0x527c34){pc+=delta;break;}
@@ -9517,7 +9554,6 @@ InverseCapture &inverseCapture(const Runtime *rt){static std::map<const Runtime 
 // Entry 0x720 sets VF16 = VF0, so every row lane is defined (W 0). The
 // quaternion is captured at the load (its base may be rewritten before the
 // stores). Recognised by these words around the PC.
-struct QuaternionCapture{VuWords quaternion{};uint32_t load=0;bool loaded=false;};
 QuaternionCapture &quaternionCapture(const Runtime *rt){static std::map<const Runtime *,QuaternionCapture> captures;return captures[rt];}
 bool nativeQuaternionIdiom(R5900Context *c,Runtime *rt,uint32_t pc){
     if(!rt || (pc&3))return false;
@@ -10308,6 +10344,7 @@ bool mathBlock20(R5900Context *c,Runtime *rt,uint32_t pc){
     return false;
 }
 bool mathBlock21(R5900Context *c,Runtime *rt,uint32_t pc){
+    if(battleOverlayWord(rt,pc))return false;
     if(((pc>=0x3ed6ac && pc<=0x3ed704) || (pc>=0x3ed770 && pc<=0x3ed7c8)) && !(pc&3)){
         if(pc==0x3ed704 || pc==0x3ed7c8){
             const auto destination=c->r[29].uw[0]+0x70;
@@ -11355,7 +11392,7 @@ bool nativeFieldTriangles(R5900Context *c,Runtime *rt,uint32_t pc){
 }
 bool nativeTriangleProject(R5900Context *c,Runtime *rt,uint32_t pc){
     if(!rt || (pc&3) || pc<0x495924 || pc>0x49596c)return false;
-    uint32_t entry=0;if(const auto *e=rt->memory.hostPointer(0x495630,4))std::memcpy(&entry,e,4);
+    uint32_t entry=0;if(const auto *e=rt->memory.hostPointer(0x495910,4))std::memcpy(&entry,e,4);
     if(entry!=0x8cc90000u)return false;   // another overlay at these addresses
     if(!c)throw std::runtime_error("native triangle projection has no CPU record");
     if(pc!=0x49596c)return true;

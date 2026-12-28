@@ -10,6 +10,32 @@ and versions follow [Semantic Versioning](https://semver.org/).
   handhelds, worn sticks, a shortened range in Steam's controller settings) the leader turned but hardly walked outside
   battle, while battles and jumps felt normal (#32). The log now also says how far the left stick was pushed.
 
+## [0.1.20-chs.4] - 2026-12-28
+
+### Added
+- **First support for the Japanese disc (`SLPM-66419`) and its Chinese translations.** The launcher and the build accept
+  these images next to the USA disc and pick the right version of the port themselves. This is an early version: it was
+  checked mostly with the second Chinese image and only in the first part of the game; the Japanese disc has had little
+  testing. Please keep regular saves on the memory card.
+- **Simplified Chinese** in the launcher and in the F2 settings window (the window in builds from these discs only). It
+  follows the launcher's language, or Windows' when none was picked.
+- F2 > Cheats: the item list shows and finds the Chinese item names, read from your own disc.
+- The port's entries in the game's own camp menu (Cheats, and Video, Graphics and Quit under Settings) are in Chinese too.
+
+### Changed
+- The disc's own text is now called "Original" in the language choices, as it is no longer always English.
+
+### Fixed
+- Builds from these discs: the port's entries in the camp menu showed only their digits. The game's fonts on these discs
+  hold no letters for them; the entries now have a font of their own, drawn from the PC's.
+- Builds from these discs: stops of nearly a second, often just before an effect, when the disc image is on a hard disk. The
+  parts of the image needed next are now read ahead.
+
+### Known limits
+- The cheats page (F2 > Cheats) does not support the Japanese disc's item list: items cannot be searched, given or removed
+  there. The page's other cheats do not depend on it.
+- A black screen when changing scenes was seen twice in an earlier build; its cause is not known.
+
 ## [0.1.19] - 2026-12-27
 
 ### Fixed

@@ -1,6 +1,7 @@
 #include "native_cast.h"
 #include "native_env.h"
 #include "native_ui_text.h"
+#include "native_port_text.h"
 #include "native_widescreen.h"
 #include "native_ui_windows.h"
 #include "bozo/ee/dispatcher.h"
@@ -94,6 +95,7 @@ void NativeUiTexts::capture(Runtime *rt,NativeGlyphs &glyphs,const NativeAssets 
         result.colour=value<uint32_t>(rt,item+0x20);result.shadowMode=value<uint32_t>(rt,item+0x24);result.shadowColour=value<uint32_t>(rt,item+0x28);
         if(result.shadowMode>2 || result.cellWidth<0)throw std::runtime_error("unported native glyph shadow/width");
         result.font=glyphs.font(rt,assets,value<uint32_t>(rt,item+0x18));
+        if(result.font->port)result.index=portFontCharacter(rt,result.index);
         // The span the draw samples (NativeUiTexts::place): the glyph's advance + both borders, at least its image.
         const uint32_t span=uint32_t(result.cellWidth)+2*result.font->border,minimum=span>result.font->width?span<<8:0u;
         if(span>1024)throw std::runtime_error("native glyph advance outside admitted range");
@@ -667,7 +669,7 @@ std::vector<bozo::render::Vertex> nativeNameTabStrip(const NativeNameTabInputs &
     const auto Yf=A(D(M(kY,in.layerY),k480),oy);
     const uint32_t a=in.alpha;
     const uint32_t alpha=std::bit_cast<float>(k2p31)<=std::bit_cast<float>(a)?uint32_t(I(S(a,k2p31)))|0x80000000u:uint32_t(I(a));
-    const uint32_t inner=(alpha<<24)|0x2b40adu,outer=0x2b40adu;
+    const uint32_t inner=(alpha<<24)|0x2b41adu,outer=0x2b41adu;
     const auto left=M(k16,S(L,k24)),top=M(k16,A(k24,Yf));
     const int32_t xs[4]={I(left),I(A(k384,left)),I(M(k16,R)),I(M(k16,A(k24,R)))},yt=I(top),yb=I(A(k48,top));
     for(auto v:{xs[0],xs[1],xs[2],xs[3],yt,yb})if(v<0 || v>0xffff)throw std::runtime_error("native name tab strip outside the GS window");
@@ -733,7 +735,7 @@ NativeUiText nativeSymbol(const NativeSymbolInputs &in,std::shared_ptr<const boz
     const auto e=nativeSymbolEdges(in);
     const auto a=D(M(in.alpha,in.layerAlpha),k128);
     const uint32_t alpha=std::bit_cast<float>(k2p31)<=std::bit_cast<float>(a)?uint32_t(I(S(a,k2p31)))|0x80000000u:uint32_t(I(a));
-    const uint32_t tint=in.type==1?0x804040u:in.type==0?0x409850u:0x808080u;
+    const uint32_t tint=in.type==1?0x804040u:in.type==0?0x404080u:0x808080u;
     const int32_t X0=I(e.x0),X1=I(e.x1),Ya=I(e.ya),Yb=I(e.yb);
     for(auto v:{X0,X1,Ya,Yb})if(v<0 || v>0xffff)throw std::runtime_error("native symbol outside the GS window");
     const auto t=nativePictureUv(in.rect,in.log2Width,in.log2Height);
@@ -1377,7 +1379,7 @@ std::optional<bool> nativeNamePlateInstruction(R5900Context *c,Runtime *rt,uint3
             bozo::render::Vertex a{},b{},cc{},dd{};for(auto *v:{&a,&b,&cc,&dd}){v->z=float(z);v->rgba=colour;}
             a.x=x0;a.y=y0;b.x=x1;b.y=y0;cc.x=x0;cc.y=y1;dd.x=x1;dd.y=y1;out.insert(out.end(),{a,b,cc,b,dd,cc});};
         auto box=std::make_shared<NativeUiText>();box->element=element;box->iconsCaptured=true;
-        const uint32_t fill=alpha|0x54c98au,light=alpha|0xafbbc4u,dark=alpha|0x369040u;
+        const uint32_t fill=alpha|0x54768au,light=alpha|0xafbbc4u,dark=alpha|0x363840u;
         {const auto a=vtx(X0,Y0,fill),b=vtx(X2,Y0,fill),cc=vtx(X0,Y2,fill),dd=vtx(X2,Y2,fill);box->alphaTriangles.insert(box->alphaTriangles.end(),{a,b,cc,b,dd,cc});}
         const float x0f=X0/16.f,y0f=Y0/16.f,x2f=X2/16.f,y2f=Y2/16.f,x2m=X2m/16.f,y2m=Y2m/16.f;
         quad(x0f,y0f,x0f+1,y2f,light,box->alphaTriangles);quad(x0f,y0f,x2f,y0f+1,light,box->alphaTriangles);   // left, top
@@ -1493,7 +1495,7 @@ std::optional<bool> nativeNamePlateInstruction(R5900Context *c,Runtime *rt,uint3
         const int32_t Y0=I(A(oy,M(y,sy))),Y2=I(A(oy,M(sy,y2)));
         const uint32_t alpha=uint32_t(I(F::div(M(w(layer+0xe0),w(element+0x28)),0x43000000u,flags)))<<24;
         const auto mode=w(element+0x50);
-        const uint32_t rgb=mode==1?0x181f80u:mode==2?0x802818u:mode==3?0x1057f8u:0u;
+        const uint32_t rgb=mode==1?0x182080u:mode==2?0x802818u:mode==3?0x105818u:0u;
         const uint32_t solid=rgb?alpha|rgb:0u,edge=rgb;   // the outer edges: the same colour, alpha 0
         const uint32_t z=w(layer+0xc4)+w(element+0x2c);
         auto bar=std::make_shared<NativeUiText>();bar->element=element;bar->iconsCaptured=true;
@@ -1542,7 +1544,7 @@ std::optional<bool> nativeNamePlateInstruction(R5900Context *c,Runtime *rt,uint3
         const auto quad=[&](int32_t X0_,int32_t Y0_,int32_t X1_,int32_t Y1_,uint32_t colour){   // strip order (X0,Y0) (X1,Y0) (X0,Y1) (X1,Y1)
             const auto a=vtx(X0_,Y0_,colour),b=vtx(X1_,Y0_,colour),cc=vtx(X0_,Y1_,colour),dd=vtx(X1_,Y1_,colour);
             gauge->alphaTriangles.insert(gauge->alphaTriangles.end(),{a,b,cc,b,dd,cc});};
-        quad(X1,Ya,X3,Yd,alpha|0x101010u);quad(X0,Yb,X2,Yc,alpha|0x2067e0u);quad(X2,Yb,X4,Yc,alpha|0x409810u);
+        quad(X1,Ya,X3,Yd,alpha|0x101010u);quad(X0,Yb,X2,Yc,alpha|0x2068e0u);quad(X2,Yb,X4,Yc,alpha|0x404040u);
         owner->nativeUiTexts().plates[element]=std::move(gauge);
         return false;   // the original builder finishes; its packet is never sent
     }

@@ -42,7 +42,10 @@ void NativeProceduralDraws::beginMesh(Runtime *rt,const R5900Context *c,const Na
     const auto tex0=value<uint64_t>(rt,0x3631c0);
     const bool feedbackKey=slot>=0 && slot<256 && value<uint32_t>(rt,manager+0x1008+16*slot)==0x4674404c && value<uint32_t>(rt,manager+8+16*slot)==1;
     const bool screenCopy=((tex0>>20)&0x3f)==2 && ((tex0>>26)&15)==9 && ((tex0>>30)&15)==9 && !((tex0>>34)&1) && !((tex0>>35)&3);
-    if(!feedbackKey && !screenCopy)throw std::runtime_error(std::format("procedural mesh has no screen feedback texture (TEX0 {:x})",tex0));
+    // 0: the screen-copy object, whose first copy sets it (205dec; its constructor clears it, 20698c), has made none
+    // yet (battle 0x37). There is no copy to sample then: the submission takes the previous frame.
+    const bool noCopyYet=tex0==0;
+    if(!feedbackKey && !screenCopy && !noCopyYet)throw std::runtime_error(std::format("procedural mesh has no screen feedback texture (TEX0 {:x})",tex0));
     const auto count=c->r[20].uw[0],fan=c->r[22].uw[0],blend=c->r[16].uw[0];const auto always=value<uint8_t>(rt,object+0x244),noWrite=value<uint8_t>(rt,object+0x245);
     if(count>65536 || fan>1 || blend>1 || always>1 || noWrite>1)throw std::runtime_error("unported procedural primitive variant");
     auto found=active.find(frame);if(found!=active.end() && (found->second.object!=object || found->second.frame!=target || found->second.camera!=camera || found->second.mesh))throw std::runtime_error("procedural mesh overlaps active owner");

@@ -172,7 +172,11 @@ namespace plat
         return std::filesystem::absolute(dir, ec).lexically_normal().string();
     }
 
-    std::string systemLanguage() { return localeLanguage() == "fr" ? "fr" : "en"; }
+    std::string systemLanguage()
+    {
+        const std::string l = localeLanguage();
+        return l == "fr" || l == "zh" ? l : "en";
+    }
 
     std::string systemGameLanguage()
     {

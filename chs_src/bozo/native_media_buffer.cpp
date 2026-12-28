@@ -138,7 +138,6 @@ void NativeMediaBuffers::beginReset(Runtime *rt,uint32_t stack,uint32_t mp){
     if(resets.contains(stack))throw std::runtime_error("native MPEG reset stack repeats");
     for(const auto &[at,demux]:demuxes)if(demux.owner==entry)throw std::runtime_error("native MPEG reset during PSS parsing");
     auto decoder=factory();if(!decoder)throw std::runtime_error("native MPEG reset has no new decoder");
-    if(VP2S_ENV("BOZO_DMA_TRACE"))std::fprintf(stderr,"[vp2s:media] reset begin stack=%x mp=%x obj=%x\n",stack,mp,entry->object); // diagnostic
     resets.emplace(stack,Reset{std::move(entry),std::move(decoder)});
 }
 void NativeMediaBuffers::resetEntry(uint32_t stack,uint32_t mp)const{
@@ -156,7 +155,6 @@ void NativeMediaBuffers::finishReset(Runtime *rt,uint32_t stack){
     endPresentation(entry->object);
     entry->decoder=std::move(resets.at(stack).decoder);entry->video={};entry->presentationStarted=false;entry->presentationClosed=false;
     entry->presentationBase=entry->displayedPictures=0;entry->inputResetPending=true;resets.erase(stack);
-    if(VP2S_ENV("BOZO_DMA_TRACE"))std::fprintf(stderr,"[vp2s:media] reset finish stack=%x obj=%x\n",stack,entry->object); // diagnostic
 }
 void NativeMediaBuffers::beginDemux(Runtime *rt,uint32_t stack,uint32_t mp,uint32_t input,uint32_t bytes,uint32_t ring,uint32_t capacity){
     auto entry=stream(rt,mp);const auto expected=(entry->object+0xce5c0+63)&~63u;
@@ -291,7 +289,6 @@ std::shared_ptr<const NativeMediaBuffer> NativeMediaBuffers::buffer(uint32_t obj
 }
 std::optional<bool> nativeMediaBufferInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
     if(pc!=0x2bbec0 && pc!=0x2bc0d0 && pc!=0x2bc0e0 && pc!=0x2ba570 && pc!=0x1ef5f8 && pc!=0x1ef814 && pc!=0x1f0338 && pc!=0x1f03a0 && pc!=0x1ef930 && pc!=0x1f4490 && pc!=0x1f4840 && pc!=0x2bd9c0 && pc!=0x2bd8b0 && pc!=0x2bd4d8 && pc!=0x2be2b0 && pc!=0x2be920)return std::nullopt;
-    if(VP2S_ENV("BOZO_DMA_TRACE"))std::fprintf(stderr,"[mBI] site=%x ctxpc=%x ra=%x sp=%x\n",pc,c->pc,c->r[31].uw[0],c->r[29].uw[0]); // diagnostic
     auto *d=rt?vp2s::nativeCast<bozo::ee::Dispatcher>(rt->services):nullptr;
     auto *owner=d?vp2s::nativeCast<MediaBufferOwner>(&d->host()):nullptr;
     if(!owner || !c)throw std::runtime_error("native movie input requires a media-buffer owner");

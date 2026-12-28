@@ -12,6 +12,9 @@ import hashlib
 import struct
 from collections import defaultdict
 from pathlib import Path, PureWindowsPath
+import sys
+# This folder's modules before tools/ (the build kit's Python lists only tools/ in its ._pth, not the script's folder).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vp2_bozo_prepare import elf_parts
 
 STATIC_PALETTE=(0x50325056,0x314100)

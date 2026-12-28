@@ -57,9 +57,9 @@ void NativeUiWindows::scrollBar(Runtime *rt,uint32_t sp,uint32_t element,uint32_
         NativeUiStrip s;s.depth=depth;s.corners={{{a,b},{c,b},{a,d},{c,d}}};s.colours.fill(colour|alpha);strips.push_back(s);};
     if(track){box(x0,y0,x1,y1,0);return;}
     const int32_t x1m=X(right-1.0f),y1m=Y(bottom-1.0f),pixel=16;
-    box(x0,y0,x1,y1,0x54c98a);
+    box(x0,y0,x1,y1,0x54768a);
     box(x0,y0,x0+pixel,y1,0xafbbc4);box(x0,y0,x1,y0+pixel,0xafbbc4);
-    box(x1m,y0,x1m+pixel,y1m,0x369040);box(x0,y1m,x1m+pixel,y1m+pixel,0x369040);
+    box(x1m,y0,x1m+pixel,y1m,0x363840);box(x0,y1m,x1m+pixel,y1m+pixel,0x363840);
 }
 void NativeUiWindows::beginBackground(uint32_t stack,uint32_t element){
     const auto parent=stack+0x40;auto it=builds.find(parent);

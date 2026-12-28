@@ -4,6 +4,7 @@
 #include "native_camp_cheats.h"
 #include "native_cheats.h"
 #include "native_warp.h"
+#include "native_port_text.h"
 #include "bozo/ee/dispatcher.h"
 #include <cstdio>
 #include <cstring>
@@ -22,8 +23,7 @@ struct Host:bozo::ee::Host{
 uint32_t word(Runtime &rt,uint32_t at){uint32_t v;std::memcpy(&v,rt.memory.hostPointer(at,4),4);return v;}
 void put(Runtime &rt,uint32_t at,uint32_t v){std::memcpy(rt.memory.hostPointer(at,4),&v,4);}
 void put16(Runtime &rt,uint32_t at,uint16_t v){std::memcpy(rt.memory.hostPointer(at,2),&v,2);}
-std::string text(Runtime &rt,uint32_t at){
-    std::string s;for(const auto *p=rt.memory.hostPointer(at,1);*p;++p)s+=*p==0x0e?' ':*p==0x19?'.':*p==0x0b?'-':*p<=0x0a?char('0'+*p-1):char(*p+0x1f);return s;}
+std::string text(Runtime &rt,uint32_t at){return vp2s::readPortText(&rt,at);}
 using namespace vp2s::camp;
 }
 int main(){try{
@@ -52,8 +52,10 @@ int main(){try{
     // The ninth label and the help line on Cheats; the eighth entry and other ids stay the game's.
     c.r[18].ud[0]=menu+kEntries+8*kEntrySize+kEntryText;c.r[17].ud[0]=kLabelId;c.r[19].ud[0]=bank;c.r[2].ud[0]=0x1234;
     vp2s::nativeCampCheatsInstruction(&c,&rt,kTextSite);check(c.r[2].uw[0]==kLabel && text(rt,kLabel)=="Cheats","ninth label");
+    check(word(rt,menu+kEntries+8*kEntrySize+kEntryText+0x6c)==vp2s::kPortFont,"the label draws with the port's font");
     c.r[18].ud[0]=menu+kEntries+7*kEntrySize+kEntryText;c.r[2].ud[0]=0x1234;
     vp2s::nativeCampCheatsInstruction(&c,&rt,kTextSite);check(c.r[2].uw[0]==0x1234,"eighth label untouched");
+    check(word(rt,menu+kEntries+7*kEntrySize+kEntryText+0x6c)==0,"the game's label keeps its font");
     put(rt,campObject+0xc8,kAction);c.r[18].ud[0]=help+0x100;c.r[17].ud[0]=kHelpId;c.r[2].ud[0]=0x1234;
     vp2s::nativeCampCheatsInstruction(&c,&rt,kTextSite);check(c.r[2].uw[0]==kHelp && text(rt,kHelp)=="Turn cheats on or off.","help line");
     c.r[19].ud[0]=bank+1;c.r[2].ud[0]=0x1234;vp2s::nativeCampCheatsInstruction(&c,&rt,kTextSite);check(c.r[2].uw[0]==0x1234,"another bank untouched");
@@ -165,6 +167,19 @@ int main(){try{
     check(m2.r[16].uw[0]==1 && word(rt,kScrolled)==0 && *rt.memory.hostPointer(kSealMapCopy,1)==1,"up from Items scrolls back");
     // Off again: row 1 back to the game's 8 / 190.
     cheats.campEntry=false;vp2s::applyCampCheatsTable(&rt);check(word(rt,kLayout+0x18)==8 && word(rt,kLayout+0x14)==0xbe,"row 1 restored");
+    // The port's words in Chinese (a PC with a Chinese font; else they stay English), and any text through the font.
+    vp2s::putPortText(&rt,0x82840,"Abc \xE4\xBD\x9C\xE5\xBC\x8A 1:2");check(text(rt,0x82840)=="Abc \xE4\xBD\x9C\xE5\xBC\x8A 1:2","a text through the port's font");
+    check(*rt.memory.hostPointer(0x82840,1)=='A'-0x1f,"a letter's code");
+    // Past 127 characters a code takes two bytes, as the game's.
+    {std::string many;for(int k=0;k<60;++k){many="\xE4\xB8";many+=char(0x80+k);vp2s::putPortText(&rt,0x82840,many);check(text(rt,0x82840)==many,"every character read back");}
+     check((*rt.memory.hostPointer(0x82840,1)&0x80) && *rt.memory.hostPointer(0x82842,1)==0,"two bytes and the end");}
+    vp2s::putPortText(&rt,0x82840,std::string(100,'x'));check(text(rt,0x82840).size()==62,"a long text is cut to its slot");
+    vp2s::setPortTextChinese(true);
+    if(vp2s::portWords("Cheats")!="Cheats"){
+        check(vp2s::portWords("Health On")=="HP\xE5\x85\xA8\xE6\xBB\xA1 \xE5\xBC\x80" && vp2s::portWords("no such text")=="no such text","Chinese words");
+        for(unsigned k=0;k<entries();++k)check(rowLabel(k)==vp2s::portWords(rowLabel(k))?rowLabel(k).find("AP")!=std::string::npos:true,"every row has its Chinese");
+        const auto drawn=vp2s::drawPortGlyph(0x4F5C);unsigned ink=0;for(const auto v:drawn)ink+=v>8;check(ink>60,"a character has its strokes");}
+    vp2s::setPortTextChinese(false);
     std::puts("camp cheats: off unchanged, entry, label, help, list, mode, einherjar row, refusals ok");
     return 0;
 }catch(const std::exception &e){std::fprintf(stderr,"%s\n",e.what());return 1;}}

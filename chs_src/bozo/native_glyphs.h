@@ -21,6 +21,8 @@ struct GlyphFontKey {
 };
 struct NativeGlyphFont {
     uint32_t width=0,height=0,count=0,stride=0,cellWidth=0,cellHeight=0,border=0,lineHeight=0;
+    bool port=false;   // the port's own font (native_port_text.h): a glyph number is its character, drawn when asked for
+    std::array<uint32_t,32> colours{};   // (that font's: palette parts 1 and 2)
     uint64_t identity=0;GlyphFontKey key;   // the manifest key it was loaded by (save states)
     std::vector<uint32_t> rgba; // Fully converted offline, palette parts 1 then 2.
     mutable std::map<uint64_t,std::weak_ptr<const bozo::render::Texture>> pictures;
@@ -37,6 +39,8 @@ class NativeGlyphs {
     std::function<std::optional<std::array<uint32_t,256>>()> palette;
     std::set<GlyphFontKey> checked;
     std::shared_ptr<const NativeGlyphFont> convert(Runtime *,uint32_t base,GlyphFontKey);
+    std::shared_ptr<const NativeGlyphFont> own;
+    std::shared_ptr<const NativeGlyphFont> portFont();
 public:
     // The offline glyph palette (texture 00494853:41), for fonts converted in RAM. Unset: those fonts are an error.
     void setPaletteSource(std::function<std::optional<std::array<uint32_t,256>>()> source){palette=std::move(source);}

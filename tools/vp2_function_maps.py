@@ -9,7 +9,9 @@ old entry finder's extra entry points. tools/vp2_bozo_prepare.py reads them as t
 <build>/entries/<module>.txt, which "install" writes byte for byte as they were.
 
 Each map names the SHA-256 of the wrapped module (<build>/elf/<module>.elf) it was made for; "install" refuses a module
-whose image differs (another disc, or a module extracted differently).
+whose image differs (another disc, or a module extracted differently). A map can name several images, separated by
+spaces, when their functions are the same (chs_src/maps: the Japanese disc and the first Chinese translation, then the
+second, which patches three instructions in place in mod003 and mod016); "export" writes the one it reads.
 
   tools/vp2_function_maps.py export  [--build build_usa] [--out recomp/maps]      (developer: from the old pipeline)
   tools/vp2_function_maps.py install [--build <build>]   [--maps recomp/maps]    (player build, before prepare)
@@ -68,12 +70,12 @@ def export_one(build: Path, name: str) -> str:
 
 def install_one(build: Path, name: str, text: str, check_image=True):
     lines = text.splitlines()
-    head = re.fullmatch(r'# VP2S function map (\S+): elf sha256 ([0-9a-f]{64})', lines[0])
+    head = re.fullmatch(r'# VP2S function map (\S+): elf sha256 ([0-9a-f]{64}(?: [0-9a-f]{64})*)', lines[0])
     if not head or head[1] != name:
         raise SystemExit(f'{name}: not a function map')
     if check_image:
         image = (build / 'elf' / f'{name}.elf').read_bytes()
-        if hashlib.sha256(image).hexdigest() != head[2]:
+        if hashlib.sha256(image).hexdigest() not in head[2].split():
             raise SystemExit(f'{name}: this module differs from the one the map was made for (another disc?)')
     rows, stubs, entries, has_entries = [['Name', 'Start', 'End', 'Size']], [], [], False
     for line in lines[1:]:

@@ -3,6 +3,7 @@
 #include "native_camp_cheats.h"
 #include "native_language.h"
 #include "native_pad_icons.h"
+#include "native_port_text.h"
 #include "native_widescreen.h"
 #include <algorithm>
 #include <array>
@@ -60,38 +61,9 @@ uint32_t word(Runtime *rt,uint32_t at){
 void put(Runtime *rt,uint32_t at,uint32_t v){if(auto *p=rt->memory.hostPointer(at,4))std::memcpy(p,&v,4);}
 void putHalf(Runtime *rt,uint32_t at,uint16_t v){if(auto *p=rt->memory.hostPointer(at,2))std::memcpy(p,&v,2);}
 void putByte(Runtime *rt,uint32_t at,uint8_t v){if(auto *p=rt->memory.hostPointer(at,1))*p=v;}
-// The game's message encoding: letters ASCII - 0x1f, '?' 0x20; codes 1..31 are the digits and punctuation below (read
-// off the panel's font: every code drawn in a row, 2026-12-03). Other characters have no glyph known to be there.
-uint8_t glyph(char c){
-    static constexpr std::string_view kLow="0123456789-+% !\"#$&'()*,./:;<=>";
-    if(c=='?')return 0x20;
-    if(const auto at=kLow.find(c);at!=std::string_view::npos)return uint8_t(at+1);
-    if((c>='A' && c<='Z') || (c>='a' && c<='z'))return uint8_t(c-0x1f);
-    return 0x0e;   // a space
-}
-// A Latin-1 letter without its accent (the USA system font has none).
-char plain(uint32_t cp){
-    static constexpr std::string_view kFold="AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";   // 0xC0..0xFF
-    if(cp>=0xC0 && cp<=0xFF)return kFold[cp-0xC0];
-    return cp==0xBF?'?':cp==0xA1?'!':' ';
-}
-// UTF-8 text in the game's encoding. Past ASCII: with a European text disc laid at this start, its system font's own
-// glyph (Windows-1252 byte - 0x20, written as the game's text does: two bytes, (code - 1) & 0x7f | 0x80 then
-// (code - 1) >> 7: French "Réglages" holds c8 01 for é), else the plain letter.
+// UTF-8 text in the slot, for the port's font (native_port_text.h), in Chinese when the port's words are.
 uint32_t text(Runtime *rt,unsigned slot,std::string_view s){
-    const bool european=runningTextLanguage()!="en";
-    std::string out;
-    for(size_t i=0;i<s.size();){
-        uint32_t cp=uint8_t(s[i]);
-        if(cp>=0xC0 && cp<0xE0 && i+1<s.size()){cp=((cp&0x1f)<<6)|(uint8_t(s[i+1])&0x3f);i+=2;}
-        else ++i;
-        if(cp<0x80 || !european){if(out.size()+1>62)break;out.push_back(char(glyph(cp<0x80?char(cp):plain(cp))));continue;}
-        if(out.size()+2>62)break;
-        const uint32_t v=cp-0x20-1;out.push_back(char((v&0x7f)|0x80));out.push_back(char(v>>7));
-    }
-    const uint32_t at=kText+0x40*slot;
-    auto *p=static_cast<uint8_t *>(rt->memory.hostPointer(at,uint32_t(out.size())+1));if(!p)return at;
-    std::memcpy(p,out.data(),out.size());p[out.size()]=0;return at;
+    const uint32_t at=kText+0x40*slot;putPortText(rt,at,portWords(s));return at;
 }
 // The pages' words in the language of this run's text (French, German, Italian, Spanish), else as written.
 const char *tr(const char *english){
@@ -155,7 +127,7 @@ const char *tr(const char *english){
         {"The spoken language (Japanese: from your disc).","La langue parlée (japonais : de votre disque).",
          "Gesprochene Sprache (Japanisch: von deiner Disc).","La lingua parlata (giapponese: dal tuo disco).",
          "El idioma hablado (japonés: desde tu disco)."},
-        {"English","Anglais","Englisch","Inglese","Inglés"},
+        {"Original","Original","Original","Originale","Original"},
         {"Japanese","Japonais","Japanisch","Giapponese","Japonés"},
         {"Text","Texte","Text","Testo","Texto"},
         {"Button Icons","Icônes des boutons","Tastensymbole","Icone dei tasti","Iconos de botones"},
@@ -252,9 +224,9 @@ void buildPage(uint32_t tab){
                    {Field::TextureFilter,tr("Texture Filtering"),tr("Sharper textures at a distance."),{tr("Off"),tr("On")}},
                    {Field::ButtonIcons,tr("Button Icons"),tr("Auto follows the controller in use."),{tr("Auto"),"PlayStation","Xbox"}}};
     }else if(tab==kLanguageTab){
-        if(japaneseVoicesOffered())page.rows.push_back({Field::Voices,tr("Voices"),tr("The spoken language (Japanese: from your disc)."),{tr("English"),tr("Japanese")}});
+        if(japaneseVoicesOffered())page.rows.push_back({Field::Voices,tr("Voices"),tr("The spoken language (Japanese: from your disc)."),{tr("Original"),tr("Japanese")}});
         if(const auto offered=textLanguagesOffered();!offered.empty()){
-            Row row{Field::Text,tr("Text"),tr("Subtitles and text. Shown from the next start."),{"English"}};page.texts={"en"};
+            Row row{Field::Text,tr("Text"),tr("Subtitles and text. Shown from the next start."),{tr("Original")}};page.texts={"en"};
             for(const auto *d:offered){row.choices.push_back(languageName(*d));page.texts.push_back(d->code);}
             page.rows.push_back(std::move(row));}
     }
@@ -441,7 +413,7 @@ bool settingsTabsText(R5900Context *c,Runtime *rt){
     const uint32_t element=c->r[18].uw[0],id=c->r[17].uw[0],bank=c->r[19].uw[0];
     const uint32_t menu=word(rt,kMenu);
     if(!menu || word(rt,menu+0x10)!=camp::kMenuClass)return false;
-    const auto answer=[&](uint32_t at){c->r[2].ud[0]=at;return true;};
+    const auto answer=[&](uint32_t at){c->r[2].ud[0]=at;usePortFont(rt,element);return true;};
     // The list's fourth to sixth labels (0x2f..0x31: the sub-list's Change, Undo and Default in the game).
     const uint32_t tabs=tabCount();
     const auto tabName=[&](uint32_t tab)->const char *{return tr(tab==kVideoTab?"Video":tab==kGraphicsTab?"Graphics":tab==quitTab()?"Quit":"Language");};

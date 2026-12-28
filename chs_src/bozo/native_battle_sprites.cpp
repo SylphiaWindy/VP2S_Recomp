@@ -124,7 +124,7 @@ void NativeBattleSprites::inlineSprite(Runtime *rt,uint32_t object,uint32_t writ
     if(build.textures.empty())throw std::runtime_error(std::format("native battle inline sprite drawn before a texture selection (writer {:x})",writer));
     if(build.sprites.size()>=4096)throw std::runtime_error("native battle sprite count outside admitted range");
     const auto q=[&](unsigned i){return value<uint64_t>(rt,(packet&0x1ffffff)+8*i);};
-    if(q(0)!=0x6400000000000001ull || q(1)!=0x52a510ull || q(2)!=0x256 || uint32_t(q(3)>>32)!=0x3f800000u)
+    if(q(0)!=0x6400000000000001ull || q(1)!=0x525210ull || q(2)!=0x256 || uint32_t(q(3)>>32)!=0x3f800000u)
         throw std::runtime_error("native battle inline sprite packet differs from 4cbf50's");
     const auto x0=int32_t(q(5)&0xffff),y0=int32_t((q(5)>>16)&0xffff),x1=int32_t(q(7)&0xffff),y1=int32_t((q(7)>>16)&0xffff);
     const uint32_t z=uint32_t(q(7)>>32);
@@ -818,7 +818,7 @@ std::optional<bool> nativeBattleSpriteInstruction(R5900Context *c,Runtime *rt,ui
         }else throw std::runtime_error(std::format("unported native battle texture format {:x} (writer {:x})",(tex>>20)&0x3f,c->r[19].uw[0]));
     }else if(pc==0x4332c8){
         // Shared sprite writer 42db50; its REGLIST tag comes from 50d450.
-        if(!code(rt,0x433040,0x433470,0x70e6d943648c07eull) || value<uint64_t>(rt,0x512750)!=0x6400000000000001ull || value<uint64_t>(rt,0x512758)!=0x52a510ull)
+        if(!code(rt,0x433040,0x433470,0x70e6d943648c07eull) || value<uint64_t>(rt,0x512750)!=0x6400000000000001ull || value<uint64_t>(rt,0x512758)!=0x525210ull)
             throw std::runtime_error("native battle sprite writer differs from the USA one");
         sprites.sprite(rt,c);
     }else if(pc==0x433634 || pc==0x4340c8 || pc==0x4344d0){
@@ -904,7 +904,7 @@ std::optional<bool> nativeBattleSpriteInstruction(R5900Context *c,Runtime *rt,ui
         // 4 * +bc (v0 = object + 4 * +bc) with owner +c0. 3cd0c0's own flush (3cd214, +e8 set) is
         // patched into a call of 42d4c0(object), so both flushes arrive here.
         const auto object=c->r[4].uw[0];
-        if(value<uint32_t>(rt,pc-4)!=0x0c0483ac || value<uint32_t>(rt,pc)!=0x8c440090 || c->r[2].uw[0]!=object+4u*value<uint8_t>(rt,object+0xbc) || c->r[5].uw[0]!=object+0xc0 ||
+        if(value<uint32_t>(rt,pc-4)!=0x0c048368 || value<uint32_t>(rt,pc)!=0x8c440090 || c->r[2].uw[0]!=object+4u*value<uint8_t>(rt,object+0xbc) || c->r[5].uw[0]!=object+0xc0 ||
            (pc==0x4329e0 && !code(rt,0x4329b0,0x4329f0,0xcdfdaa49bd13183bull)))
             throw std::runtime_error("native battle sprite flush differs from the USA submit");
         auto *textures=vp2s::nativeCast<TextureOwner>(&d->host());if(!textures)throw std::runtime_error("native battle sprites require a texture owner");

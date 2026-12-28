@@ -299,7 +299,7 @@ def main():
     run([sys.executable,ROOT/'tools/vp2_glyphs.py','--assets',build/'extract/assets',
          '--textures',build/'vp2_textures','--texture-manifest',data/'textures.manifest','--out',data/'glyphs'],data/'glyph-conversion.log',env)
     # Optional: the F2 cheat panel only reads this file; a missing item list
-    # (the CHS/JP names use the 88 80 08 wrapper, not English) must not stop the build.
+    # (the Japanese disc's names are not known to it) must not stop the build.
     run([sys.executable,ROOT/'tools/vp2_item_names.py','--assets',build/'extract/assets','--out',data/'item_names.txt'],data/'item-names.log',env,optional=True)
     if args.stage == 'generate':
         return

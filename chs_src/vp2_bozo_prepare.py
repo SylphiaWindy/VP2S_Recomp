@@ -10,7 +10,10 @@ import hashlib
 import json
 import re
 import struct
+import sys
 from pathlib import Path
+# This folder's modules before tools/ (the build kit's Python lists only tools/ in its ._pth, not the script's folder).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 EH = struct.Struct('<16sHHIIIIIHHHHHH')
 PH = struct.Struct('<8I')

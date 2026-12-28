@@ -10,7 +10,7 @@
 struct LauncherConfig
 {
     std::string disc;          // the disc image the player picked
-    std::string language;      // "en", "fr" ("" = Windows' language)
+    std::string language;      // "en", "fr", "zh" ("" = Windows' language)
     bool motion = true;        // the background's animation
     bool buildPending = false; // a build started and did not finish (resumes)
     bool built = false;        // the last build finished

@@ -18,7 +18,8 @@ int main(int argc,char **argv){try{
     auto picture=font->picture(0,1);check(picture==font->picture(0,1));
     check(picture->width==4 && picture->height==2 && picture->rgba[0]==0x20000011 && picture->rgba[3]==0 && picture->rgba[4]==0x20000014 && picture->rgba[7]==0);
     auto shadow=font->picture(1,2);check(shadow->rgba[0]==0x20000027 && shadow->rgba[4]==0x2000002a && shadow->key!=picture->key);
-    rejects([&]{font->picture(2,1);});rejects([&]{font->picture(0,0);});rejects([&]{font->picture(0,3);});
+    rejects([&]{font->picture(256,1);});rejects([&]{font->picture(0,0);});rejects([&]{font->picture(0,3);});
+    auto blank=font->picture(2,1);check(blank->width==4 && blank->height==2);for(auto texel:blank->rgba)check(!texel);   // past the font: a blank cell
     // A minimum width (part | width << 8, a UV span past the image): the next power of two, image rows first, then
     // transparent texels; its own key, and the same picture again for the same request.
     auto padded=font->picture(0,1|(6u<<8));check(padded==font->picture(0,1|(5u<<8)) && padded!=picture && padded->key!=picture->key);
