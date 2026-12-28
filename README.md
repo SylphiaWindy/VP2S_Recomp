@@ -10,25 +10,55 @@ The game's own MIPS R5900 and IOP code, rebuilt as a Windows program, drawing na
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-1b8cff)
 ![Engine](https://img.shields.io/badge/engine-BozoEngine-17a35b)
 ![Based on](https://img.shields.io/badge/based%20on-PS2Recomp-17a35b)
-![Disc](https://img.shields.io/badge/disc-SLUS--21452%20(USA)-8a2be2)
+![Disc](https://img.shields.io/badge/disc-SLUS--21452%20(USA)%20%7C%20SLPM--66419%20(JP%2C%20CHS)-8a2be2)
 ![Renderer](https://img.shields.io/badge/renderer-native-17a35b)
 ![Status](https://img.shields.io/badge/status-in%20development-e3a21a)
 
 </div>
 
+## 关于这个 fork
+
+这是 [TheBozos/VP2S_Recomp](https://github.com/TheBozos/VP2S_Recomp) 的 fork，跟随上游更新，并加入了**日版光盘及其汉化版**的支持和**简体中文界面**。
+
+- **光盘**：除美版（`SLUS-21452`）外，还能用日版（`SLPM-66419`）及由它制作的汉化版镜像（`.iso`，或 `.bin` + `.cue`）。启动器会自动识别。
+- **中文界面**：启动器、F2 设置窗口，以及移植版在游戏内菜单里加的条目（金手指、画面、图像、退出）。语言跟随启动器的设置，未设置时跟随系统。
+- **道具名**：用汉化版光盘时，F2 金手指页的道具列表可显示和搜索中文名。
+- **减少卡顿**：光盘镜像放在机械硬盘上时，提前读取接下来要用的数据（目前仅 Windows）。
+
+**使用方法**（Windows）：解压到 `Program Files` 以外的目录，运行 **VP2S Launcher.exe**，选择自己的光盘镜像，点“准备游戏”（只需一次），然后开始游戏。需要 64 位 Windows 10/11、支持 AVX2 的 CPU、OpenGL 3.3，构建时约需 20 GB 空间。
+
+**Linux**：有两种包，显示中文都需要系统里有中文字体（Noto Sans CJK 或文泉驿）。
+- `-x86_64.AppImage`：自带编译器和开发库，不用安装任何软件包，适合 SteamOS 一类只读系统。加上可执行权限后运行，选光盘镜像，点“准备游戏”。游戏放在 AppImage 旁边的 `VP2S_Recomp` 文件夹里，请放在有约 20 GB 空间的位置。更新时下载新的 AppImage 替换旧的即可。
+- `-linux.tar.gz`：体积小，用系统里的编译器构建，做法见下文 [Play it](#play-it)。
+
+**已知限制**
+- 日版和汉化版的支持仍是早期版本：主要用第二版汉化镜像测试了游戏前段，日版光盘测试很少。请经常在记忆卡上正常存档。
+- F2 金手指页不支持日版光盘的道具列表。
+- 早期构建中出现过两次切换场景时黑屏，原因未明。
+
+本仓库不含任何游戏文件，必须使用你自己的光盘。各版本的改动见 [CHANGELOG.md](CHANGELOG.md)（`-chs` 结尾的是本 fork 的版本）。与日版或汉化版有关的问题属于本 fork，请不要提交给上游。
+
+**In English:** this fork follows upstream and adds the Japanese disc (`SLPM-66419`) and its Chinese translations, with a
+Simplified Chinese launcher and menus. This support is early and was checked mostly with one Chinese image in the first part
+of the game. The rest of this page is upstream's, adjusted where the fork differs.
+
 > [!IMPORTANT]
 > No game files are included: no ELF, overlay modules, IOP modules, decryption key, textures, meshes, or code
-> generated from them. You need **your own copy** of the game. The port targets the **USA release, `SLUS-21452`**:
+> generated from them. You need **your own copy** of the game. The port targets the **USA release, `SLUS-21452`**;
+> this fork also takes the **Japanese release, `SLPM-66419`**, and its Chinese translations:
 >
 > | Release | File | SHA-1 |
 > |---|---|---|
 > | USA (target) | `SLUS_214.52` | `0534bfe1a7e6877b4430f2221ea7ce614fea4afd` |
+> | Japan, and its Chinese translations (this fork) | `SLPM_664.19` | `5b49945a8e95cd843123a07c7e6822bd86afd506` |
 > | PAL (former target, dropped) | `SLES_546.45` | `541fa8d563b2834350fd0a635a4d3631574ad778` |
 
 ## Play it
 
-Download `VP2S_Recomp-<version>.zip` from the [releases](https://github.com/TheBozos/VP2S_Recomp/releases): code and
-build tools only. Your PC builds the game from **your own USA disc image** (SLUS-21452), offline, with the bundled kit:
+Download `VP2S_Recomp-<version>.zip` from [this fork's releases](https://github.com/SylphiaWindy/VP2S_Recomp/releases)
+(versions ending in `-chs.<n>`; [upstream's](https://github.com/TheBozos/VP2S_Recomp/releases) take the USA disc only):
+code and build tools only. Your PC builds the game from **your own disc image** (SLUS-21452, or SLPM-66419 and its Chinese
+translations), offline, with the bundled kit:
 - unzip anywhere except Program Files and double-click **VP2S Launcher.exe**: pick your disc image, Prepare (once),
   Play. The launcher (`launcher/`, The Bozos' launcher from our other ports) also finds and installs updates;
 - or with [RecompLauncher](https://recomplauncher.com): add the game, pick your disc image, let it prepare, play;
@@ -55,6 +85,10 @@ On Fedora, Arch or openSUSE, **Prepare the game** names the packages when one is
 run `VP2S_Recomp/vp2s-launcher`, select your disc image, **Prepare the game** and **Play**. Without the launcher:
 `python3 source/tools/vp2s_build.py --disc <image> --out build --game game`, then `game/play_vp2s.sh`. Saves and
 settings are in `~/.local/share/vp2s-bozoengine`.
+
+On SteamOS and other systems that cannot install packages, use this fork's `VP2S_Recomp-<version>-x86_64.AppImage`
+instead: it brings the compiler and everything else the build needs ([docs/APPIMAGE.md](docs/APPIMAGE.md)). Chinese text needs a Chinese font: Noto Sans CJK (`fonts-noto-cjk` on
+Debian and Ubuntu) or WenQuanYi.
 
 ## Screenshots
 
@@ -223,7 +257,7 @@ checkout; an engine bump moves the pin to a newer release. The older runner's PS
 ## Build
 
 ```powershell
-git clone --recurse-submodules https://github.com/TheBozos/VP2S_Recomp.git
+git clone --recurse-submodules https://github.com/SylphiaWindy/VP2S_Recomp.git
 cd VP2S_Recomp
 $env:VP2S_BUILD = "build_usa"; $env:VP2S_ISO = "Valkyrie Profile 2 - Silmeria (USA).iso"
 python tools/pipeline.py
@@ -387,6 +421,7 @@ In the field, Start pauses and Select opens the camp menu.
 | `tools/` | Pipelines (`pipeline.py`, `vp2_bozo.py`), disc extractor, SLZ/SLE library, archive / texture / mesh / glyph converters, pad scripts |
 | `cmake/` | `bozo_engine.json` (the BozoEngine release pin) and `bozo_engine_fetch.cmake` (its download and check) |
 | `bozo/` | The BozoEngine runner: entry point, kernel bindings, native VU0 algorithms, native models / interface / particles / effects |
+| `chs_src/` | This fork's version of `bozo/`, `tests/` and the kernel tables for the Japanese disc and its Chinese translations |
 | `tests/` | The runner's unit checks (`vp2s-bozo-*-check`): each native algorithm against a VU0 reference or recorded game values |
 | `port/` | The older runner's front end (PS2Recomp): entry point, settings, game overrides, native models / interface / textures; `port/app/` the window's icon |
 | `ghidra_scripts/` | Headless Ghidra scripts |

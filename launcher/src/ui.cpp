@@ -27,6 +27,7 @@ namespace ui
         {
             static std::vector<char> data;
             static bool looked = false;
+            static int face = 0;
             if (!looked)
             {
                 looked = true;
@@ -49,13 +50,18 @@ namespace ui
                     std::ifstream in(plat::path(file), std::ios::binary);
                     data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
                     if (!data.empty())
+                    {
+                        // Noto Sans CJK's collection: Japanese, Korean, then simplified Chinese.
+                        face = file.find("NotoSansCJK") != std::string::npos ? 2 : 0;
                         break;
+                    }
                 }
             }
             if (data.empty())
                 return;
             ImFontConfig cfg;
             cfg.MergeMode = true;
+            cfg.FontNo = face;
             cfg.FontDataOwnedByAtlas = false;
             if (ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data.data(), static_cast<int>(data.size()), px, &cfg))
                 chineseGlyphs = true;

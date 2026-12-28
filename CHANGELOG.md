@@ -5,7 +5,18 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.20-chs.5] - 2026-12-28
+
+### Added
+- **Linux AppImage**: `VP2S_Recomp-<version>-x86_64.AppImage` needs no package of the system: the compiler and all the build
+  needs are inside, for SteamOS and other read-only systems. The game is made in `VP2S_Recomp/` beside it. It does not
+  update itself: the launcher says when there is a newer one to download.
+- **Linux**: `VP2S_Recomp-<version>-linux.tar.gz` of this version too, for the Japanese disc and its Chinese translations
+  as for the USA disc. Chinese text needs a Chinese font on the PC (`README.txt` names them). Not on Linux yet: reading
+  ahead from a disc image on a hard disk.
+
 ### Fixed
+- The launcher's update check compares the `-chs.<n>` numbers as numbers: `chs.10` would have counted as older than `chs.9`.
 - Preparing the game could stop with "cannot open output file bozo-externals.exe: Permission denied" (#36): Windows does
   not let the build replace a program that still runs or that a security program is checking. The build now moves the old
   file away and tries again, and says what to do when Windows keeps refusing.

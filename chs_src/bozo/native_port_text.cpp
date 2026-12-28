@@ -51,7 +51,8 @@ struct Font{
             std::ifstream in(file,std::ios::binary);
             data.assign(std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>());
             if(data.empty())continue;
-            const int at=stbtt_GetFontOffsetForIndex(data.data(),0);
+            // (Noto Sans CJK's collection: Japanese, Korean, then simplified Chinese.)
+            const int at=stbtt_GetFontOffsetForIndex(data.data(),file.find("NotoSansCJK")!=std::string::npos?2:0);
             if(at>=0 && stbtt_InitFont(&info,data.data(),at)){ok=true;break;}
         }
         if(!ok){std::fprintf(stderr,"[vp2s:port-text] no font found: the port's entries in the game's menus stay blank\n");return;}

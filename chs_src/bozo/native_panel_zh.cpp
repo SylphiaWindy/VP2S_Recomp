@@ -98,13 +98,14 @@ void vp2sPanelFont(ImFontAtlas *atlas,float size){
            "/usr/share/fonts/wqy-microhei/wqy-microhei.ttc","/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
            "/usr/share/fonts/wenquanyi/wqy-microhei/wqy-microhei.ttc","/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"};
 #endif
+    int face=0;   // of Noto Sans CJK's collection: Japanese, Korean, then simplified Chinese
     for(const auto &file:files){
         std::ifstream in(file,std::ios::binary);
         data.assign(std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>());
-        if(!data.empty())break;
+        if(!data.empty()){face=file.find("NotoSansCJK")!=std::string::npos?2:0;break;}
     }
     if(data.empty()){std::fprintf(stderr,"[vp2s:panel-zh] no Chinese font found: the settings window is in English, item names show as boxes\n");return;}
-    ImFontConfig config;config.MergeMode=true;config.FontDataOwnedByAtlas=false;
+    ImFontConfig config;config.MergeMode=true;config.FontNo=face;config.FontDataOwnedByAtlas=false;
     ready=atlas->AddFontFromMemoryTTF(data.data(),int(data.size()),size,&config)!=nullptr;
 }
 // Whether a line can end between two characters: ImGui wraps at blanks and ASCII punctuation only.

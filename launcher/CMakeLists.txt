@@ -133,7 +133,7 @@ if(WIN32)
 else()
     # Linux: vp2s-launcher, the font and its licence assembled into the executable (.incbin), read back by
     # plat::resource; libstdc++ and libgcc linked in.
-    add_executable(vp2s_launcher ${LAUNCHER_SOURCES} src/platform_linux.cpp)
+    add_executable(vp2s_launcher ${LAUNCHER_SOURCES} src/platform_linux.cpp src/glibc_compat.c)
     set_target_properties(vp2s_launcher PROPERTIES OUTPUT_NAME "vp2s-launcher")
     set_source_files_properties(src/platform_linux.cpp PROPERTIES
         COMPILE_DEFINITIONS "DC_EXO2_FILE=\"${LAUNCHER_EXO2}\";DC_OFL_FILE=\"${LAUNCHER_OFL}\""
@@ -141,6 +141,10 @@ else()
     find_package(Threads REQUIRED)
     target_link_libraries(vp2s_launcher PRIVATE launcher_imgui Threads::Threads ${CMAKE_DL_LIBS})
     target_link_options(vp2s_launcher PRIVATE -static-libstdc++ -static-libgcc -s)
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+        # Calls that a new glibc would tie to itself (src/glibc_compat.c).
+        target_link_options(vp2s_launcher PRIVATE -Wl,--wrap=acosf,--wrap=asinf,--wrap=log10f,--wrap=sqrtf,--wrap=atan2f)
+    endif()
 endif()
 target_include_directories(vp2s_launcher PRIVATE "${LAUNCHER_BOZO_DIR}/runtime/include")
 target_compile_definitions(vp2s_launcher PRIVATE VP2S_VERSION="${LAUNCHER_VERSION}" VP2S_COMMIT="${LAUNCHER_COMMIT}")

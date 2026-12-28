@@ -154,6 +154,8 @@ inline const char *zhText(const char *en)
         {"Update downloads and installs it here, then the launcher restarts and Rebuild prepares the game again (only what "
          "changed). Your saves and settings stay.",
          "点“更新”会下载并安装到这里，然后启动器会重新打开，再重新构建游戏（只处理有变化的部分）。存档和设置会保留。"},
+        {"Download the new AppImage and put it in this one's place. Your game folder, saves and settings stay; the game is prepared again.",
+         "请下载新的 AppImage 并替换当前这个。游戏文件夹、存档和设置都会保留，游戏会重新准备一次。"},
         {"Update", "更新"},
         {"Open the release page", "打开发布页面"},
         {"The game could not start.", "游戏无法启动。"},

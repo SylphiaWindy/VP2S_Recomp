@@ -887,7 +887,7 @@ class Release:
         sources = os.path.isfile(self.sources_zip + '.sha256')
         lines = [
             '# VP2S_Recomp %s' % self.version, '',
-            'Valkyrie Profile 2: Silmeria (USA) as a native PC game, built on your PC from **your own disc**: nothing of '
+            'Valkyrie Profile 2: Silmeria (the USA disc, or the Japanese disc and its Chinese translations) as a native PC game, built on your PC from **your own disc**: nothing of '
             'the game is in this download.', '',
             "## What's new", '', self.changelog_section.strip(), '',
             '## Download and install', '',
@@ -898,7 +898,7 @@ class Release:
             '',
             '2. Unzip anywhere except Program Files (a short path such as `D:\\Games` is best) and double-click '
             '**VP2S Launcher.exe**. It is not signed: on *Windows protected your PC*, click **More info**, then '
-            '**Run anyway**. Select your USA disc image (SLUS-21452), Prepare (once, 10 to 45 minutes depending on the '
+            '**Run anyway**. Select your disc image (SLUS-21452 or SLPM-66419), Prepare (once, 10 to 45 minutes depending on the '
             'PC), then Play.',
             '3. Or with [RecompLauncher](https://recomplauncher.com): add the zip (or this repository), select your disc '
             'image, let it prepare the game, then play. Or without any launcher: **Build VP2S.cmd** builds the game into '
@@ -938,12 +938,29 @@ class Release:
             at = lines.index('', lines.index('## Build information') + 2)
             lines[at:at] = ['- `%s`: %.1f MB, SHA-256 `%s` (built with the system\'s GCC, CMake and FFmpeg)'
                             % (os.path.basename(linux), os.path.getsize(linux) / 1e6, sha256_of_file_record(linux))]
+        appimage = self.appimage()
+        if appimage:
+            name, digest = os.path.basename(appimage), sha256_of_file_record(appimage)
+            at = lines.index('## Build information')
+            lines[at:at] = appimage_download_lines(name, digest)
+            at = lines.index('', lines.index('## Build information') + 2)
+            lines[at:at] = ['- `%s`: %.1f MB, SHA-256 `%s` (its compiler and libraries, their licences and where their '
+                            'sources are: `LICENSES/` inside it)' % (name, os.path.getsize(appimage) / 1e6, digest)]
         write_text(os.path.join(self.out, 'RELEASE_NOTES.md'), '\n'.join(lines))
         log('  RELEASE_NOTES.md')
 
     def linux_archive(self):
         """The Linux release a run with --linux left in --out (with its .sha256), else None."""
         path = os.path.join(self.out, linux_archive_name(self.version))
+        if os.path.isfile(path) and os.path.isfile(path + '.sha256'):
+            if not sha256_matches(path):
+                raise ReleaseError('%s does not match its .sha256' % path)
+            return path
+        return None
+
+    def appimage(self):
+        """The AppImage tools/make_appimage.py made of this version in --out (with its .sha256), else None."""
+        path = os.path.join(self.out, '%s-%s-x86_64.AppImage' % (NAME, self.version))
         if os.path.isfile(path) and os.path.isfile(path + '.sha256'):
             if not sha256_matches(path):
                 raise ReleaseError('%s does not match its .sha256' % path)
@@ -965,11 +982,16 @@ class Release:
             assets += [linux, linux + '.sha256']
         else:
             log('  WARNING: no %s: the release would have no Linux download' % linux_archive_name(self.version))
+        appimage = self.appimage()
+        if appimage:
+            assets += [appimage, appimage + '.sha256']
+        else:
+            log('  WARNING: no AppImage of %s: the release would not have it' % self.version)
         cmd = ['gh', 'release', 'create', 'v' + self.version, '--repo', REPO, '--draft', '--target', self.commit,
                '--title', '%s %s' % (NAME, self.version), '--notes-file', os.path.join(self.out, 'RELEASE_NOTES.md')]
         # Only a version with a suffix (0.2.0-rc1) is a pre-release: the owner publishes 0.x versions as releases, and
-        # GitHub's latest release (the launchers' update check) skips pre-releases.
-        if '-' in self.version:
+        # GitHub's latest release (the launchers' update check) skips pre-releases. This fork's -chs.<n> are releases.
+        if '-' in re.sub(r'-chs\.[0-9]+$', '', self.version):
             cmd.append('--prerelease')
         cmd += assets
         if self.args.dry_run:
@@ -1051,13 +1073,13 @@ def verify_zip(path, top=TOP):
 
 
 BUILD_CMD = r"""@echo off
-rem Builds Valkyrie Profile 2: Silmeria from your own USA disc image into game\ (the same build RecompLauncher runs).
+rem Builds Valkyrie Profile 2: Silmeria from your own disc image into game\ (the same build RecompLauncher runs).
 setlocal
 cd /d "%~dp0"
 set "DISC=%~1"
 if "%DISC%"=="" (
   echo Valkyrie Profile 2: Silmeria - native PC build from your own disc.
-  echo Drag your USA disc image ^(SLUS-21452: .iso, or .cue^) onto this window and press Enter,
+  echo Drag your disc image ^(SLUS-21452 or SLPM-66419: .iso, or .cue^) onto this window and press Enter,
   set /p "DISC=or type its full path: "
 )
 set "DISC=%DISC:"=%"
@@ -1137,6 +1159,10 @@ class LinuxRelease(Release):
         bad = [n for n in libs if re.match(r'lib(stdc\+\+|gcc_s|SDL|av)', n)]
         if bad:
             raise ReleaseError('the launcher needs %s (it must link them in)' % ', '.join(bad))
+        glibc = newest_glibc(dest)
+        if glibc > LINUX_GLIBC:
+            raise ReleaseError('the launcher needs glibc %d.%d, more than %d.%d: older systems could not start it '
+                               '(launcher/src/glibc_compat.c)' % (glibc + LINUX_GLIBC))
         log('  %s: %.1f MB, needs %s' % (LINUX_LAUNCHER, os.path.getsize(dest) / 1e6, ', '.join(libs) or '?'))
 
     def step_licenses(self):
@@ -1226,6 +1252,18 @@ def linked_libraries(path):
     return re.findall(r'\(NEEDED\)\s+Shared library: \[([^\]]+)\]', out)
 
 
+LINUX_GLIBC = (2, 38)   # what the Linux launcher may ask for (Ubuntu 24.04, Debian 13, Fedora 39 and newer have it)
+
+
+def newest_glibc(path):
+    """The newest glibc version an ELF program's symbols name (readelf), or (0, 0) without readelf."""
+    readelf = shutil.which('readelf')
+    if not readelf:
+        return (0, 0)
+    out = subprocess.run([readelf, '-V', path], stdout=subprocess.PIPE, universal_newlines=True).stdout
+    return max([(int(a), int(b)) for a, b in re.findall(r'GLIBC_([0-9]+)\.([0-9]+)', out)] or [(0, 0)])
+
+
 def tar_dir(folder, path, top, mtime):
     """A reproducible .tar.gz of folder under top/: entries sorted, every time mtime, owner root, modes 755 / 644
     (755 for what is executable in folder), no link, gzip without a name or time."""
@@ -1282,6 +1320,18 @@ def linux_download_lines(archive, digest):
         '3. `tar xzf %s`, then run `%s/%s`, select your disc image, **Prepare the game**, **Play**.'
         % (archive, TOP, LINUX_LAUNCHER), '',
         'Saves and settings are in `~/.local/share/vp2s-bozoengine`.', '']
+
+
+def appimage_download_lines(name, digest):
+    return [
+        '## Linux AppImage (SteamOS and other read-only systems)', '',
+        '1. `%s` below. Check it: `sha256sum %s` must print' % (name, name), '',
+        '   ```', '   %s' % digest, '   ```', '',
+        '2. No package to install: the compiler and all the build needs are inside. Put it where about 20 GB are free (the '
+        'game is made in `%s/` beside it), `chmod +x` it and run it: select your disc image, **Prepare the game**, '
+        '**Play**.' % NAME, '',
+        'Chinese text needs a Chinese font on the PC (Noto Sans CJK or WenQuanYi). Saves and settings are in '
+        '`~/.local/share/vp2s-bozoengine`. To update, download the new AppImage in place of the old one.', '']
 
 
 # kit/python3 (Linux): what recomplauncher.json's prepare runs after kit/python/python.exe, the system's python3.
@@ -1360,8 +1410,9 @@ by The Bozos (boubou666 & Arzaroth)
 What this is
   A native PC version of Valkyrie Profile 2: Silmeria (PS2), built on your own PC from YOUR OWN disc.
   Nothing of the game is in this download: no game files, no code taken from the game.
-  Requires a 64-bit Linux with X11 or Wayland, OpenGL 3.3, an AVX2 capable CPU, and about 20 GB free for the build.
-  You need a disc image of the USA release (SLUS-21452): a .iso, or a .bin with its .cue.
+  Requires a 64-bit Linux (glibc 2.38 or newer) with X11 or Wayland, OpenGL 3.3, an AVX2 capable CPU, and about 20 GB free for the build.
+  You need a disc image of the USA release (SLUS-21452), or of the Japanese release (SLPM-66419) or a Chinese
+  translation made from it: a .iso, or a .bin with its .cue.
 
 Before you start: check the download
       sha256sum {archive}
@@ -1376,12 +1427,14 @@ What the build needs
           libasound2-dev libudev-dev
   On Fedora, Arch or openSUSE, "Prepare the game" names the packages to install when one is missing.
   The disc picker uses your desktop's file dialog (xdg-desktop-portal) or zenity.
+  Chinese text (the launcher, the F2 settings, the port's entries in the game's menus) needs a Chinese font: Noto Sans
+  CJK (Debian and Ubuntu: fonts-noto-cjk; Arch: noto-fonts-cjk; Fedora: google-noto-sans-cjk-fonts) or WenQuanYi.
 
 Install
   1. tar xzf {archive} wherever you like: that makes VP2S_Recomp/.
      Keep the folders together: vp2s-launcher, source/ and kit/.
   2. Run VP2S_Recomp/vp2s-launcher.
-  3. Click "Select your disc image..." and pick your USA disc image.
+  3. Click "Select your disc image..." and pick your disc image.
   4. Click "Prepare the game". It takes a while, once (reading the disc, converting the textures, then compiling).
      You can stop it; it continues later.
   5. Click "Play". In the game, F2 opens the settings (controls, video, languages, cheats).
@@ -1390,7 +1443,7 @@ Install
 
 Other languages
   The launcher's Languages tab takes the European (French, German, Italian, Spanish) and Japanese discs for their
-  text and voices. The USA disc is always the one the game runs from.
+  text and voices, for a game made from the USA disc.
 
 HD textures
   The launcher's HD textures tab takes a texture pack made for PCSX2 and the USA disc (your own download, a .zip) and
@@ -1440,8 +1493,10 @@ What this is
   A native PC version of Valkyrie Profile 2: Silmeria (PS2), built on your own PC from YOUR OWN disc.
   Nothing of the game is in this download: no game files, no code taken from the game, no keys.
   Requires Windows 10 or 11 (64-bit), an AVX2 capable CPU and OpenGL 3.3.
-  You need a disc image of the USA release (SLUS-21452): a .iso, or a .bin with its .cue.
-  The European and Japanese discs cannot be the game disc. Their voices and text can be added: in the launcher's
+  You need a disc image of the USA release (SLUS-21452), or of the Japanese release (SLPM-66419) or a Chinese
+  translation made from it: a .iso, or a .bin with its .cue.
+  The European discs cannot be the game disc. With the USA disc, their voices and text and the Japanese disc's can be
+  added: in the launcher's
   Languages tab, pick a language and give that disc's image (.iso). Or put their images in game\\ or in the discs\\
   folder of your saves folder; F2 > Languages in the game switches them too.
   HD textures: the launcher's HD textures tab takes a texture pack made for PCSX2 and the USA disc (your own download,
