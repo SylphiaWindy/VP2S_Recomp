@@ -250,6 +250,9 @@ class Build:
             with open(self.log_path(), encoding='utf-8', errors='replace') as f:
                 tail = f.readlines()[-25:]
             sys.stderr.write(''.join(tail))
+            reason = next((t[8:].strip() for t in reversed(tail) if t.startswith('REASON: ')), None)
+            if reason:  # the tool knows what the player can do about it
+                raise BuildError(reason)
             raise BuildError('%s failed (exit %d); the full output is in %s'
                              % (os.path.basename(next((c for c in cmd if str(c).endswith('.py')), cmd[0])), code,
                                 self.log_path()))

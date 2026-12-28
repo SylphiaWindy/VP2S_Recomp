@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Preparing the game could stop with "cannot open output file bozo-externals.exe: Permission denied" (#36): Windows does
+  not let the build replace a program that still runs or that a security program is checking. The build now moves the old
+  file away and tries again, and says what to do when Windows keeps refusing.
+
 ## [0.1.20] - 2026-12-28
 
 ### Added
