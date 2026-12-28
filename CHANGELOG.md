@@ -14,8 +14,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - Cloth trembled in cutscenes and while walking: the light blue cloth at Alicia's side and the hem of her cloak jumped
-  between two places every frame (#32). At 60 steps a second the game computed each cloth and each head of hair only every
-  second frame; they are now computed every frame.
+  between two places every frame (#32). The game computes cloth and hair 30 times a second; at 60 (and 120) steps a
+  second they now move smoothly from one computed pose to the next.
 - The game stopped in Serdberg's ruins when the heavy stone fell on the loose floor and broke through it (#34). The game
   gives some pieces of that floor impossible speeds; they are now computed the way the PS2 does it, far out of sight.
 
