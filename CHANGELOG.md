@@ -10,6 +10,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   handhelds, worn sticks, a shortened range in Steam's controller settings) the leader turned but hardly walked outside
   battle, while battles and jumps felt normal (#32). The log now also says how far the left stick was pushed.
 
+### Fixed
+- Cloth trembled in cutscenes and while walking: the light blue cloth at Alicia's side and the hem of her cloak jumped
+  between two places every frame (#32). At 60 steps a second the game computed each cloth and each head of hair only every
+  second frame; they are now computed every frame.
+
 ## [0.1.19] - 2026-12-27
 
 ### Fixed

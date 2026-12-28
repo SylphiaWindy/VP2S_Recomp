@@ -90,6 +90,18 @@ std::optional<bool> nativeGameRateInstruction(R5900Context *ctx,Runtime *rt,uint
         const auto *flags=rt->memory.hostPointer(ctx->r[3].uw[0]+0xdf,1);
         if(keepFieldLock() || word!=0x906300dfu || !flags)return false;
         ctx->r[3].ud[0]=*flags&0x7fu;return true;}
+    // Cloth and hair (mod003 3f2840): with a step under 1.5 and no frame skipped, each chain is computed every second
+    // frame with twice the step, half of them on one frame and half on the other, and the frame between puts the joints'
+    // saved poses back: half the work for the PS2 at 60. The cloth is then carried stiffly with the body on one frame and
+    // swings back on the next (the hem of Alicia's cloak), and two strips that share a joint and take turns place one
+    // from the other's outdated matrix (the light blue cloth at her side): both trembled every frame. The PS2 plays those
+    // cutscenes at 30, where 3f2ce8 finds a skipped frame and computes every chain every frame (3f2f18). So it does here
+    // at any rate: the skip count +9C reads as 1 for this one test. VP2S_BOZO_CHAIN_TURNS=1 keeps the turns (tests).
+    if(pc==0x3f2ce4){
+        uint32_t word=0;if(const auto *p=rt->memory.hostPointer(pc,4))std::memcpy(&word,p,4);
+        static const bool turns=VP2S_ENV("VP2S_BOZO_CHAIN_TURNS")!=nullptr;
+        if(turns || word!=0x8c83009cu)return false;
+        ctx->r[3].ud[0]=1;return true;}
     switch(pc){case 0x3d625c:base=4;break;case 0x3d6f0c:case 0x3d7104:case 0x3d71a4:base=17;break;case 0x3d94f0:base=20;break;
         case 0x36ca38:break;default:return std::nullopt;}
     siteHits.fetch_or(base<0?2u:1u,std::memory_order_relaxed);
