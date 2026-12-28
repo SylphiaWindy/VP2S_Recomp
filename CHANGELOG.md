@@ -10,6 +10,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 - The game closed at the start of every battle when the same attack was in several attack slots (#34), which the cheat
   **Same attack set more than once** allows: the game itself stops on that. The battle now starts, with the cheat on or off.
+- Water ripples and the shimmer of hot air were drawn over what stands in front of them: in Solde's scene with Alicia and
+  Silmeria the shoes and the ground looked doubled and distorted (#32).
 - Preparing the game could stop with "cannot open output file bozo-externals.exe: Permission denied" (#36): Windows does
   not let the build replace a program that still runs or that a security program is checking. The build now moves the old
   file away and tries again, and says what to do when Windows keeps refusing.
