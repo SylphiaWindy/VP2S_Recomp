@@ -124,7 +124,7 @@ int main(int argc,char **argv){try{
         put(a,element+0x18,4.f*float(seed));put(a,element+0x1c,8.f);put(a,element+0x28,128.f-float(seed));
         put(a,layer,0x151f60u);put(a,layer+0x10,0x167630u);put(a,layer+0x40,10.f);put(a,layer+0x44,20.f);put(a,layer+0xe0,128.f);put(a,layer+0xc4,0xff0000u);
         put(a,0x363970,manager);put(a,manager+0x840,16.f);put(a,manager+0x844,16.f);put(a,manager+0x848,27648.f);put(a,manager+0x84c,29184.f);
-        put(a,dtt,0x54a744u);put<uint16_t>(a,dtt+0x10,7);put(a,sprite+4,dtt);put(a,sprite+8,dtt+0x14);put(a,sprite+12,list);
+        put(a,dtt,0x545444u);put<uint16_t>(a,dtt+0x10,7);put(a,sprite+4,dtt);put(a,sprite+8,dtt+0x14);put(a,sprite+12,list);
         put<uint16_t>(a,sprite+0x56,7);put<int16_t>(a,sprite+0x58,count);put<uint16_t>(a,sprite+0x5a,0x800);put<uint16_t>(a,sprite+0x5c,0x3e48);
         put<uint8_t>(a,sprite+0x5e,8);put<uint8_t>(a,sprite+0x5f,0x2c);put<uint8_t>(a,sprite+0x60,4);put<uint8_t>(a,sprite+0x61,4);put<int8_t>(a,sprite+0x64,seed&1?-1:0);
         for(unsigned i=0;i<7;++i){const auto part=dtt+0x14+16*i;

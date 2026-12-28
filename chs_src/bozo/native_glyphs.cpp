@@ -44,17 +44,25 @@ uint32_t plainLatinGlyph(uint32_t glyph){return plainGlyph(glyph);}
 std::shared_ptr<const bozo::render::Texture> NativeGlyphFont::picture(uint32_t glyph,uint32_t part)const{
     const uint32_t palettePart=part&0xff,minimum=part>>8;
     if(glyph>=count && count>=95 && glyph<224)glyph=plainGlyph(glyph);
-    if(glyph>=count || palettePart<1 || palettePart>2 || minimum>1024)throw std::runtime_error(std::format("native glyph index/palette part outside converted font (glyph {} of {}, part {}, font {:x}/{:x}+{:x})",glyph,count,palettePart,key.disc,key.part,key.offset));
+    // The game's tables address characters a small font does not store — the space inside a numeric
+    // run (index 35 of the 13-glyph camp menu font, zero advance). On the GS the sample lands past
+    // the font data and reads the neighbouring heap as near-nothing; natively that cell is blank.
+    // Past the 8-bit character range an index is a wrong font, and still stops the game.
+    const bool blank=glyph>=count;
+    if((blank && glyph>=256) || (!blank && palettePart<1) || palettePart>2 || minimum>1024)
+        throw std::runtime_error(std::format("native glyph index/palette part outside converted font (glyph {} of {}, part {}, font {:x}/{:x}+{:x})",glyph,count,palettePart,key.disc,key.part,key.offset));
     uint32_t width=cellWidth;while(width<minimum)width*=2;
     const uint32_t stored=palettePart|(width>cellWidth?width<<8:0u);
     const uint64_t key=uint64_t(stored)<<16|glyph;
     if(auto it=pictures.find(key);it!=pictures.end())if(auto held=it->second.lock())return held;
     auto texture=std::make_shared<bozo::render::Texture>();texture->width=width;texture->height=cellHeight;
     texture->key=(uint64_t(1)<<63)|(identity<<36)|key;texture->version=identity;
-    const size_t pixels=size_t(cellWidth)*cellHeight,first=(size_t(palettePart-1)*count+glyph)*pixels;
-    if(first>rgba.size() || pixels>rgba.size()-first)throw std::runtime_error("native glyph pixels outside converted font");
     texture->rgba.assign(size_t(width)*cellHeight,0);
-    for(uint32_t y=0;y<cellHeight;++y)std::copy_n(rgba.begin()+first+size_t(y)*cellWidth,cellWidth,texture->rgba.begin()+size_t(y)*width);
+    if(!blank){
+        const size_t pixels=size_t(cellWidth)*cellHeight,first=(size_t(palettePart-1)*count+glyph)*pixels;
+        if(first>rgba.size() || pixels>rgba.size()-first)throw std::runtime_error("native glyph pixels outside converted font");
+        for(uint32_t y=0;y<cellHeight;++y)std::copy_n(rgba.begin()+first+size_t(y)*cellWidth,cellWidth,texture->rgba.begin()+size_t(y)*width);
+    }
     pictures[key]=texture;
     notePicture(texture,PictureSource{.kind=PictureSource::Kind::Glyph,.font=this->key,.index=glyph,.part=stored});return texture;
 }

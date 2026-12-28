@@ -518,6 +518,11 @@ class Build:
         for rel in DATA_FILES:
             src = os.path.join(self.tree, *rel.split('/'))
             if not os.path.isfile(src):
+                # vp2_bozo.py generates item_names.txt as optional (the F2 cheat's item search); the CHS disc's message
+                # files hold Chinese names and vp2_item_names.py only recognises the English list. The game says so.
+                if rel.endswith('item_names.txt'):
+                    emit('INFO', 'stage', 'no %s: the F2 cheat menu shows its own note instead' % rel)
+                    continue
                 raise BuildError('the build made no %s' % src)
             os.makedirs(os.path.dirname(os.path.join(data, rel)), exist_ok=True)
             link_or_copy(src, os.path.join(data, rel))

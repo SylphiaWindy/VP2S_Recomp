@@ -114,7 +114,8 @@ void NativeUiWindows::beginImageQuads(Runtime *rt,const NativeTextures &textures
         throw std::runtime_error("unported native quad-list caller: image list outside a UI layer");
     const auto dtt=value<uint32_t>(rt,sprite+4),parts=value<uint32_t>(rt,sprite+8),list=value<uint32_t>(rt,sprite+12);
     const auto entries=value<uint16_t>(rt,sprite+0x56);const auto count=value<int16_t>(rt,sprite+0x58);
-    if(value<uint32_t>(rt,dtt)!=0x54a744 || parts!=dtt+0x14 || entries!=value<uint16_t>(rt,dtt+0x10) || !entries ||
+    // The DTT object's first word is the file's own "DTT\0" magic, 0x545444 in this image (the USA one read 0x54a744).
+    if(value<uint32_t>(rt,dtt)!=0x545444 || parts!=dtt+0x14 || entries!=value<uint16_t>(rt,dtt+0x10) || !entries ||
        count<1 || count>256 || uint64_t(list)+24u*count>0x2000000)
         throw std::runtime_error("native camp menu image list lost its DTT/list");
     const auto page=value<uint16_t>(rt,sprite+0x5a),palette=value<uint16_t>(rt,sprite+0x5c);

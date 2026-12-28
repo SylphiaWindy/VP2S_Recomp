@@ -202,7 +202,7 @@ std::optional<bool> nativeUiSpriteInstruction(R5900Context *c,Runtime *rt,uint32
                 throw std::runtime_error("native two-sprite element's sprite escaped its builder");
             if(!sprites.button(sprite)){
                 const auto dtt=value<uint32_t>(rt,sprite+4),parts=value<uint32_t>(rt,sprite+8),entries=uint32_t(value<uint16_t>(rt,sprite+0x56));
-                if(value<uint32_t>(rt,dtt)!=0x54a744 || parts!=dtt+0x14 || !entries || entries!=value<uint16_t>(rt,dtt+0x10))
+                if(value<uint32_t>(rt,dtt)!=0x545444 || parts!=dtt+0x14 || !entries || entries!=value<uint16_t>(rt,dtt+0x10))
                     throw std::runtime_error("native two-sprite element lost its DTT binding");
                 const auto page=value<uint16_t>(rt,sprite+0x5a),palette=value<uint16_t>(rt,sprite+0x5c);
                 const auto format=value<uint8_t>(rt,sprite+0x5f),tw=value<uint8_t>(rt,sprite+0x60),th=value<uint8_t>(rt,sprite+0x61);
@@ -221,7 +221,7 @@ std::optional<bool> nativeUiSpriteInstruction(R5900Context *c,Runtime *rt,uint32
             const auto element=c->r[16].uw[0],sprite=c->r[4].uw[0],fis=value<uint32_t>(rt,element+0xb8),dtt=value<uint32_t>(rt,element+0xbc);
             const auto parts=value<uint32_t>(rt,sprite+8),entries=uint32_t(value<uint16_t>(rt,sprite+0x56));
             if(c->pc!=pc || (value<uint32_t>(rt,element)!=0x168340 && !mod014ElementClass(value<uint32_t>(rt,element),true)) || sprite!=element+0x50 || value<uint32_t>(rt,sprite)!=fis || value<uint32_t>(rt,fis)!=0x534946 ||
-               value<uint32_t>(rt,sprite+4)!=dtt || value<uint32_t>(rt,dtt)!=0x54a744 || parts!=dtt+0x14 || !entries || entries!=value<uint16_t>(rt,dtt+0x10))
+               value<uint32_t>(rt,sprite+4)!=dtt || value<uint32_t>(rt,dtt)!=0x545444 || parts!=dtt+0x14 || !entries || entries!=value<uint16_t>(rt,dtt+0x10))
                 throw std::runtime_error(std::format("native FIS sprite element lost its file/DTT binding: element {:x} class {:x} sprite {:x} (+0 {:x} +4 {:x}) fis {:x} ({:x}) dtt {:x} ({:x}) parts {:x} entries {}/{}",
                     element,value<uint32_t>(rt,element),sprite,value<uint32_t>(rt,sprite),value<uint32_t>(rt,sprite+4),fis,fis>=0x100000?value<uint32_t>(rt,fis):0,dtt,dtt>=0x100000?value<uint32_t>(rt,dtt):0,
                     parts,entries,dtt>=0x100000?value<uint16_t>(rt,dtt+0x10):0));
@@ -245,7 +245,7 @@ std::optional<bool> nativeUiSpriteInstruction(R5900Context *c,Runtime *rt,uint32
                 throw std::runtime_error(std::format("unported native sprite element: element={:x} class={:x} layer type={:x}",element,value<uint32_t>(rt,element),family));
             if(const auto dtt=value<uint32_t>(rt,element+0xb8)){
                 const auto parts=value<uint32_t>(rt,sprite+8),entries=uint32_t(value<uint16_t>(rt,sprite+0x56));
-                if(value<uint32_t>(rt,sprite+4)!=dtt || value<uint32_t>(rt,dtt)!=0x54a744 || parts!=dtt+0x14 || !entries || entries!=value<uint16_t>(rt,dtt+0x10))
+                if(value<uint32_t>(rt,sprite+4)!=dtt || value<uint32_t>(rt,dtt)!=0x545444 || parts!=dtt+0x14 || !entries || entries!=value<uint16_t>(rt,dtt+0x10))
                     throw std::runtime_error("native sprite element lost its DTT binding");
                 const auto page=value<uint16_t>(rt,sprite+0x5a),palette=value<uint16_t>(rt,sprite+0x5c);
                 const auto format=value<uint8_t>(rt,sprite+0x5f),tw=value<uint8_t>(rt,sprite+0x60),th=value<uint8_t>(rt,sprite+0x61);

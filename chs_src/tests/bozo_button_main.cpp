@@ -153,7 +153,7 @@ int main(int argc,char **argv){try{
         put(a,element,seed&4?0x168310u:0x15a100u);put(a,element+0x14,layer);  // 168410: the mod003 subclass, same base buildput(a,element+0x18,2.25f+float(seed)/8);put(a,element+0x1c,3.5f+float(seed)/4);
         put(a,element+0x28,128.f-float(seed));put(a,element+0x2c,4u);put(a,element+0x48,0x1f2f00u);put(a,element+0xb8,dtt);
         put(a,layer,0x151f60u);put(a,layer+0x10,seed&1?0x167370u:seed&2?0x167280u:0x167630u);put(a,layer+0x40,10.f);put(a,layer+0x44,20.f);put(a,layer+0xe0,128.f);put(a,layer+0xc4,0xff0000u);
-        put(a,dtt,0x54a744u);put(a,dtt+0x10,uint16_t(1));
+        put(a,dtt,0x545444u);put(a,dtt+0x10,uint16_t(1));
         put(a,dtt+0x14,uint16_t(0x400));put(a,dtt+0x16,uint16_t(0x800));put(a,dtt+0x18,uint16_t(0xc00));put(a,dtt+0x1a,uint16_t(0x1000));
         put(a,dtt+0x1c,uint16_t(16));put(a,dtt+0x1e,uint16_t(24));
         put(a,sprite+4,dtt);put(a,sprite+8,dtt+0x14);put(a,sprite+0x56,uint16_t(1));put(a,sprite+0x64,int8_t(-1));
@@ -183,7 +183,7 @@ int main(int argc,char **argv){try{
     for(unsigned seed=0;seed<16;++seed){
         auto &a=old.runtime(),&b=native.runtime();std::memset(a.memory.flat(),0,bozo::kFlatBytes);
         constexpr uint32_t element=0x1eff00,layer=0x1f0f00;const uint32_t sprite=element+0x50;
-        put(a,0x363970,manager);put(a,manager,0x15a0e0u);put(a,manager+0x820,0x1b3000u);put(a,dtt,0x54a744u);put(a,dtt+0x10,uint16_t(3));
+        put(a,0x363970,manager);put(a,manager,0x15a0e0u);put(a,manager+0x820,0x1b3000u);put(a,dtt,0x545444u);put(a,dtt+0x10,uint16_t(3));
         put(a,manager+0x840,16.f);put(a,manager+0x844,16.f);put(a,manager+0x848,27648.f);put(a,manager+0x84c,29184.f);
         put(a,manager+0x828,0x1c0000u);put(a,0x1c0000,0x15a5f0u);put(a,0x1c0090,0x15a66cu);put(a,0x1c00c0,0x1d0000u);
         put(a,0x1d0000,0x534946u);put(a,0x1d0014,0x00494853u);put(a,0x1d0018,0x41u);

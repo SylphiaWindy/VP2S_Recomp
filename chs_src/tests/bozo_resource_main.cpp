@@ -105,7 +105,7 @@ int main(int argc,char **argv){try{
         now.pause=seed&8;
         put(x,object,0x165a40u);put(x,object+0x90,0x165abcu);put(x,object+0x228,buffer+0x20000);
         put(x,source+8,uint32_t(old.decoded.size()));put(x,0x363598,0x1b0000u);put(x,0x363578,queue);put(x,0x3635f8,scene);
-        put(x,0x491600,0x54a744u);put(x,0x4918f0,7u);put(x,scene+0x40a8,object);put<uint8_t>(x,scene+0x40dc,1);
+        put(x,0x491600,0x545444u);put(x,0x4918f0,7u);put(x,scene+0x40a8,object);put<uint8_t>(x,scene+0x40dc,1);
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         for(auto *h:{&old,&now}){h->assets.discRead(source,1,100);h->textures.publishImage(object,{0x12345678,2});}
         auto held=now.textures.imageAsset(object);
