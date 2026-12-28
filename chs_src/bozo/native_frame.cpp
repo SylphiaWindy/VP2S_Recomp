@@ -5,14 +5,18 @@
 #include "bozo/ee/dispatcher.h"
 #include "bozo/port.h"
 #include <atomic>
+#include <cmath>
 #include <optional>
 #include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 namespace vp2s {
 // Battle timestep (mod027 36c9e8..36ca88): count = 11f590(the frame object) = vblanks since the last battle frame,
-// clamped to 1..4 after `cvt.s.w f2, f1` at 36ca00, then dt = count * speed / 60 to 35dee8. Diagnostics only, off by
+// clamped to 1..4 after `cvt.s.w f2, f1` at 36ca00, then dt = count * speed / 60 to 3636e8. Diagnostics only, off by
 // default: VP2S_BOZO_TRACE_BATTLE_VSYNCS=1 prints each count; VP2S_BOZO_DEBUG_BATTLE_VSYNCS=n replaces it (a pacing
 // experiment). The original conversion always runs after.
 void nativeBattleVsyncs(R5900Context *ctx,Runtime *rt){
@@ -60,11 +64,11 @@ static void unlockFieldRate(Runtime *rt){
 // At 120 the kernel's field is 1/120 s (the vblanks the game waits for come twice as often, while the sound, the disc
 // and every other clock keep the EE's real time), the window paces 120 frames a second, and each update moves the world
 // half as far:
-// - the field (mod003 3d6df0): step 35ded8 = +DC * +A0 * +A8 of the field manager [0x4930c8], 35dee8 = that / 60: +A8
+// - the field (mod003 3d6df0): step 3636d8 = +DC * +A0 * +A8 of the field manager [0x4930c8], 3636e8 = that / 60: +A8
 //   halved;
 // - [35e170]+8E8, the "fields this update" count text delays, fades and other timers count down by: halved where it is
 //   set (nativeGameRateInstruction);
-// - battle (mod027 36c9e8..36ca88): step 35ded8 = vblanks since the last frame (1..4) * +60 of [[0x373080]+68], / 60:
+// - battle (mod027 36c9e8..36ca88): step 3636d8 = vblanks since the last frame (1..4) * +60 of [[0x373080]+68], / 60:
 //   that count halved after its clamp, which halves the step and the per-update count it stores.
 // The rate changes at a frame's end only, so a whole update runs with one field length and one set of factors.
 namespace {
@@ -80,6 +84,96 @@ void scaleFactor(Runtime *rt,Scaled &s,uint32_t at,float factor){
     s.at=at;s.held=true;s.written=s.own*factor;std::memcpy(p,&s.written,4);
 }
 }
+// Cloth and hair (mod003 3f8010, one call per chain and update). The game only ever computes a chain with a step of two
+// 1/60 s: at 30 every update (3f86e0), at 60 every second update with the step doubled (3f84cc), half of the chains on one
+// update and half on the other (+60), while the update between puts the joints' poses of the last one back (3f8688, copies
+// at +58). At 60 that trembled (issue #32): the cloth is carried stiffly with the body on one update and swings back on the
+// next (the hem of Alicia's cloak), and of two strips that share a joint and take turns, one is placed from the other's
+// outdated matrix (the light blue cloth at her side). The PS2 plays those cutscenes at 30. A step of one is no way out:
+// the links are pulled straight and pushed out of the body once per calculation, and with a step they were never made for
+// Lezard's cloak stayed bunched up in event 530. So here:
+// - the calculation is the game's, step included, for all chains on the same update (its +60 set to match);
+// - once the last chain of the update is done, the joints get the pose between the last calculation's and this one's
+//   (one half, then the whole), one update late, and their matrices are made again (+61, +51 cleared as 1fe6d8 does).
+// At 120 updates a second (step 1/2) one calculation in four, with four times the step.
+// VP2S_BOZO_CHAIN_TURNS=1 keeps the game's turns (tests).
+namespace {
+struct ClothPose{float at[4],turn[4];};                  // a joint's +20 (position) and +30 (quaternion), in its parent
+struct ClothJoint{ClothPose from;uint64_t round=0;};
+std::unordered_map<uint32_t,ClothJoint> clothJoints;     // where each joint was before the round's calculation
+std::vector<uint32_t> clothChains;                       // the chains of this update so far
+uint64_t clothRound=0;uint32_t clothUpdate=0;int clothPart=0,clothParts=2;
+struct ClothStep{bool held=false;uint32_t step=0,time=0;};
+ClothStep clothStep;                                     // the globals' own values while a chain runs at 120
+constexpr uint32_t kStep=0x3636d8,kFrameTime=0x3636e8;
+uint32_t clothWord(Runtime *rt,uint32_t at){uint32_t v=0;if(const auto *p=rt->memory.hostPointer(at,4))std::memcpy(&v,p,4);return v;}
+template<typename F> void eachClothJoint(Runtime *rt,uint32_t chain,F &&f){
+    int16_t count=0;if(const auto *p=rt->memory.hostPointer(chain+0x14,2))std::memcpy(&count,p,2);
+    const uint32_t links=clothWord(rt,chain+0x28);
+    for(int i=0;links && i<count;++i)
+        if(const uint32_t joint=clothWord(rt,links+uint32_t(i)*0xa0+4))
+            if(auto *p=rt->memory.hostPointer(joint+0x20,0x42))f(joint,p,i);   // +20 pose, +50, +51, +61
+}
+std::optional<bool> clothTurn(R5900Context *ctx,Runtime *rt){
+    static const bool turns=VP2S_ENV("VP2S_BOZO_CHAIN_TURNS")!=nullptr;
+    if(turns || clothWord(rt,0x3f84ac)!=0x8c83009cu)return false;
+    const uint32_t manager=ctx->r[4].uw[0],chain=ctx->r[16].uw[0];
+    if(int32_t(clothWord(rt,manager+0x9c))>0)return false;   // 30 updates a second: every chain, every update
+    const uint32_t update=clothWord(rt,manager+0x94);
+    auto *turn=rt->memory.hostPointer(chain+0x60,1);if(!turn)return false;
+    if(clothChains.empty() || update!=clothUpdate){
+        clothChains.clear();clothUpdate=update;
+        clothParts=runningRate.load(std::memory_order_relaxed)/30;clothPart=int(update%uint32_t(clothParts));
+        if(!clothPart){++clothRound;std::erase_if(clothJoints,[](const auto &j){return j.second.round+1<clothRound;});}
+    }
+    clothChains.push_back(chain);
+    *turn=uint8_t((update&1u)^(clothPart?1u:0u));   // 3f84c4: the same as the update's: calculated, else put back
+    if(clothPart)return false;
+    // From the chain's own copies of the last calculation (the body's animation has written the joints again since). Of
+    // two strips that share a joint, the last one placed it.
+    if(const uint32_t copies=clothWord(rt,chain+0x58))
+        eachClothJoint(rt,chain,[&](uint32_t joint,const uint8_t *,int link){
+            const auto *copy=rt->memory.hostPointer(copies+uint32_t(link)*0x20,sizeof(ClothPose));if(!copy)return;
+            auto &j=clothJoints[joint];j.round=clothRound;std::memcpy(&j.from,copy,sizeof(ClothPose));});
+    if(clothParts>2){   // the game doubles the step itself (3f84e0, from f20 and [3636e8]); the rest here, until clothDone
+        clothStep={true,clothWord(rt,kStep),clothWord(rt,kFrameTime)};
+        const float more=float(clothParts)/2.f;float f;
+        std::memcpy(&f,&ctx->fu[20],4);f*=more;std::memcpy(&ctx->fu[20],&f,4);
+        if(auto *p=rt->memory.hostPointer(kFrameTime,4)){std::memcpy(&f,p,4);f*=more;std::memcpy(p,&f,4);}
+    }
+    return false;
+}
+}
+// After each entry of the update list (mod001 2bede0, its call returning at 2bef14): the last chain's end places them all.
+// The models that follow in the list read the joints' matrices.
+void nativeClothDone(R5900Context *ctx,Runtime *rt){
+    if(clothStep.held){clothStep.held=false;
+        if(auto *p=rt->memory.hostPointer(kStep,4))std::memcpy(p,&clothStep.step,4);
+        if(auto *p=rt->memory.hostPointer(kFrameTime,4))std::memcpy(p,&clothStep.time,4);}
+    if(clothChains.empty())return;
+    const uint32_t list=ctx->r[16].uw[0],items=clothWord(rt,list+0x6c),count=clothWord(rt,list+0x60);
+    for(uint32_t i=clothWord(rt,list+0x5c)+1;items && i<count;++i){
+        const uint32_t item=clothWord(rt,items+4*i);if(!item)continue;
+        const uint32_t flags=clothWord(rt,item+0xc)>>16;   // +E: active, +F: 1 skipped
+        if(!(flags&0xffu) || (flags&0x100u))continue;
+        if(clothWord(rt,clothWord(rt,item)+0x14)==0x3f8010u && (flags&0x400u))return;   // another chain follows
+        break;
+    }
+    const float part=float(clothPart+1)/float(clothParts);
+    std::unordered_set<uint32_t> placed;
+    for(const uint32_t chain:clothChains)eachClothJoint(rt,chain,[&](uint32_t joint,uint8_t *p,int){
+        if(!placed.insert(joint).second)return;
+        const auto was=clothJoints.find(joint);
+        if(part<1.f && was!=clothJoints.end() && was->second.round==clothRound){
+            const ClothPose &a=was->second.from;ClothPose b;std::memcpy(&b,p,sizeof b);
+            for(int k=0;k<3;++k)b.at[k]=a.at[k]+(b.at[k]-a.at[k])*part;
+            float dot=0.f,size=0.f;for(int k=0;k<4;++k)dot+=a.turn[k]*b.turn[k];
+            for(int k=0;k<4;++k){b.turn[k]=(dot<0.f?-a.turn[k]:a.turn[k])*(1.f-part)+b.turn[k]*part;size+=b.turn[k]*b.turn[k];}
+            if(size>1.e-6f && size<4.f){size=std::sqrt(size);for(float &t:b.turn)t/=size;std::memcpy(p,&b,sizeof b);}
+        }
+        p[0x30]=1;p[0x31]=0;p[0x41]=0;});
+    clothChains.clear();
+}
 // The loads of the field manager's +A0 that [35e170]+8E8 is set from (mod003, tools/vp2_bozo_kernel.py), and battle's
 // vblank count after its 1..4 clamp (mod027 36ca38, before it is stored and multiplied into the step).
 std::optional<bool> nativeGameRateInstruction(R5900Context *ctx,Runtime *rt,uint32_t pc){
@@ -90,6 +184,14 @@ std::optional<bool> nativeGameRateInstruction(R5900Context *ctx,Runtime *rt,uint
         const auto *flags=rt->memory.hostPointer(ctx->r[3].uw[0]+0xdf,1);
         if(keepFieldLock() || word!=0x906300dfu || !flags)return false;
         ctx->r[3].ud[0]=*flags&0x7fu;return true;}
+    if(pc==0x3f84ac)return clothTurn(ctx,rt);
+    // The debris of a falling floor (mod003 3666b0, Serdberg's ruins, issue #34): the game launches a piece without a colour,
+    // and the step (3662c0) draws it once before giving it one. Not set yet: no colour, not what the heap held there.
+    if(pc==0x366754){
+        uint32_t word=0;if(const auto *p=rt->memory.hostPointer(pc,4))std::memcpy(&word,p,4);
+        if(word!=0xe4a00038u)return false;
+        if(auto *piece=rt->memory.hostPointer(ctx->r[5].uw[0]+0x20,16))std::memset(piece,0,16);
+        return false;}
     switch(pc){case 0x3dba2c:base=4;break;case 0x3dc6dc:case 0x3dc8d4:case 0x3dc974:base=17;break;case 0x3decc0:base=20;break;
         case 0x3721c8:break;default:return std::nullopt;}
     siteHits.fetch_or(base<0?2u:1u,std::memory_order_relaxed);

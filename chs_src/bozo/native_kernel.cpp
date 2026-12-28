@@ -1,5 +1,6 @@
 #include "native_cast.h"
 #include "native_kernel.h"
+#include "native_frame.h"
 #include "native_assets.h"
 #include "bozo/ee/dispatcher.h"
 #include <cstdio>
@@ -22,7 +23,7 @@ void nativeWorkStack(R5900Context *c,Runtime *rt,uint32_t pc){
     if(!c || !t || t->pseudo || &t->top().ctx!=c)
         throw std::runtime_error("native work-stack handoff requires the running game frame");
     // The game's scratchpad work stack: saved = sp; t0 = 70003ff0; `move sp, t0` (entry); the
-    // call; `move sp, saved` (return). mod001 2bf040/2bf058 (s1); mod028 47ddb8/47ddc4 (s1,
+    // call; `move sp, saved` (return). mod001 2bf040/2bef18 (s1); mod028 47ddb8/47ddc4 (s1,
     // around the battle's map pass 47cdf0) and six with s0 whose entry is the call's delay slot
     // (3d740c, 3fc3bc, 3fcacc, 3fd09c, 42499c, 424eac, and mod164's 5342fc for battles 0xba / 0xbb, each returning at
     // the next word). The
@@ -42,6 +43,7 @@ void nativeWorkStack(R5900Context *c,Runtime *rt,uint32_t pc){
         if(c->r[29].uw[0]<0x70000000 || c->r[29].uw[0]>0x70003ff0)
             throw std::runtime_error("native work-stack return is outside its work frame");
         d->kernel().resumeThreadStack(c->r[saved].uw[0]);
+        if(pc==0x2bef18)nativeClothDone(c,rt);
     }
 }
 // libc memmove (132d38): the bytes move as the original moves them (overlap allowed), and

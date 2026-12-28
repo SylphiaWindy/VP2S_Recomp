@@ -1228,7 +1228,11 @@ CHEAT_SITES={
               (0x256058,0x4600a034),(0x220534,0x928305a4),(0x2e0aac,0x90238980),(0x23e0a4,0x0040802d)),
     'mod003':((0x4222dc,0x02a0202d),(0x4193d8,0x2a020003),(0x3bb698,0x2a620021),(0x3c0e08,0x0100282d),
               # the cutscene bit the field's step is picked by (native_frame.cpp unlockFieldRate)
-              (0x3dc5e0,0x906300df),(0x3dc614,0x906300df)),
+              (0x3dc5e0,0x906300df),(0x3dc614,0x906300df),
+              # cloth and hair: every chain on the same update, smooth in between (native_frame.cpp clothTurn, issue #32)
+              (0x3f84ac,0x8c83009c),
+              # a falling floor's debris launched without a colour (native_frame.cpp, issue #34)
+              (0x366754,0xe4a00038)),
     'mod014':((0x4a76d8,0x30a500ff),(0x4a76e4,0x00000000)),
     'mod018':((0x4a3a70,0x28a30004),),
     'mod022':((0x4a0294,0x2861000d),(0x4a02a0,0x2403000c)),

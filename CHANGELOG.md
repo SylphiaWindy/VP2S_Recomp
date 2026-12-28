@@ -5,10 +5,26 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Preparing the game could stop with "cannot open output file bozo-externals.exe: Permission denied" (#36): Windows does
+  not let the build replace a program that still runs or that a security program is checking. The build now moves the old
+  file away and tries again, and says what to do when Windows keeps refusing.
+- Builds from the Japanese disc and its Chinese translations have the two fixes of 0.1.20 below too: the trembling cloth
+  (#32) and the stop at Serdberg's falling floor (#34). 0.1.20-chs.4 did not have them.
+
+## [0.1.20] - 2026-12-28
+
 ### Added
 - **F2 > Game > Stick Range:** how far a stick must be pushed to count as a full push. On a stick that stops short (some
   handhelds, worn sticks, a shortened range in Steam's controller settings) the leader turned but hardly walked outside
   battle, while battles and jumps felt normal (#32). The log now also says how far the left stick was pushed.
+
+### Fixed
+- Cloth trembled in cutscenes and while walking: the light blue cloth at Alicia's side and the hem of her cloak jumped
+  between two places every frame (#32). The game computes cloth and hair 30 times a second; at 60 (and 120) steps a
+  second they now move smoothly from one computed pose to the next.
+- The game stopped in Serdberg's ruins when the heavy stone fell on the loose floor and broke through it (#34). The game
+  gives some pieces of that floor impossible speeds; they are now computed the way the PS2 does it, far out of sight.
 
 ## [0.1.20-chs.4] - 2026-12-28
 
@@ -368,7 +384,8 @@ decryption key included.
 - The function maps the recompiler needs are in the repository (`recomp/maps`), so no Ghidra or other analysis tool is
   needed on the player's PC; the battle core modules (27 and 28) are now read from the disc too.
 
-[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.19...HEAD
+[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.20...HEAD
+[0.1.20]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.16...v0.1.17
