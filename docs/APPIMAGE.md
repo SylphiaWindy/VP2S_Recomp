@@ -25,9 +25,10 @@ On Linux, after `tools/make_release.py --linux`:
      xorg-libxfixes xorg-libxrandr xorg-libxscrnsaver xorg-libxtst xorg-xorgproto wayland libxkbcommon libegl-devel \
      libgl-devel libglvnd-devel pulseaudio-client alsa-lib libudev pipewire libdecor squashfs-tools
    ```
-2. FFmpeg, static, with only what the engine uses (`mpeg2video`, `ipu` and its parser), built with that compiler.
+2. `bash tools/build_appimage_ffmpeg.sh`: FFmpeg, static, with only what the engine uses (`mpeg2video`, `ipu` and their
+   parsers), built with that compiler into `/var/tmp/vp2s-ffmpeg`.
 3. `runtime-x86_64` from <https://github.com/AppImage/type2-runtime/releases>.
-4. `python3 tools/make_appimage.py --release <the .tar.gz> --env /var/tmp/vp2s-env --ffmpeg <prefix> --runtime <file>
+4. `python3 tools/make_appimage.py --release <the .tar.gz> --env /var/tmp/vp2s-env --ffmpeg /var/tmp/vp2s-ffmpeg --runtime <file>
    --font-dir <Exo 2's folder> --out <folder>`
 
 The tool copies the needed part of the environment, builds the launcher again with it, adds the packages' licences with the
