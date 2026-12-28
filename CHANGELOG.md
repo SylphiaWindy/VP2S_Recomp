@@ -9,6 +9,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Preparing the game could stop with "cannot open output file bozo-externals.exe: Permission denied" (#36): Windows does
   not let the build replace a program that still runs or that a security program is checking. The build now moves the old
   file away and tries again, and says what to do when Windows keeps refusing.
+- The glow in the caves and some other places took more than half of the graphics card's time at a high render scale
+  (#37). The first cave's rooms now need a quarter to a third less, with the same picture.
 
 ## [0.1.20] - 2026-12-28
 
