@@ -94,6 +94,20 @@ std::shared_ptr<const NativeGlyphFont> NativeGlyphs::portFont(){
     std::copy_n(all->begin()+16,32,font->colours.begin());
     return own=font;
 }
+// A font the disc holds as a file of its own, not compressed (the Asian discs' 89 sealstone effect lines, the "area effect" and
+// "party effect" panels on entering a dungeon room; the USA disc's have no glyphs): read straight into RAM, so its origin is the disc read, not a decompressed part. It
+// is named by the disc byte its header came from; every byte its header claims must still be that read's.
+namespace {
+std::optional<GlyphFontKey> discFont(Runtime *rt,const NativeAssets &assets,uint32_t base,uint32_t pixels){
+    const auto source=assets.origin(base);
+    if(!source || source->kind!=AssetOrigin::Kind::Disc)return std::nullopt;
+    const auto *head=rt->memory.hostPointer(NativeAssets::address(base),0x40);
+    if(!head || std::memcmp(head,"mcps2lib",8))return std::nullopt;
+    const uint32_t size=word(rt,base+0x20),offset=word(rt,base+0x30);
+    if(size<0x80 || size>0x400000 || offset>=size || pixels!=base+offset || !assets.origin(base,size))return std::nullopt;
+    return GlyphFontKey{source->disc+source->offset,0,offset};
+}
+}
 std::shared_ptr<const NativeGlyphFont> NativeGlyphs::load(GlyphFontKey key){
     if(key==kPortKey)return portFont();
     if(auto it=converted.find(key);it!=converted.end())return it->second;
@@ -145,7 +159,14 @@ std::shared_ptr<const NativeGlyphFont> NativeGlyphs::convert(Runtime *rt,uint32_
 std::shared_ptr<const NativeGlyphFont> NativeGlyphs::restore(Runtime *rt,const NativeAssets *assets,GlyphFontKey key){
     if(key==kPortKey || files.contains(key) || converted.contains(key) || !rt || !assets || !palette)return load(key);
     for(const auto &[begin,end,origin]:assets->held()){
-        if(origin.kind!=AssetOrigin::Kind::Part || origin.disc!=key.disc || origin.part!=key.part)continue;
+        if(origin.kind==AssetOrigin::Kind::Disc){   // a font file read uncompressed (discFont)
+            const uint64_t first=origin.disc+origin.offset;
+            if(key.part || key.disc<first || key.disc-first>=end-begin)continue;
+            const uint32_t base=begin+uint32_t(key.disc-first);
+            if(end-base>=0x80 && discFont(rt,*assets,base,base+key.offset)==key)return convert(rt,base,key);
+            continue;
+        }
+        if(origin.disc!=key.disc || origin.part!=key.part)continue;
         for(uint32_t base=(begin+15)&~15u;base+0x80<=end;base+=16){
             const auto *head=rt->memory.hostPointer(base,0x34);
             if(!head || std::memcmp(head,"mcps2lib",8))continue;
@@ -159,12 +180,13 @@ std::shared_ptr<const NativeGlyphFont> NativeGlyphs::font(Runtime *rt,const Nati
     if(NativeAssets::address(object)==kPortFont)return portFont();
     const auto pixels=word(rt,object+0x10),base=word(rt,object);
     const auto origin=assets.origin(pixels),source=assets.origin(base);
-    if(!origin || !source || origin->kind!=AssetOrigin::Kind::Part || source->kind!=AssetOrigin::Kind::Part ||
+    const auto raw=discFont(rt,assets,base,pixels);
+    if(!raw && (!origin || !source || origin->kind!=AssetOrigin::Kind::Part || source->kind!=AssetOrigin::Kind::Part ||
        source->disc!=origin->disc || source->part!=origin->part ||
        // A font embedded in a larger decompressed file (e.g. a model container)
        // starts at a 16-byte boundary with its own header: pixels at base+[+30].
        (source->offset && ((source->offset&15) || std::memcmp(rt->memory.hostPointer(base,8),"mcps2lib",8) ||
-                           origin->offset!=source->offset+word(rt,base+0x30))))
+                           origin->offset!=source->offset+word(rt,base+0x30)))))
     {
         const auto describe=[](const std::optional<AssetOrigin> &o){if(!o)return std::string("none");
             return std::format("{} disc={:x} part={:x} offset={:x}",o->kind==AssetOrigin::Kind::Part?"part":"disc",o->disc,o->part,o->offset);};
@@ -172,7 +194,7 @@ std::shared_ptr<const NativeGlyphFont> NativeGlyphs::font(Runtime *rt,const Nati
             object,base,describe(source),pixels,describe(origin)));
     }
     std::shared_ptr<const NativeGlyphFont> result;
-    const GlyphFontKey key{origin->disc,origin->part,origin->offset};
+    const GlyphFontKey key=raw?*raw:GlyphFontKey{origin->disc,origin->part,origin->offset};
     // A font in a language add-on's mixed chain (the battle text block, file 1781, carries its font): the other disc's
     // font (more glyphs, accented letters), not the offline USA conversion under the same key.
     const bool mixed=languageMixedChain(key.disc);

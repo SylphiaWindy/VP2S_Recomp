@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Builds from the Chinese and Japanese discs: the game stopped with "native glyph font has no complete decompressed-file provenance"
+  on entering a room with a sealstone's effect (the "area effect" panel). These discs keep those lines' fonts uncompressed.
+
 ## [0.1.21-chs.1] - 2026-12-29
 
 All of 0.1.21 below, and what upstream made after it, for every disc:

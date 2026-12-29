@@ -42,6 +42,26 @@ int main(int argc,char **argv){try{
     for(const auto [offset,value]:{std::pair{0x14u,2u},{0x18u,2u},{0x20u,3u},{0x24u,3u},{0x28u,2u},{0x2cu,1u}}){
         word(rt,0x190000+offset,value+1);rejects([&]{glyphs.font(&rt,assets,0x190000);});word(rt,0x190000+offset,value);
     }
+    // A font file read uncompressed (the Asian discs' sealstone effect lines): its origin is the disc read. Converted from RAM with the
+    // palette, found again by a save state, and refused once any of its bytes is something else's.
+    {
+        vp2s::NativeAssets raw;raw.discRead(0x1a0000,2,0x12e036);const uint32_t base=0x1a0000,size=0xb0+2*3,object=0x190040;
+        std::memset(rt.memory.hostPointer(base,0x1000),0,0x1000);std::memcpy(rt.memory.hostPointer(base,8),"mcps2lib",8);
+        word(rt,base+0x20,size);
+        for(const auto [offset,value]:{std::pair{0x30u,0xb0u},{0x34u,2u},{0x3cu,3u},{0x40u,2u},{0x44u,3u},{0x48u,2u},{0x4cu,1u}})word(rt,base+offset,value);
+        *rt.memory.hostPointer(base+0xb0,1)=0x21;
+        word(rt,object,base);word(rt,object+0x10,base+0xb0);word(rt,object+0x14,2);word(rt,object+0x18,2);
+        word(rt,object+0x20,3);word(rt,object+0x24,3);word(rt,object+0x28,2);word(rt,object+0x2c,1);
+        const auto colours=[]()->std::optional<std::array<uint32_t,256>>{std::array<uint32_t,256> c;for(uint32_t i=0;i<256;++i)c[i]=0x20000000|i;return c;};
+        vp2s::NativeGlyphs names(root),restored(root),stale(root);
+        names.setPaletteSource(colours);restored.setPaletteSource(colours);stale.setPaletteSource(colours);
+        const auto name=names.font(&rt,raw,object);
+        check(name->key==vp2s::GlyphFontKey{0x12e036ull*2048,0,0xb0} && name->count==2 && name==names.font(&rt,raw,object));
+        check(name->picture(0,1)->rgba[0]==0x20000011 && name->picture(0,1)->rgba[1]==0x20000012);
+        check(restored.restore(&rt,&raw,name->key)->rgba==name->rgba);
+        word(rt,object+0x10,base+0xb1);rejects([&]{names.font(&rt,raw,object);});word(rt,object+0x10,base+0xb0);
+        raw.overwrite(base+0xb4,1);rejects([&]{names.font(&rt,raw,object);});rejects([&]{stale.restore(&rt,&raw,name->key);});
+    }
     assets.overwrite(0x180080,6);rejects([&]{glyphs.font(&rt,assets,0x190000);});
     check(picture->rgba[0]==0x20000011 && shadow->rgba[0]==0x20000027);
     std::puts("native glyph pack bounds/palette/padding, actual file provenance, numeric metrics, source invalidation, immutable pixels and per-host lifetime passed");return 0;
