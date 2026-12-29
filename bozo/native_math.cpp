@@ -9271,13 +9271,29 @@ bool nativeEmitterClock(R5900Context *c,Runtime *rt,uint32_t pc){
 // fourth step's negative clamp uses vf29.x (the negated original M[1][0])
 // instead of c.x, as the listing does. Elimination order, lanes and the
 // 0 - x / x * Q forms follow the listing pair by pair (sequential VU).
+// Every step truncates, as the console and PCSX2 do, not the nearest-even of
+// vuAdd / vuMul: a matrix turned by exactly 90 degrees has zero pivots, the
+// clamp's 1e-5 magnifies the last bit 1e5 times, and what is left of it decides.
+// Chateau Obsession's barred gate (map 280): truncated, a photon's point lies far
+// outside the gate's box, the bounce normal comes out sideways and the photon
+// passes; rounded to nearest it bounced back (issue 34). All 16 words of that
+// inverse equal PCSX2's.
+uint32_t towardsZero(uint32_t a,uint32_t b,uint32_t q,bool product){
+    // q = a * b (product) or a / b rounded to nearest: one step towards zero when that went past the exact value.
+    const auto ordinary=[](uint32_t x){const auto e=x>>23&255;return e!=0 && e!=255;};
+    if(!ordinary(a) || !ordinary(b) || !ordinary(q))return q;
+    const auto size=[](uint32_t x){return double(std::bit_cast<float>(x&0x7fffffffu));};
+    return (product?size(q)>size(a)*size(b):size(q)*size(b)>size(a))?q-1:q;}
 std::array<VuWords,4> program2d0(std::array<VuWords,4> v){
+    const auto vuMul=[](uint32_t a,uint32_t b){uint32_t f=0;return towardsZero(a,b,bozo::ps2f::mul(a,b,f),true);};
+    const auto vuAdd=[](uint32_t a,uint32_t b){uint32_t f=0;return bozo::ps2f::add(a,b,f);};
+    const auto vuSub=[](uint32_t a,uint32_t b){uint32_t f=0;return bozo::ps2f::add(a,b^0x80000000u,f);};
     const uint32_t one=0x3f800000u,cx=0xb727c5acu,cy=0x3727c5acu;
     const auto negative=[](uint32_t x){return (x&0x80000000u) && (x&0x7f800000u);};
     const auto key=[](uint32_t x){const int32_t m=int32_t(x&0x7fffffffu);return (x&0x80000000u)?-m:m;};
     const auto vmin=[&](uint32_t a,uint32_t b){return key(a)<=key(b)?a:b;};
     const auto vmax=[&](uint32_t a,uint32_t b){return key(a)>=key(b)?a:b;};
-    const auto inv=[&](uint32_t p){uint32_t f=0;const auto saved=_mm_getcsr();const auto q=bozo::ps2f::div(one,p,f);_mm_setcsr(saved);return q;};
+    const auto inv=[&](uint32_t p){uint32_t f=0;const auto saved=_mm_getcsr();const auto q=towardsZero(one,p,bozo::ps2f::div(one,p,f),false);_mm_setcsr(saved);return q;};
     auto &r1=v[0],&r2=v[1],&r3=v[2],&r4=v[3];VuWords t29{},t28{},t27{},t26{},t25{},t24{},p{};
     const auto lanes=[](VuWords &d,unsigned mask,auto f){for(unsigned i=0;i<4;++i)if(mask>>i&1)d[i]=f(i);};
     // step 1: pivot r1.x

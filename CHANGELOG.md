@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- In Chateau Obsession, photons bounced off the barred gate in front of the enemy (#34). They go through the bars again, as
+  in the original game, so the enemy behind can be frozen and used to change places.
+
 ## [0.1.22] - 2026-12-29
 
 ### Fixed
