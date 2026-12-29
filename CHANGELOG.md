@@ -8,6 +8,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 - When the drive with the disc image dropped out while playing (a handheld's memory card after sleep, a USB drive), the
   game could read nothing more until it was closed: no new music, voices or rooms. It now opens the image again and goes on.
+- In Coriander the game could stop with "native mesh samples offscreen target ... with another layout": the glow had
+  taken the memory of the town's reflections. They now keep their own picture.
+- Changing the render scale left the images of the old one in memory, over 1 GB after a few changes, until the game was
+  closed; turning anti-aliasing off left its images too.
 
 ### Changed
 - With Frame Rate above 60, heavy scenes take up to 30 % less of the processor's time: the scene with Hrist in Dipan

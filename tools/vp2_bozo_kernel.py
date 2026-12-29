@@ -1523,6 +1523,7 @@ def _overlay_native_sites(name,data):
         # Occlusion pass close (bozo/native_occlusion.cpp): 220294, reached after the occluder test loop or its skip.
         0x220294,
         0x21d8a0,0x21db30,
+        0x23d710,0x29d9b0,   # texture lookups: slots kept for a dropped offscreen target (native_scene.cpp)
         # Chain push initialisation (native_math.cpp nativeChainPushInstruction): 1fd114, after 1fd110's frame allocation.
         0x1fd114,
         # Lost Forest haze enqueue 2e0b90, scene scissor 2b5b50, camera job resubmission 2085c4.
