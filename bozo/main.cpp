@@ -633,10 +633,13 @@ public:
         const auto frame=scene.frameTarget();
         const float originX=2048.f-float(frame->width/2),originY=2048.f-float(frame->height/2);
         // Widescreen: each element's place (a scissor's rectangle, or all it draws) anchors it (native_ui_anchor.h).
-        std::vector<vp2s::UiBox> boxes;boxes.reserve(layer.texts.size());
+        // shown: a piece as far as the scissor before it lets it show. A list's rows scrolled out of their panel reached
+        // into the panel below and joined its texts.
+        std::vector<vp2s::UiBox> boxes;boxes.reserve(layer.texts.size());vp2s::UiBox shownIn;
+        std::vector<vp2s::UiBox> shown,scissors;shown.reserve(layer.texts.size());
         for(const auto &text:layer.texts){vp2s::UiBox box;
             if(text->window && text->window->scissor){const auto &s=*text->window->scissor;
-                box.add(originX+float(s[0]),originY+float(s[1]));box.add(originX+float(s[2]+1),originY+float(s[3]+1));boxes.push_back(box);continue;}
+                box.add(originX+float(s[0]),originY+float(s[1]));box.add(originX+float(s[2]+1),originY+float(s[3]+1));shownIn=box;scissors.push_back(box);boxes.push_back(box);shown.push_back(box);continue;}
             for(const auto &glyph:text->glyphs)for(bool shadow:{true,false}){if(shadow && !glyph.shadow)continue;
                 const auto v=vp2s::nativeUiGlyphVertices(glyph,shadow);box=vp2s::uiBox(v.data(),v.size(),box);}
             if(text->window){
@@ -646,8 +649,8 @@ public:
             box=vp2s::uiBox(text->alphaTriangles.data(),text->alphaTriangles.size(),box);
             for(const auto &icon:text->icons){const auto v=vp2s::nativeUiSpriteVertices(icon);box=vp2s::uiBox(v.data(),v.size(),box);}
             for(const auto &icon:text->lateIcons){const auto v=vp2s::nativeUiSpriteVertices(icon);box=vp2s::uiBox(v.data(),v.size(),box);}
-            boxes.push_back(box);}
-        const auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth());
+            boxes.push_back(box);shown.push_back(vp2s::uiShownBox(box,shownIn));}
+        const auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth(),false,shown,scissors);
         for(size_t t=0;t<layer.texts.size();++t){const auto &text=layer.texts[t];
         const auto shift=vp2s::uiShift(shifts[t]);const float *identity=shift.data();
         if(text->window && text->window->scissor){const auto &s=*text->window->scissor;
@@ -668,10 +671,17 @@ public:
             const auto additive=vp2s::nativeUiFlatMaterial(bozo::render::Material::Blend::Additive);
             bozo::render::Renderer::instance().draw(additive,identity,text->additiveTriangles.data(),text->additiveTriangles.size());
         }
+        // A picture on a plate stretched from edge to edge, in the plate's own element (a shop's portrait, 167cf0): the
+        // plate is stretched, the picture keeps its shape and its place in the middle.
+        vp2s::UiBox plate;if(shifts[t].scale!=1)for(const auto &icon:text->icons)if(icon.picture==text->icons.front().picture){
+            const auto v=vp2s::nativeUiSpriteVertices(icon);plate=vp2s::uiBox(v.data(),v.size(),plate);}
         for(const auto &icon:text->icons){
             material.blend=icon.additive?bozo::render::Material::Blend::Additive:bozo::render::Material::Blend::Alpha;
             const auto vertices=vp2s::nativeUiSpriteVertices(icon);
-            drawTextured(material,identity,vertices.data(),vertices.size(),icon.picture);
+            const bool onPlate=shifts[t].scale!=1 && icon.picture!=text->icons.front().picture &&
+                vp2s::uiPictureOnPlate(vp2s::uiBox(vertices.data(),vertices.size()),plate,float(frame->width));
+            static constexpr auto kKept=std::array<float,16>{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+            drawTextured(material,onPlate?kKept.data():identity,vertices.data(),vertices.size(),icon.picture);
         }
         if(!text->alphaTriangles.empty()){
             const auto flat=vp2s::nativeUiFlatMaterial(bozo::render::Material::Blend::Alpha);
