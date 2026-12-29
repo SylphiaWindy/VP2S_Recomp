@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **The AppImage updates itself**: **Update** in the launcher downloads the new one, checks it, puts it in this one's place
+  under the same name and starts it. 0.1.21-chs.1 and older cannot: replace those by hand once.
+
 ### Fixed
 - Builds from the Chinese and Japanese discs: the game stopped with "native glyph font has no complete decompressed-file provenance"
   on entering a room with a sealstone's effect (the "area effect" panel). These discs keep those lines' fonts uncompressed.

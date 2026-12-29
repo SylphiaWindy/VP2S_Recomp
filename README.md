@@ -28,7 +28,7 @@ The game's own MIPS R5900 and IOP code, rebuilt as a Windows program, drawing na
 **使用方法**（Windows）：解压到 `Program Files` 以外的目录，运行 **VP2S Launcher.exe**，选择自己的光盘镜像，点“准备游戏”（只需一次），然后开始游戏。需要 64 位 Windows 10/11、支持 AVX2 的 CPU、OpenGL 3.3，构建时约需 20 GB 空间。
 
 **Linux**：有两种包，显示中文都需要系统里有中文字体（Noto Sans CJK 或文泉驿）。
-- `-x86_64.AppImage`：自带编译器和开发库，不用安装任何软件包，适合 SteamOS 一类只读系统。加上可执行权限后运行，选光盘镜像，点“准备游戏”。游戏放在 AppImage 旁边的 `VP2S_Recomp` 文件夹里，请放在有约 20 GB 空间的位置。更新时下载新的 AppImage 替换旧的即可。
+- `-x86_64.AppImage`：自带编译器和开发库，不用安装任何软件包，适合 SteamOS 一类只读系统。加上可执行权限后运行，选光盘镜像，点“准备游戏”。游戏放在 AppImage 旁边的 `VP2S_Recomp` 文件夹里，请放在有约 20 GB 空间的位置。有新版本时，点启动器里的“更新”即可（0.1.21-chs.1 及更早的版本需要手动下载新的 AppImage 替换旧的）。文件名不会变，当前版本以启动器里显示的为准。
 - `-linux.tar.gz`：体积小，用系统里的编译器构建，做法见下文 [Play it](#play-it)。
 
 **已知限制**

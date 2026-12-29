@@ -4,6 +4,8 @@
 
   python -I tools/apply_update.py --zip <VP2S_Recomp-x.y.z.zip> --sha256 <its .sha256 file> --version x.y.z
                                   --install <the release folder> [--keep-zip]
+  python3 -I tools/apply_update.py --zip <the new AppImage> --sha256 <...> --version x.y.z --install <...>
+                                   --appimage <the AppImage to replace>
   python3 -I tools/apply_update.py --zip <VP2S_Recomp-x.y.z-linux.tar.gz> ...       (the Linux release)
 
 Checks the zip's SHA-256 against the release's .sha256, checks every name in it (one top folder VP2S_Recomp/, no
@@ -14,6 +16,9 @@ Windows lets a running program's file be renamed but not replaced; those are lis
 launcher to delete at its next start. The player's own folders (build/, game/) and saves (%APPDATA%) are never
 touched; dc_build removes the source files a release no longer has (source/release_files.txt). The files are written
 now, so they are newer than the player's last build.
+
+An AppImage is one file: checked the same way, then renamed over the old one, whose name it takes (a Steam shortcut
+keeps working). The launcher that started this goes on from the old file, which Linux keeps until it is closed.
 
 Prints one line per event for the launcher: "step <verify|extract|install|clean>", "progress <done> <total>" (bytes),
 "done <version>", or "error <message>" (exit code 1).
@@ -150,6 +155,29 @@ def replace(src, dst, old_files):
     os.replace(src, dst)
 
 
+def replace_appimage(new, sha256, target):
+    """Puts the downloaded AppImage in the place of `target`. Whatever is wrong, `target` stays and the download goes."""
+    try:
+        say('step verify')
+        want, got = expected_sha256(sha256), sha256_of(new)
+        if got != want:
+            raise UpdateError('the download is damaged (SHA-256 %s, expected %s): try again' % (got, want))
+        with open(new, 'rb') as f:
+            head = f.read(20)
+            if head[:4] != b'\x7fELF' or head[8:11] != b'AI\x02' or head[18:20] != b'\x3e\x00':
+                raise UpdateError('this is not an AppImage for x86-64')
+            say('step install')
+            os.fsync(f.fileno())  # on the disk before the old one goes
+        os.chmod(new, os.stat(target).st_mode & 0o777 | 0o500)
+        os.replace(new, target)
+    finally:
+        for path in (new, sha256):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--zip', required=True)
@@ -157,7 +185,12 @@ def main(argv=None):
     ap.add_argument('--version', required=True)
     ap.add_argument('--install', required=True)
     ap.add_argument('--keep-zip', action='store_true')
+    ap.add_argument('--appimage')
     args = ap.parse_args(argv)
+    if args.appimage:
+        replace_appimage(args.zip, args.sha256, args.appimage)
+        say('done', args.version)
+        return
     install = os.path.abspath(args.install)
     work = os.path.join(install, 'update')
     staging = os.path.join(work, 'staging')

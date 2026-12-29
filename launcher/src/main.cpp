@@ -40,6 +40,9 @@
 #include <thread>
 #include <chrono>
 #include <vector>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 namespace fs = std::filesystem;
 using ui::S;
@@ -69,6 +72,7 @@ static std::string releaseZipName(const std::string &version) { return "VP2S_Rec
 static const wchar_t *kGameExeName = L"vp2s-bozo.exe";
 #else
 static std::string releaseZipName(const std::string &version) { return "VP2S_Recomp-" + version + "-linux.tar.gz"; }
+static std::string releaseAppImageName(const std::string &version) { return "VP2S_Recomp-" + version + "-x86_64.AppImage"; }
 static const wchar_t *kGameExeName = L"vp2s-bozo";
 #endif
 
@@ -458,6 +462,7 @@ struct Paths
 {
     std::string work; // where build/, game/ and update/ are: the release folder, or beside an AppImage (read-only itself)
     bool appImage = false;
+    std::string appImageFile; // the AppImage itself when an update can replace it (its folder can be written), else empty
     std::string release, source, kit, python, script, buildOut, buildLogs, game, gameExe, elf, iso;
     std::string releaseIni, builtFrom; // the source's release stamp, and the one of the code the game was built from
     std::string user, launcherIni, videoIni, logs, crashes;
@@ -558,6 +563,8 @@ struct App
         p.appImage = !p.work.empty();
         if (!p.appImage)
             p.work = p.release;
+        else
+            findAppImage();
         const fs::path w = plat::path(p.work);
         p.script = plat::str(r / L"source" / L"tools" / L"vp2s_build.py");
         p.buildOut = plat::str(w / L"build");
@@ -872,6 +879,36 @@ struct App
 
     // -- updates
 
+    // The file this runs from (the AppImage runtime names it in APPIMAGE), a link followed: the update replaces the
+    // file, not the link. Not set for an unpacked AppImage, or where no file can be made beside it.
+    void findAppImage()
+    {
+#ifndef _WIN32
+        const std::string named = plat::getEnv("APPIMAGE");
+        std::error_code ec;
+        const fs::path file = named.empty() ? fs::path() : fs::canonical(plat::path(named), ec);
+        if (ec || !fs::is_regular_file(file, ec) || access(file.parent_path().c_str(), W_OK | X_OK) != 0)
+            return;
+        p.appImageFile = plat::str(file);
+        // A download that was cut off (the launcher killed, the power gone).
+        fs::remove(plat::path(appImageDownload()), ec);
+        fs::remove(plat::path(appImageDownload() + ".sha256"), ec);
+#endif
+    }
+
+    // Beside the AppImage, so that putting it in place is one rename on the same disk.
+    std::string appImageDownload() const
+    {
+        const fs::path file = plat::path(p.appImageFile);
+        return plat::str(file.parent_path() / plat::path("." + plat::str(file.filename()) + ".vp2s-new"));
+    }
+
+    // Where this update's download goes.
+    std::string updateFile() const
+    {
+        return p.appImage ? appImageDownload() : plat::str(plat::path(updateDir()) / plat::path(releaseZipName(updateVersion)));
+    }
+
     std::string updateDir() const { return plat::str(plat::path(p.work) / L"update"); }
 
     // An update's leftovers: the files apply_update.py set aside because they were in use (this launcher's old exe,
@@ -912,12 +949,13 @@ struct App
 
     void startUpdate(const std::string &tag, const std::string &version)
     {
-        if (p.appImage) // replaced as one file, by the player (the note above the button says so)
+        if (p.appImage && p.appImageFile.empty()) // cannot be replaced from here (the note above the button says so)
             return;
         if (updating() || building || converting || gameRunning || checking || tag.empty() || version.empty())
             return;
         std::error_code ec;
-        fs::create_directories(plat::path(updateDir()), ec);
+        if (!p.appImage)
+            fs::create_directories(plat::path(updateDir()), ec);
         updateVersion = version;
         updateError.clear();
         updatePhase.clear();
@@ -928,9 +966,13 @@ struct App
         updateStep = UpdateStep::Downloading;
         if (downloader.joinable())
             downloader.join();
-        const std::string name = releaseZipName(version);
+        std::string name = releaseZipName(version);
+#ifndef _WIN32
+        if (p.appImage)
+            name = releaseAppImageName(version);
+#endif
         const std::string url = downloadPrefix + tag + "/" + name;
-        const std::string zip = plat::str(plat::path(updateDir()) / plat::path(name));
+        const std::string zip = updateFile();
         downloader = std::thread([this, url, zip]
                                  {
             const std::string agent = std::string("DC-Launcher/") + kVersion;
@@ -970,10 +1012,12 @@ struct App
                 updateError = std::string(L("The download failed: ", "Le téléchargement a échoué : ")) + error + L(".", ".");
                 return;
             }
-            const std::string zip = plat::str(plat::path(updateDir()) / plat::path(releaseZipName(updateVersion)));
-            const std::vector<std::string> args = {"-I", "-X", "utf8", plat::str(plat::path(p.source) / L"tools" / L"apply_update.py"),
+            const std::string zip = updateFile();
+            std::vector<std::string> args = {"-I", "-X", "utf8", plat::str(plat::path(p.source) / L"tools" / L"apply_update.py"),
                                                    "--zip", zip, "--sha256", zip + ".sha256", "--version", updateVersion,
                                                    "--install", p.release};
+            if (p.appImage)
+                args.insert(args.end(), {"--appimage", p.appImageFile});
             updateDone = 0;
             updateTotal = 0;
             std::string startError;
@@ -1022,10 +1066,12 @@ struct App
                               std::to_string(installer.exitCode()) + L(").", ").");
             return;
         }
-        // Installed: the new launcher (now at this exe's path) takes over, and offers Rebuild.
+        // Installed: the new launcher (now at this exe's path) takes over, and offers Rebuild. An AppImage is started as
+        // the file itself, outside this one's mount.
         plat::Process next;
         std::string startError;
-        if (next.start(plat::exePath(), restartArgs, p.release, false, startError))
+        const std::string program = p.appImage ? p.appImageFile : plat::exePath();
+        if (next.start(program, restartArgs, p.appImage ? p.work : p.release, false, startError))
         {
             updateStep = UpdateStep::Restarting;
             quit = true;
@@ -1867,7 +1913,7 @@ static void drawReady(App &app, float inner)
         std::string what = std::string(L("Version ", "La version ")) + newVersion + L(" is available.", " est disponible.");
         noteBox(what.c_str(),
                 failed ? app.updateError
-                : app.p.appImage
+                : app.p.appImage && app.p.appImageFile.empty()
                     ? std::string(L("Download the new AppImage and put it in this one's place. Your game folder, saves and settings stay; the game is prepared again.",
                                     "Téléchargez la nouvelle AppImage et mettez-la à la place de celle-ci. Votre dossier de jeu, vos sauvegardes et vos réglages restent ; le jeu est préparé à nouveau."))
                        : std::string(L("Update downloads and installs it here, then the launcher restarts and Rebuild prepares the game again "
@@ -1876,7 +1922,7 @@ static void drawReady(App &app, float inner)
                                        "à nouveau le jeu (seulement ce qui a changé). Vos sauvegardes et réglages restent.")),
                 failed ? ui::color::early : ui::color::cross, inner);
         gap(6);
-        if (!app.p.appImage)
+        if (!app.p.appImage || !app.p.appImageFile.empty())
         {
             if (ui::button(failed ? L("Try again", "Réessayer") : L("Update", "Mettre à jour"), ImVec2(0, S(48)), ui::Kind::Primary,
                            !app.building && !app.gameRunning))
@@ -3129,6 +3175,10 @@ int main(int argc, char **argv)
     if (!downloadPrefix.empty())
         app.downloadPrefix = downloadPrefix;
     app.restartArgs = args;
+    if (app.p.appImage) // the new AppImage's AppRun gives its own
+        for (auto it = std::find(app.restartArgs.begin(), app.restartArgs.end(), "--release"); it != app.restartArgs.end();
+             it = std::find(app.restartArgs.begin(), app.restartArgs.end(), "--release"))
+            it = app.restartArgs.erase(it, it + std::min<std::ptrdiff_t>(2, app.restartArgs.end() - it));
     if (app.cfg.updateCheck && (std::strcmp(kVersion, "dev") != 0 || !updateUrl.empty()))
         app.updates.start(app.updateUrl, false);
 

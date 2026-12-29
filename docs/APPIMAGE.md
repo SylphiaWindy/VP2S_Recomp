@@ -14,6 +14,11 @@ like. The game itself is still built on the player's PC from their own disc imag
 `--build <disc image>` builds the game without the launcher; `--play` starts it. The system still provides glibc (2.28 or
 newer), the graphics driver, and the X11 or Wayland and audio libraries, which SDL opens at run time.
 
+**Update** in the launcher downloads the release's new AppImage beside this one (`.<name>.vp2s-new`), checks it against its
+`.sha256` and renames it over this one (`tools/apply_update.py --appimage`), then starts it. The file keeps its name, so a
+Steam shortcut still works, but a version in the name is then the old one: the launcher shows the real one. Where the folder
+cannot be written, the launcher asks to download the new one by hand.
+
 ## Making it
 
 On Linux, after `tools/make_release.py --linux`:

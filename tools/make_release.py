@@ -1360,7 +1360,8 @@ def appimage_download_lines(name, digest):
         'game is made in `%s/` beside it), `chmod +x` it and run it: select your disc image, **Prepare the game**, '
         '**Play**.' % NAME, '',
         'Chinese text needs a Chinese font on the PC (Noto Sans CJK or WenQuanYi). Saves and settings are in '
-        '`~/.local/share/vp2s-bozoengine`. To update, download the new AppImage in place of the old one.', '']
+        '`~/.local/share/vp2s-bozoengine`. To update, press **Update** in the launcher; '
+        'from 0.1.21-chs.1 or older, download the new AppImage in place of the old one.', '']
 
 
 # kit/python3 (Linux): what recomplauncher.json's prepare runs after kit/python/python.exe, the system's python3.
