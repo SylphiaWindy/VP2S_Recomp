@@ -3028,7 +3028,7 @@ With `bozo/native_settings_tabs.cpp` (on unless `VP2S_SETTINGS_TABS=0`) the list
 - **Video** and **Graphics** are drawn by the Game page's builder with the port's tables (panel +2970 is told 1; the
   real tab is kept in port RAM 0x83000). The panel holds 12 rows and 13 choices in all (4995b0's loops), so the window's
   settings take two pages (user 2026-12-03: "allow borderless and multiple resolutions too"):
-  - Video: Screen Size (Standard / Widescreen), Display (Window / Borderless / Full Screen), Resolution (up to six of the
+  - Video: Screen Size (Standard / Widescreen / Ultrawide 21:9 / Stretched 16:9), Display (Window / Borderless / Full Screen), Resolution (up to four of the
     window's offered sizes of the picture's shape, 4:3 or 16:9, the largest that fit the monitor, the size set now always
     among them; in Borderless the monitor's size is used), Pause When Inactive?.
   - Graphics: Frame Rate (Normal / Smooth = the monitor's refresh), Anti-aliasing (4x), Texture Filtering (16x).
@@ -3097,6 +3097,53 @@ Spanish; SLPM_664.19 Japanese (the "Japan, Korea" disc: Japanese dub only, no Ko
   native (`beginPauseSheet`), its return entering its own notify, as the 4:3 letterbox's.
 - **BREAK MODE:** the lens strips read the display height by the progressive flag at 0x1d5984 (it was read at 0x1e5984,
   always clear), and are laid over the whole frame in 16:9.
+
+### Ultrawide 21:9 (2026-12-29)
+
+`wideFactor()` (native_widescreen.h) replaces the constant 4/3 in the frame's shown width, the frustum, the flash and the
+window's shape: 4/3, or 16/9 (64:27) with Ultrawide. Everything placed by `displayWidth()` follows. It is settled once a
+frame (`updateWideFactor`): a cutscene (the field manager's +c8 at 0.8) and an online session keep 4/3. The limits of the
+side sites (damage numbers, markers) are 224 further out instead of 96.
+
+What shows at the sides in 21:9 and not in 16:9 is where a map's scenery ends. In the Lost Forest (map 79) the red behind
+the trees shows at the right; three times the frustum changes nothing there, so it is not culled but absent.
+Of 110 maps looked at (every fifth), about ten show such an end in a bright place (3, 28, 54, 84, 114, 389, 454, 464).
+`VP2S_BOZO_DEBUG_CLEAR=ff00ff` clears the frame in that colour, to find places nothing is drawn over.
+
+A veil hung before the camera can end between the two shapes: the desert's shimmer (map 449, frame width 512) is a plane
+of +-350 where 16:9 shows +-341 and 21:9 +-455. `endsPastWidescreen` (main.cpp) knows such a plane by its projection and
+widens it; it samples the frame, so its U moves with it.
+
+A shop's page (2026-12-29; `native_ui_anchor.cpp`): the header plate and the portrait are one element (167cf0), so the portrait
+was stretched with the plate; a picture lying on such a plate is now drawn as it is (`uiPictureOnPlate`). The list's rows out
+of the scissor counted for its place and joined the texts below: where there is such a panel, pieces are cut to their
+scissor first (`uiShownBox`). Not everywhere: the Items page's party cards slide in from outside theirs and keep the place
+they had there. The list (a panel around its scissor) and the category icons (a wide row on a low bar) stay in the middle
+(user, 2026-12-30); placed by their cluster, they changed sides with the pointer.
+The icons' art is 29 x 29 and drawn 30 x 30 on a 512-wide frame, 7/6 too wide in 4:3 as well: narrowed in widescreen
+(`uiNarrowSprite`); 4:3 stays as the PS2 draws it.
+
+F2 > Video's resolutions are the engine's `video::resolutions()`; the link wraps it (`--wrap`, bozo/CMakeLists.txt) to add the
+21:9 sizes. The frame hook in main.cpp follows a changed resolution (held 10 frames, not in Borderless) with the shape.
+
+The title screen's stretched meshes were known by the USA disc's address (21551000); the CHS disc has the pack at
+1f751800. This region's copy knows it by the sky's shape (part 1 +42450, five meshes).
+
+### Widescreen narrowed the menu's portraits (2026-12-29)
+
+The portrait element (168440) sets its width once its file has loaded: 479e70 takes 0.75 of +d4 with the game's 16:9
+answer (479e98 `dsrl32 v0, v0, 31`; CHS 47f000, 47f028). It was the one read of the answer that narrows a picture missing
+from `SCREEN_SITES` / `kShapeSites` (all 33 reads of the record's +3 bit 10 looked through on both discs). For a 4:3
+picture to compare with, set `VP2S_GAME_SCREEN=4:3`: `PS2X_WIDESCREEN=off` alone leaves a 16:9 save's answer on.
+
+The battle keeps its own copy of the answer: mod027 371ba8 (CHS) puts it in bit 3 of the battle record's +f8, so a search
+for the record's reads does not find what follows it. Six places read the copy. Three narrow pictures and are now sites
+too: the party's portraits (USA 388a8c, CHS 38e2fc: 0.75), 44ecc4 / 454154 (0.75) and 4bd95c / 4c2cac (52.3 for 69.8).
+Three set the battle camera (35fc2c, 37faec, 37fc6c; CHS 36542c, 38534c, 3854cc) and are left: the game's own wider view.
+
+On the equipment, skill and normal attack pages the top panel (12..628 of 640, rows 37..134) is stretched as a backdrop,
+and its pieces were anchored one by one: "38/" (x 38..157) went to the left side, "153" (178..214) stayed. Pieces inside such
+a panel, drawn in the same layer, are now one cluster, kept to the left side (native_ui_anchor.cpp; tests/bozo_ui_anchor_main.cpp).
 
 ### Widescreen marked freed cameras (2026-12-26)
 

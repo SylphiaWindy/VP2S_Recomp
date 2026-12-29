@@ -30,6 +30,12 @@ uint8_t *flagByte(Runtime *rt){
 }
 std::atomic<bool> stretched{[]{const char *v=std::getenv("VP2S_WIDESCREEN_STYLE");return v && std::string(v)=="stretched";}()};
 std::mutex displayLock;std::filesystem::path displayFile;
+std::atomic<bool> ultra{[]{const char *v=std::getenv("VP2S_WIDE_ASPECT");return v && std::string(v)=="21:9";}()};
+std::atomic<float> shownFactor{kWideFactor};
+bool ultrawide(){return ultra.load(std::memory_order_relaxed);}
+void setUltrawide(bool on){ultra.store(on,std::memory_order_relaxed);saveDisplaySettings();}
+float wideFactor(){return shownFactor.load(std::memory_order_relaxed);}
+float widePictureAspect(){return 4.f/3.f*std::ceil(640.f*wideFactor()/2)*2/640.f;}
 void requestWidescreen(bool on){requested.store(on,std::memory_order_relaxed);}
 bool widescreenStretched(){return stretched.load(std::memory_order_relaxed);}
 void loadDisplaySettings(const std::filesystem::path &file){
@@ -40,7 +46,8 @@ void loadDisplaySettings(const std::filesystem::path &file){
         const auto eq=line.find('=');if(line.empty() || line[0]=='#' || eq==std::string::npos)continue;
         auto trim=[](std::string t){const auto a=t.find_first_not_of(" \t\r"),b=t.find_last_not_of(" \t\r");return a==std::string::npos?std::string():t.substr(a,b-a+1);};
         const auto key=trim(line.substr(0,eq)),value=trim(line.substr(eq+1));
-        if(key=="widescreen_style")stretched.store(value=="stretched",std::memory_order_relaxed);
+        if(key=="wide_aspect"){if(!std::getenv("VP2S_WIDE_ASPECT"))ultra.store(value=="21:9",std::memory_order_relaxed);}
+        else if(key=="widescreen_style")stretched.store(value=="stretched",std::memory_order_relaxed);
         else if(key=="button_icons")loadButtonIconsChoice(value=="playstation"?1:value=="xbox"?2:0);
         else if(key=="game_rate")setGameRate(value=="120"?120:60);
         else if(key=="stick_dead_zone")setStickDeadZone(value=="game"?kStickDeadZoneGame:std::atoi(value.c_str()));
@@ -54,6 +61,8 @@ void saveDisplaySettings(){
     out<<"# widescreen_style: full (16:9 shows more at the sides, true proportions) or stretched (as the PS2's own 16:9 on a\n"
          "# TV or PCSX2: the game's zoom-out, its 4:3 picture stretched to 16:9). Used while Widescreen is on.\n"
          "widescreen_style = "<<(widescreenStretched()?"stretched":"full")<<"\n"
+         "# wide_aspect: 16:9 or 21:9 (the full style on an ultrawide screen; cutscenes stay 16:9).\n"
+         "wide_aspect = "<<(ultrawide()?"21:9":"16:9")<<"\n"
          "# button_icons: auto (as the controller in use: an Xbox pad shows Xbox buttons), playstation or xbox.\n"
          "button_icons = "<<(icons==1?"playstation":icons==2?"xbox":"auto")<<"\n"
          "# game_rate: the game's own updates a second, 60 (the PS2's) or 120.\n"
@@ -133,17 +142,18 @@ void updateCameraShapes(Runtime *rt,uint64_t frame){
 }
 namespace {
 // The game's other reads of its answer that make things narrower or taller for a television to stretch (camera shapes,
-// name plates, map markers, pictures): tools/vp2_bozo_kernel.py SCREEN_SITES. Each is dsrl32 rd, rt, 31.
+// name plates, map markers, pictures, the menu's portraits): tools/vp2_bozo_kernel.py SCREEN_SITES. Each is dsrl32 rd, rt, 31.
 struct ShapeSite{uint32_t pc,word;};
 constexpr ShapeSite kShapeSites[]={
     {0x366790,0x00031ffe},{0x366894,0x000427fe},{0x366998,0x00031ffe},{0x3745b8,0x000427fe},{0x379334,0x000217fe},
     {0x379bc8,0x000427fe},{0x3802e0,0x00031ffe},{0x3809e0,0x000217fe},{0x381400,0x000427fe},{0x433a58,0x000217fe},
     {0x44defc,0x000217fe},{0x461dd8,0x000217fe},{0x46a750,0x000217fe},{0x46aebc,0x000217fe},{0x46b21c,0x00031ffe},
-    {0x46b800,0x000217fe},{0x4ad60c,0x000217fe},{0x496974,0x000217fe},{0x4974a8,0x00031ffe}};
+    {0x46b800,0x000217fe},{0x47f028,0x000217fe},{0x4ad60c,0x000217fe},{0x496974,0x000217fe},{0x4974a8,0x00031ffe},{0x38e2fc,0x000217fe},
+    {0x454154,0x000217fe},{0x4c2cac,0x000217fe}};
 // The battle's pieces placed on the scene (uiSceneClass) are drawn up to the sides of the 4:3 picture only: the marker
 // over the target (386b10) hidden past +-316 and held within +-276 of the centre, the arrow at the leader's feet (384630)
 // past +-288, the damage numbers (501820, 501b80) past +-316. Each site is lui rt, the limit's upper half; Widescreen
-// shows 96 more on each side (288 x kWideFactor - 288).
+// shows 96 more on each side (288 x kWideFactor - 288), ultrawide 224.
 struct SideSite{uint32_t pc,word;uint16_t wide;};
 constexpr SideSite kSideSites[]={
     {0x38cbf0,0x3c03439e,0x43ce},{0x38cc04,0x3c03c39e,0xc3ce},{0x38cc48,0x3c03438a,0x43ba},{0x38cc68,0x3c03c38a,0xc3ba},
@@ -154,6 +164,16 @@ constexpr SideSite kSideSites[]={
 constexpr uint32_t kSceneZoom=0x3f4ccccd,kWideSceneZoom=0x3f888889;
 constexpr float kWideAnswerZoom=0.814815f;   // 379844..37984c: the zoom of the game's own 16:9 answer
 static uint32_t wideSceneCamera=0;           // the field camera while it holds kWideSceneZoom
+static uint32_t sceneZoomReads=0;            // the zoom's site: does the field still run its camera?
+void updateWideFactor(uint64_t frame,bool session){
+    static uint32_t seen=0;static uint64_t last=0;
+    if(seen!=sceneZoomReads || frame<last){seen=sceneZoomReads;last=frame;}
+    const bool scene=wideSceneCamera && frame-last<30;
+    const float want=ultrawide() && !session && !scene?kUltrawideFactor:kWideFactor;
+    static const bool trace=std::getenv("VP2S_WS_TRACE")!=nullptr;
+    if(trace && want!=wideFactor())std::fprintf(stderr,"[ws:factor] frame %llu: %.3f (scene camera %x, last seen %llu)\n",static_cast<unsigned long long>(frame),want,wideSceneCamera,static_cast<unsigned long long>(last));
+    shownFactor.store(want,std::memory_order_relaxed);
+}
 static void scenePlace(Runtime *rt,uint32_t at,float down){
     const auto x=guest<float>(rt,at),y=guest<float>(rt,at+4);if(widescreenRequested() && x && y)uiAnchors().scenePoint(*x,*y+down);}
 bool nativeWidescreenInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
@@ -166,7 +186,9 @@ bool nativeWidescreenInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
         return true;}
     if(const auto *site=std::ranges::find(kSideSites,pc,&SideSite::pc);site!=std::end(kSideSites)){
         const auto word=guest<uint32_t>(rt,pc);if(!word || *word!=site->word)return false;
-        const uint32_t high=widescreenRequested()?site->wide:site->word&0xffff;
+        uint32_t high=widescreenRequested()?site->wide:site->word&0xffff;
+        if(widescreenRequested() && wideFactor()>kWideFactor){   // whole numbers: their float's upper half is all of it
+            const float limit=std::bit_cast<float>(uint32_t(site->word)<<16);high=std::bit_cast<uint32_t>(limit+std::copysign(224.f,limit))>>16;}
         c->r[(site->word>>16)&31].ud[0]=uint64_t(int64_t(int32_t(high<<16)));return true;}
     // The map's other names (mod010 492380): their place, moved to its side of the town. The site is lui v0, 43a0.
     if(pc==0x4976a0){const auto word=guest<uint32_t>(rt,pc);if(!word || *word!=0x3c0243a0)return false;
@@ -181,6 +203,7 @@ bool nativeWidescreenInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
         const float lens=widescreenRequested() && camera==wideSceneCamera?*focal*(kWideAnswerZoom/std::bit_cast<float>(kWideSceneZoom)):*focal;
         std::memcpy(&c->fu[6],&lens,4);return true;}
     if(pc!=0x37f004)return false;
+    ++sceneZoomReads;
     // Cutscenes (+c8 is 0.8, 37a690) are framed for 16:9: a 4:3 screen shows them between black bars at 0.8, 16:9 the whole
     // height at 0.8 with the 4/3 taller shape. With the 4:3 shape that height is 0.8 * 4/3 (updateCameraShapes).
     if(auto *zoom=rt?rt->memory.hostPointer(c->r[19].uw[0]+0xc8,4):nullptr){uint32_t now;std::memcpy(&now,zoom,4);

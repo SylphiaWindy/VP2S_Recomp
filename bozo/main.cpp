@@ -410,6 +410,15 @@ public:
         auto m=material;const auto &texture=batch.texture;
         if(texture && !m.tex0)m.tex0=texture->key?texture->key:uint64_t(reinterpret_cast<uintptr_t>(texture.get()));
         bozo::render::Renderer::instance().drawTracked(m,matrix,batch.vertices.data(),uint32_t(batch.vertices.size()),texture,poseIds.data());}
+    // Ultrawide: a veil hung before the camera (a blended plane facing it, over the whole height and just past the sides
+    // of 16:9: the desert's, map 449, +-350 where 16:9 shows +-341) ended inside the picture. Such a plane is widened.
+    static bool endsPastWidescreen(const vp2s::NativeModelBatch &batch,float width,float height){
+        if(!batch.material.alphaBlend || batch.vertices.empty() || batch.vertices.size()>600)return false;
+        const auto &m=batch.matrix;const float side=width*vp2s::kWideFactor/2;float x0=1e9f,x1=-1e9f,y0=1e9f,y1=-1e9f,w0=1e9f,w1=0;
+        for(const auto &v:batch.vertices){const float w=m[3]*v.x+m[7]*v.y+m[11]*v.z+m[15];if(!(w>0))return false;
+            const float x=(m[0]*v.x+m[4]*v.y+m[8]*v.z+m[12])/w-2048.f,y=(m[1]*v.x+m[5]*v.y+m[9]*v.z+m[13])/w-2048.f;
+            x0=std::min(x0,x);x1=std::max(x1,x);y0=std::min(y0,y);y1=std::max(y1,y);w0=std::min(w0,w);w1=std::max(w1,w);}
+        return x0<=-side && x0>-side*1.1f && x1>=side && x1<side*1.1f && y0<=-height/2 && y1>=height/2 && w1<w0*1.1f;}
     void drawModelBatches(const vp2s::NativeModelSubmission &submission){
         const ModelKeys unkey;uint32_t occurrence=0,batchIndex=0;vp2s::setNativePoseTracking(bozo::render::Renderer::instance().frameRate()!=0);
         if(const auto t=scene.frameTarget();t && bozo::render::Renderer::instance().frameRate()!=0){
@@ -443,6 +452,12 @@ public:
                     drawTextured(material,m.data(),vertices.data(),vertices.size(),batch.texture);continue;}
                 if(uiDx){auto m=batch.matrix;for(unsigned j=0;j<4;++j)m[4*j]+=uiDx*m[4*j+3];   // widescreen: a placed 2D view's anchor
                     drawTextured(batch.material,m.data(),batch.vertices.data(),batch.vertices.size(),batch.texture);continue;}
+                if(wide>vp2s::kWideFactor*1.01f)if(const auto t=scene.frameTarget();endsPastWidescreen(batch,float(t->width),float(t->height))){
+                    const float more=wide/vp2s::kWideFactor;auto m=batch.matrix;for(unsigned j=0;j<4;++j)m[4*j]=more*m[4*j]+2048.f*(1-more)*m[4*j+3];
+                    // One that shows the frame through it (that desert's shimmer) samples it where it now stands.
+                    if(samplesShownFrame(batch)){auto moved=batch;for(auto &v:moved.vertices)v.u=.5f+(v.u-.5f)*more;
+                        drawKeyed(batchKey,moved,moved.material,m.data());continue;}
+                    drawKeyed(batchKey,batch,batch.material,m.data());continue;}
                 drawKeyed(batchKey,batch,batch.material,batch.matrix.data());continue;}
             vp2s::noteOffscreenCamera(submission.camera);
             auto material=batch.material;material.target=offscreen->image;material.targetWidth=uint16_t(offscreen->width);material.targetHeight=uint16_t(offscreen->height);
@@ -633,10 +648,13 @@ public:
         const auto frame=scene.frameTarget();
         const float originX=2048.f-float(frame->width/2),originY=2048.f-float(frame->height/2);
         // Widescreen: each element's place (a scissor's rectangle, or all it draws) anchors it (native_ui_anchor.h).
-        std::vector<vp2s::UiBox> boxes;boxes.reserve(layer.texts.size());
+        // shown: a piece as far as the scissor before it lets it show. A list's rows scrolled out of their panel reached
+        // into the panel below and joined its texts.
+        std::vector<vp2s::UiBox> boxes;boxes.reserve(layer.texts.size());vp2s::UiBox shownIn;
+        std::vector<vp2s::UiBox> shown,scissors;shown.reserve(layer.texts.size());
         for(const auto &text:layer.texts){vp2s::UiBox box;
             if(text->window && text->window->scissor){const auto &s=*text->window->scissor;
-                box.add(originX+float(s[0]),originY+float(s[1]));box.add(originX+float(s[2]+1),originY+float(s[3]+1));boxes.push_back(box);continue;}
+                box.add(originX+float(s[0]),originY+float(s[1]));box.add(originX+float(s[2]+1),originY+float(s[3]+1));shownIn=box;scissors.push_back(box);boxes.push_back(box);shown.push_back(box);continue;}
             for(const auto &glyph:text->glyphs)for(bool shadow:{true,false}){if(shadow && !glyph.shadow)continue;
                 const auto v=vp2s::nativeUiGlyphVertices(glyph,shadow);box=vp2s::uiBox(v.data(),v.size(),box);}
             if(text->window){
@@ -646,8 +664,8 @@ public:
             box=vp2s::uiBox(text->alphaTriangles.data(),text->alphaTriangles.size(),box);
             for(const auto &icon:text->icons){const auto v=vp2s::nativeUiSpriteVertices(icon);box=vp2s::uiBox(v.data(),v.size(),box);}
             for(const auto &icon:text->lateIcons){const auto v=vp2s::nativeUiSpriteVertices(icon);box=vp2s::uiBox(v.data(),v.size(),box);}
-            boxes.push_back(box);}
-        const auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth());
+            boxes.push_back(box);shown.push_back(vp2s::uiShownBox(box,shownIn));}
+        const auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth(),false,shown,scissors);
         for(size_t t=0;t<layer.texts.size();++t){const auto &text=layer.texts[t];
         const auto shift=vp2s::uiShift(shifts[t]);const float *identity=shift.data();
         if(text->window && text->window->scissor){const auto &s=*text->window->scissor;
@@ -668,10 +686,17 @@ public:
             const auto additive=vp2s::nativeUiFlatMaterial(bozo::render::Material::Blend::Additive);
             bozo::render::Renderer::instance().draw(additive,identity,text->additiveTriangles.data(),text->additiveTriangles.size());
         }
+        // A picture on a plate stretched from edge to edge, in the plate's own element (a shop's portrait, 167cf0): the
+        // plate is stretched, the picture keeps its shape and its place in the middle.
+        vp2s::UiBox plate;if(shifts[t].scale!=1)for(const auto &icon:text->icons)if(icon.picture==text->icons.front().picture){
+            const auto v=vp2s::nativeUiSpriteVertices(icon);plate=vp2s::uiBox(v.data(),v.size(),plate);}
         for(const auto &icon:text->icons){
             material.blend=icon.additive?bozo::render::Material::Blend::Additive:bozo::render::Material::Blend::Alpha;
             const auto vertices=vp2s::nativeUiSpriteVertices(icon);
-            drawTextured(material,identity,vertices.data(),vertices.size(),icon.picture);
+            const bool onPlate=shifts[t].scale!=1 && icon.picture!=text->icons.front().picture &&
+                vp2s::uiPictureOnPlate(vp2s::uiBox(vertices.data(),vertices.size()),plate,float(frame->width));
+            static constexpr auto kKept=std::array<float,16>{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+            drawTextured(material,onPlate?kKept.data():identity,vertices.data(),vertices.size(),icon.picture);
         }
         if(!text->alphaTriangles.empty()){
             const auto flat=vp2s::nativeUiFlatMaterial(bozo::render::Material::Blend::Alpha);
@@ -1238,7 +1263,9 @@ public:
         m.blend=bozo::render::Material::Blend::Opaque;m.colourMask=7;
         const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};const float xy[6][2]={{0,0},{1,0},{0,1},{1,0},{1,1},{0,1}};
         bozo::render::Vertex v[6];for(unsigned i=0;i<6;++i){v[i].x=2048-target.displayWidth()/2+xy[i][0]*target.displayWidth();v[i].y=2048-target.height/2+xy[i][1]*target.height;
-            v[i].rgba=target.clearColour;}
+            // Diagnostic (VP2S_BOZO_DEBUG_CLEAR=ff00ff): the frame's clear in this colour, to find places nothing is drawn over.
+            static const char *shown=VP2S_ENV("VP2S_BOZO_DEBUG_CLEAR");
+            v[i].rgba=shown?0x80000000u|uint32_t(std::strtoul(shown,nullptr,16)):target.clearColour;}
         bozo::render::Renderer::instance().draw(m,identity,v,6);
     }
     void drawNativeBrightness(const vp2s::NativeBrightness &effect)override{flushDeferredModels();
@@ -2108,6 +2135,13 @@ LONG WINAPI reportCrash(EXCEPTION_POINTERS *info){
 }
 }
 #endif
+#ifdef VP2S_WRAP_RESOLUTIONS
+// The engine's list of sizes for F2 > Video holds 4:3 and 16:9 ones and the monitor's own. The linker gives its callers this
+// one (bozo/CMakeLists.txt, --wrap), with the 21:9 sizes that fit; the engine's source stays as it is.
+std::vector<std::pair<int,int>> engineResolutions() __asm__("__real__ZN4bozo3app5video11resolutionsEv");
+std::vector<std::pair<int,int>> offeredResolutions() __asm__("__wrap__ZN4bozo3app5video11resolutionsEv");
+std::vector<std::pair<int,int>> offeredResolutions(){return vp2s::withUltrawideSizes(engineResolutions());}
+#endif
 int main(int argc,char **argv) {
     vp2s::ps2Denormals();   // the game runs on this thread
 #ifdef _WIN32
@@ -2572,11 +2606,12 @@ int main(int argc,char **argv) {
 #endif
                 };}
             // Widescreen (bozo/native_widescreen.h): the Video tab's switch and the game's own "Select screen size" answer
-            // stay one setting. The game's answer (at boot, or a loaded save's) sets the Video tab's; a change made in the
-            // Video tab is written into the game's answer. The window shows 16:9 while it is on.
+            // stay one setting. A loaded save's answer sets the Video tab's; a change made in the Video tab is written into
+            // the game's answer. At boot the game's is only its default, 4:3: Widescreen on is written into it (the title was
+            // 4:3 until a save was loaded, and video.ini said off meanwhile). The window shows 16:9 while it is on.
             bozo::app::video::offerWidescreen(true);
             {auto previous=host.native.onFrame;Runtime *rt=&dispatcher.runtime();
-                host.native.onFrame=[previous,rt,keep=!hiddenWindow,game=std::optional<bool>(),engine=std::optional<bool>(),posted=std::optional<bool>(),aspect=-1.f](uint64_t frame,const R5900Context *ctx)mutable{
+                host.native.onFrame=[previous,rt,keep=!hiddenWindow,game=std::optional<bool>(),engine=std::optional<bool>(),posted=std::optional<bool>(),size=std::optional<std::pair<int,int>>(),seen=std::pair<int,int>(),sizeAt=uint64_t(0),booting=true,aspect=-1.f](uint64_t frame,const R5900Context *ctx)mutable{
                     if(previous)previous(frame,ctx);
                     struct Shapes{Runtime *rt;uint64_t frame;~Shapes(){vp2s::updateCameraShapes(rt,frame);}} shapes{rt,frame};   // after the mode is settled below
                     const auto shared=bozo::app::video::shared();
@@ -2589,8 +2624,8 @@ int main(int argc,char **argv) {
                             if(static std::optional<bool> shown;shown!=flag){shown=flag;std::fprintf(stderr,"[vp2s:widescreen] game answer %s\n",*flag?"16:9":"4:3");}
                         static const char *forced=VP2S_ENV("PS2X_WIDESCREEN");   // tests: on / off over the game's answer
                         const bool on=forced?(std::string(forced)=="on" || std::string(forced)=="1"):flag.value_or(false);
-                        const bool stretch=on && vp2s::widescreenStretched();vp2s::requestWidescreen(on && !stretch);
-                        const float want=!on?0.f:stretch?16.f/9.f:4.f/3.f*std::ceil(640.f*vp2s::kWideFactor/2)*2/640.f;
+                        const bool stretch=on && vp2s::widescreenStretched();vp2s::requestWidescreen(on && !stretch);vp2s::updateWideFactor(frame,false);
+                        const float want=!on?0.f:stretch?16.f/9.f:vp2s::widePictureAspect();
                         if(want!=aspect){bozo::app::setPictureAspect(want);aspect=want;}
                         return;}
                     // Online co-op: the screen size changes the game's own numbers (its zoom, the frustum it stores), so every
@@ -2599,8 +2634,8 @@ int main(int argc,char **argv) {
                     if(vp2s::onlineSession()){
                         if(!vp2s::onlineGuest() && flag && *flag!=shared.applied.widescreen){vp2s::setGameWidescreenFlag(rt,shared.applied.widescreen);vp2s::noteSessionRequest();}
                         const bool on=flag.value_or(false),stretch=on && vp2s::sessionSettings().stretched;
-                        vp2s::requestWidescreen(on && !stretch);game.reset();posted.reset();engine.reset();
-                        const float want=!on?0.f:stretch?16.f/9.f:4.f/3.f*std::ceil(640.f*vp2s::kWideFactor/2)*2/640.f;
+                        vp2s::requestWidescreen(on && !stretch);vp2s::updateWideFactor(frame,true);game.reset();posted.reset();engine.reset();
+                        const float want=!on?0.f:stretch?16.f/9.f:vp2s::widePictureAspect();
                         if(want!=aspect){bozo::app::setPictureAspect(want);aspect=want;}
                         return;}
                     // Tests: VP2S_SCREEN_SCRIPT=FRAME:standard|wide|stretched,... picks the Screen Size at those frames, as the
@@ -2613,9 +2648,23 @@ int main(int argc,char **argv) {
                         const auto mode=script.begin()->second;script.erase(script.begin());auto s=shared.applied;s.widescreen=mode!="standard";
                         bozo::app::video::post(s,false);vp2s::setWidescreenStretched(mode=="stretched");
                         std::fprintf(stderr,"[vp2s:widescreen] test: %s at frame %llu\n",mode.c_str(),static_cast<unsigned long long>(frame));}
+                    // A resolution of 21:9 picked (F2 > Video, a window or full screen) takes that shape, and a 16:9 one ends it.
+                    // Only when it changes: a shape chosen after it stays. Held for 10 frames, past the sizes a window goes
+                    // through as its mode changes.
+                    if(const std::pair now{shared.applied.width,shared.applied.height};now!=seen){seen=now;sizeAt=frame;}
+                    else if(!size || (*size!=now && frame>=sizeAt+10)){
+                        if(size && shared.applied.mode!=bozo::app::video::WindowMode::Borderless){
+                            if(vp2s::ultrawideSize(now)){vp2s::setWidescreenStretched(false);vp2s::setUltrawide(true);
+                                if(!shared.applied.widescreen){auto s=shared.applied;s.widescreen=true;bozo::app::video::post(s,keep);posted=true;}
+                                std::fprintf(stderr,"[vp2s:widescreen] 21:9, as the resolution\n");}
+                            else if(now.first*9==now.second*16 && vp2s::ultrawide()){vp2s::setUltrawide(false);
+                                std::fprintf(stderr,"[vp2s:widescreen] 16:9, as the resolution\n");}}
+                        size=now;}
                     bool on=shared.applied.widescreen;
                     if(posted){if(on==*posted)posted.reset();else on=*posted;}   // the post is applied at a later window frame
-                    if(flag && flag!=game){
+                    if(flag && std::exchange(booting,false) && on && !*flag){vp2s::setGameWidescreenFlag(rt,true);game=engine=true;
+                        std::fprintf(stderr,"[vp2s:widescreen] starts in widescreen, as set\n");}
+                    else if(flag && flag!=game){
                         if(*flag!=on){auto settings=shared.applied;settings.widescreen=*flag;bozo::app::video::post(settings,keep);on=*flag;posted=on;
                             std::fprintf(stderr,"[vp2s:widescreen] the game's screen size answer: %s\n",on?"16:9":"4:3");}
                         game=flag;engine=on;}
@@ -2623,8 +2672,12 @@ int main(int argc,char **argv) {
                     // Stretched 16:9 (issue #12): the game keeps its own 16:9 answer (its zoom-out), its 4:3 picture is drawn as
                     // in 4:3 (no widened views or anchors) and shown stretched to 16:9, as a TV or PCSX2 shows it.
                     const bool stretch=on && vp2s::widescreenStretched();
-                    engine=on;vp2s::requestWidescreen(on && !stretch);
-                    const float want=!on?0.f:stretch?16.f/9.f:4.f/3.f*std::ceil(640.f*vp2s::kWideFactor/2)*2/640.f;
+                    engine=on;vp2s::requestWidescreen(on && !stretch);vp2s::updateWideFactor(frame,false);
+                    float want=!on?0.f:stretch?16.f/9.f:vp2s::widePictureAspect();
+                    // "21:9" screens are 2.370 (2560x1080) or 2.389 (3440x1440): one within 1.5% is filled, no thin bars.
+                    if(on && !stretch && vp2s::wideFactor()>vp2s::kWideFactor*1.01f){const auto &a=shared.applied;
+                        const auto size=a.mode==bozo::app::video::WindowMode::Borderless?shared.monitor:std::pair{a.width,a.height};
+                        if(size.second>0)if(const float shape=float(size.first)/float(size.second);std::fabs(shape/want-1)<.015f)want=shape;}
                     if(want!=aspect){bozo::app::setPictureAspect(want);aspect=want;}
                 };}
             // The game's Settings page: Video and Graphics (the window's settings, applied and saved as F2 > Video's Apply)
@@ -2665,10 +2718,42 @@ int main(int argc,char **argv) {
                     if(shown!=vp2s::buttonIcons()){vp2s::setButtonIcons(shown);
                         std::fprintf(stderr,"[vp2s:icons] %s buttons\n",shown==vp2s::ButtonIcons::Xbox?"Xbox":"PlayStation");}};}
             vp2s::setEngineStickDeadZone([](float fraction){bozo::app::input::setStickDeadZone(fraction);});
+            // The window sizes of a Screen Size (0 4:3, 1 16:9, 2 21:9, 3 stretched 16:9) that fit the monitor.
+            static const auto shapeSizes=[](const bozo::app::video::Shared &shared,int shape){std::vector<std::pair<int,int>> out;
+                for(const auto &s:vp2s::withUltrawideSizes(shared.resolutions))
+                    if(shape==2?vp2s::ultrawideSize(s):shape?s.first*9==s.second*16:s.first*3==s.second*4)out.push_back(s);
+                return out;};
             // F2 > Game: the game's own steps a second (native_frame.h; saved in display.ini). Not in the camp menu's
             // Graphics page: its panel holds 13 choices, all used.
             bozo::app::ui::registerTab("Game",[]{
                 namespace ui=bozo::app::ui;
+                // The Settings page's Screen Size (native_settings_tabs.h), here too: the engine's Video tab has only on and off.
+                if(const auto shared=bozo::app::video::shared();shared.open && !vp2s::onlineSession()){
+                    static const char *const kShapes[]={"4:3","16:9","21:9","Stretched 16:9"};
+                    int shape=!shared.applied.widescreen?0:vp2s::widescreenStretched()?3:vp2s::ultrawide()?2:1;
+                    if(ui::choiceRow("Screen Size","16:9 and 21:9 show more at the sides (21:9: an ultrawide screen; cutscenes stay 16:9). "
+                                     "Stretched: the 4:3 picture made wider, as the PS2 does.",&shape,kShapes,4)){
+                        auto s=shared.applied;s.widescreen=shape>0;
+                        // A window takes the new shape, at the height nearest its own: left as it was, 21:9 in a 16:9 window
+                        // had bars above and below.
+                        if(s.mode==bozo::app::video::WindowMode::Windowed){std::pair<int,int> best{};
+                            for(const auto &size:shapeSizes(shared,shape))
+                                if(!best.second || std::abs(size.second-s.height)<std::abs(best.second-s.height))best=size;
+                            if(best.second)std::tie(s.width,s.height)=best;}
+                        bozo::app::video::post(s,true);
+                        if(shape){vp2s::setWidescreenStretched(shape==3);vp2s::setUltrawide(shape==2);}}
+                    // The sizes of that shape: the engine's Video tab lists 4:3 and 16:9 ones only.
+                    auto sizes=shapeSizes(shared,shape);const std::pair now{shared.applied.width,shared.applied.height};
+                    if(std::find(sizes.begin(),sizes.end(),now)==sizes.end())sizes.insert(std::lower_bound(sizes.begin(),sizes.end(),now),now);
+                    std::vector<std::string> names;for(const auto &size:sizes)names.push_back(std::to_string(size.first)+" x "+std::to_string(size.second));
+                    std::vector<const char *> labels;for(const auto &name:names)labels.push_back(name.c_str());
+                    int at=int(std::find(sizes.begin(),sizes.end(),now)-sizes.begin());
+                    const bool borderless=shared.applied.mode==bozo::app::video::WindowMode::Borderless;
+                    ImGui::BeginDisabled(borderless);
+                    if(ui::choiceRow("Resolution",borderless?"Borderless covers the monitor: the resolution is not used.":
+                                     "The sizes of the Screen Size chosen above. In a window of another shape the picture has bars.",&at,labels.data(),int(labels.size()))){
+                        auto s=shared.applied;std::tie(s.width,s.height)=sizes[size_t(at)];bozo::app::video::post(s,true);}
+                    ImGui::EndDisabled();}
                 static const char *const kRates[]={"60","120"};
                 int rate=vp2s::gameRate()==120;
                 if(ui::choiceRow("Game Rate","120: the game steps 120 times a second while you walk. Battles, menus and cutscenes stay at 60. "

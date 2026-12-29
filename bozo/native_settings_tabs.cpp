@@ -16,6 +16,12 @@
 #include <string>
 #include <string_view>
 namespace vp2s {
+bool ultrawideSize(std::pair<int,int> s){return s.second>0 && s.first*100>=s.second*230 && s.first*100<=s.second*245;}
+std::vector<std::pair<int,int>> withUltrawideSizes(std::vector<std::pair<int,int>> sizes){
+    int width=0,height=0;for(const auto &s:sizes){width=std::max(width,s.first);height=std::max(height,s.second);}
+    for(const auto &s:std::initializer_list<std::pair<int,int>>{{1280,540},{1720,720},{1834,768},{2150,900},{2560,1080},{3440,1440},{3840,1600},{4300,1800},{5120,2160}})
+        if(s.first<=width && s.second<=height)sizes.push_back(s);
+    std::sort(sizes.begin(),sizes.end());sizes.erase(std::unique(sizes.begin(),sizes.end()),sizes.end());return sizes;}
 namespace {
 // The Settings page (overlay mod017, mode 0xc of the camp: 495580 makes it, 495760 runs it). Its object (class 16af50):
 // +4 camp, +c the camp's menu, +10 / +14 message banks (title, help), +18 the panel, +1c tab (1..3), +20 the tab's
@@ -114,11 +120,12 @@ const char *tr(const char *english){
          "Spiel schließen und zum Desktop zurückkehren.","Chiudi il gioco e torna al desktop.",
          "Cierra el juego y vuelve al escritorio."},
         {"Screen Size","Format d'écran","Bildformat","Formato schermo","Tamaño de pantalla"},
-        {"16:9: more at the sides, or stretched as the PS2.","16:9 : plus sur les côtés, ou étiré comme la PS2.",
-         "16:9: mehr an den Seiten, oder gestreckt wie die PS2.","16:9: più ai lati, o allungato come la PS2.",
-         "16:9: más por los lados, o estirada como la PS2."},
+        {"More at the sides (16:9, 21:9), or stretched as the PS2.","Plus sur les côtés (16:9, 21:9), ou étiré comme la PS2.",
+         "Mehr an den Seiten (16:9, 21:9) oder gestreckt wie die PS2.","Più ai lati (16:9, 21:9), o allungato come la PS2.",
+         "Más por los lados (16:9, 21:9), o estirada como la PS2."},
         {"Standard","Standard","Standard","Standard","Estándar"},
         {"Widescreen","Large","Breitbild","Panoramico","Panorámica"},
+        {"Ultrawide 21:9","Ultra-large 21:9","Ultrabreit 21:9","Ultrapanoramico 21:9","Ultrapanorámica 21:9"},
         {"Stretched 16:9","16:9 étiré","16:9 gestreckt","16:9 allungato","16:9 estirada"},
         {"Display","Affichage","Anzeige","Visualizzazione","Pantalla"},
         {"Borderless covers the monitor as a window.","Sans bordure couvre l'écran en fenêtre.",
@@ -180,7 +187,7 @@ std::string languageName(const LanguageDisc &d){
 SettingsVideo current(){
     std::lock_guard l(lock);
     std::optional<SettingsVideo> now=readVideo?readVideo():std::nullopt;
-    if(now){now->japaneseVoices=voiceLanguage()=="ja";now->text=textLanguage();now->stretched=widescreenStretched();now->buttonIcons=buttonIconsChoice();}
+    if(now){now->japaneseVoices=voiceLanguage()=="ja";now->text=textLanguage();now->stretched=widescreenStretched();now->ultrawide=ultrawide();now->buttonIcons=buttonIconsChoice();}
     if(pending){
         if((now && *now==*pending) || std::chrono::steady_clock::now()-pendingSince>std::chrono::seconds(1))pending.reset();
         else{SettingsVideo shown=*pending;if(now)shown.sizes=now->sizes;return shown;}
@@ -195,6 +202,7 @@ void write(const SettingsVideo &v){
                  v.widescreen,kDisplay[int(v.display)],v.width,v.height,v.frameRate,v.antiAliasing,v.textureFilter,v.pauseInBackground);
     pending=v;pendingSince=std::chrono::steady_clock::now();writeVideo(v);
     if(v.stretched!=widescreenStretched())setWidescreenStretched(v.stretched);
+    if(v.ultrawide!=ultrawide())setUltrawide(v.ultrawide);
     if(v.japaneseVoices!=(voiceLanguage()=="ja"))setVoiceLanguage(v.japaneseVoices?"ja":"en");
     if(v.text!=textLanguage())setTextLanguage(v.text);
     if(v.buttonIcons!=buttonIconsChoice())setButtonIconsChoice(v.buttonIcons);
@@ -208,17 +216,18 @@ struct Row{Field field;std::string label,help;std::vector<std::string> choices;}
 struct Page{uint32_t tab=0;std::vector<Row> rows;std::vector<std::pair<int,int>> sizes;std::vector<std::string> texts;std::vector<int> rates;};
 Page page;
 
-// The Resolution row's sizes: the window's offered sizes of the picture's shape (4:3, or 16:9 with Widescreen), the
-// largest that fit the panel (its 13 choices less the Video page's other rows' 8: five), with the size set now always
+// The Resolution row's sizes: the window's offered sizes of the picture's shape (4:3, or 16:9 with Widescreen, or 21:9 with Ultrawide where the monitor has any: 2560x1080, 3440x1440), the
+// largest that fit the panel (its 13 choices less the Video page's other rows' 9: four), with the size set now always
 // among them. Six crashed every monitor with six such sizes or more (issues #16, #17: 3840x2160, the Video tab).
-constexpr size_t kResolutions=kMaxChoices-(3+3+2);
+constexpr size_t kResolutions=kMaxChoices-(4+3+2);
 std::vector<std::pair<int,int>> resolutionChoices(const SettingsVideo &v){
     std::vector<std::pair<int,int>> fit,sizes=v.sizes;
     // Diagnostic (VP2S_BOZO_DEBUG_WINDOW_SIZES=640x480,800x600,...): the sizes a monitor offers, for hidden windows (none).
     if(const char *list=VP2S_ENV("VP2S_BOZO_DEBUG_WINDOW_SIZES")){sizes.clear();
         for(const char *c=list;*c;){char *e=nullptr;const long w=std::strtol(c,&e,10);if(*e!='x')break;const long h=std::strtol(e+1,&e,10);
             sizes.push_back({int(w),int(h)});c=*e==','?e+1:e;}}
-    for(const auto &s:sizes)if(s.second>0 && (v.widescreen?s.first*9==s.second*16:s.first*3==s.second*4))fit.push_back(s);
+    if(v.widescreen && v.ultrawide && !v.stretched)for(const auto &s:withUltrawideSizes(sizes))if(ultrawideSize(s))fit.push_back(s);
+    if(fit.empty())for(const auto &s:sizes)if(s.second>0 && (v.widescreen?s.first*9==s.second*16:s.first*3==s.second*4))fit.push_back(s);
     if(fit.empty())for(const auto &s:std::initializer_list<std::pair<int,int>>{{640,480},{960,720},{1280,960}})fit.push_back(s);
     std::sort(fit.begin(),fit.end());fit.erase(std::unique(fit.begin(),fit.end()),fit.end());
     const std::pair<int,int> now{v.width,v.height};
@@ -232,7 +241,7 @@ void buildPage(uint32_t tab){
     if(tab==kVideoTab){
         const SettingsVideo v=current();page.sizes=resolutionChoices(v);
         std::vector<std::string> sizes;for(const auto &s:page.sizes)sizes.push_back(sizeName(s));
-        page.rows={{Field::ScreenSize,tr("Screen Size"),tr("16:9: more at the sides, or stretched as the PS2."),{tr("Standard"),tr("Widescreen"),tr("Stretched 16:9")}},
+        page.rows={{Field::ScreenSize,tr("Screen Size"),tr("More at the sides (16:9, 21:9), or stretched as the PS2."),{tr("Standard"),tr("Widescreen"),tr("Ultrawide 21:9"),tr("Stretched 16:9")}},
                    {Field::Display,tr("Display"),tr("Borderless covers the monitor as a window."),{tr("Window"),tr("Borderless"),tr("Full Screen")}},
                    {Field::Resolution,tr("Resolution"),tr("The window size, or the full screen mode."),sizes},
                    {Field::Pause,tr("Pause When Inactive?"),tr("Hold the game while another window is active."),{tr("Yes"),tr("No")}}};
@@ -262,7 +271,7 @@ void buildPage(uint32_t tab){
 // The choice shown for a row (0 the first). Pause When Inactive? lists Yes first.
 uint32_t choiceOf(const SettingsVideo &v,const Row &row){
     switch(row.field){
-    case Field::ScreenSize:return v.widescreen?(v.stretched?2:1):0;
+    case Field::ScreenSize:return !v.widescreen?0:v.stretched?3:v.ultrawide?2:1;
     case Field::Display:return uint32_t(v.display);
     case Field::Resolution:{const auto at=std::find(page.sizes.begin(),page.sizes.end(),std::pair{v.width,v.height});
         return at==page.sizes.end()?0:uint32_t(at-page.sizes.begin());}
@@ -280,7 +289,7 @@ uint32_t choiceOf(const SettingsVideo &v,const Row &row){
 void choose(SettingsVideo &v,const Row &row,uint32_t choice){
     choice=std::min<uint32_t>(choice,uint32_t(row.choices.size())-1);
     switch(row.field){
-    case Field::ScreenSize:v.widescreen=choice>=1;v.stretched=choice==2;break;
+    case Field::ScreenSize:v.widescreen=choice>=1;v.stretched=choice==3;v.ultrawide=choice==2;break;
     case Field::Display:v.display=SettingsVideo::Display(choice);break;
     case Field::Resolution:if(choice<page.sizes.size()){v.width=page.sizes[choice].first;v.height=page.sizes[choice].second;}break;
     case Field::Pause:v.pauseInBackground=choice==0;break;
@@ -294,7 +303,7 @@ void choose(SettingsVideo &v,const Row &row,uint32_t choice){
 // A tab's Default: the engine's defaults for that tab's settings, the other tab's kept.
 SettingsVideo defaults(SettingsVideo v,uint32_t tab){
     const SettingsVideo d;
-    if(tab==kVideoTab){v.widescreen=d.widescreen;v.stretched=d.stretched;v.display=d.display;v.width=d.width;v.height=d.height;v.pauseInBackground=d.pauseInBackground;}
+    if(tab==kVideoTab){v.widescreen=d.widescreen;v.stretched=d.stretched;v.ultrawide=d.ultrawide;v.display=d.display;v.width=d.width;v.height=d.height;v.pauseInBackground=d.pauseInBackground;}
     else if(tab==kLanguageTab){v.japaneseVoices=d.japaneseVoices;v.text=d.text;}
     else{v.frameRate=d.frameRate;v.antiAliasing=d.antiAliasing;v.textureFilter=d.textureFilter;v.buttonIcons=d.buttonIcons;}
     return v;

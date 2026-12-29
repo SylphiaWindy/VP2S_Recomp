@@ -6,6 +6,9 @@
 #include "bozo/port.h"
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <source_location>
 #include <stdexcept>
 namespace {
@@ -52,5 +55,24 @@ int main(){try{
     // The same with the camera freed in between.
     vp2s::requestWidescreen(false);put(rt,camera,otherType);put<uint8_t>(rt,camera+0x44a,0);
     vp2s::updateCameraShapes(&rt,now++);check(get<uint8_t>(rt,camera+0x44a)==0 && get<float>(rt,camera+0x238)==standard);
+    // Ultrawide: kept in display.ini, off by default; an online session and the game's cutscenes (+c8 at 0.8) keep 16:9.
+    vp2s::requestWidescreen(true);
+    const auto file=std::filesystem::temp_directory_path()/"vp2s_widescreen_check"/"display.ini";
+    std::filesystem::create_directories(file.parent_path());std::filesystem::remove(file);
+    const auto factor=[&](bool session){vp2s::updateWideFactor(now++,session);return vp2s::wideFactor();};
+    vp2s::loadDisplaySettings(file);check(!vp2s::ultrawide() && factor(false)==vp2s::kWideFactor);
+    vp2s::setUltrawide(true);check(factor(false)==vp2s::kUltrawideFactor && factor(true)==vp2s::kWideFactor && factor(false)==vp2s::kUltrawideFactor);
+    check(vp2s::widePictureAspect()>2.36f && vp2s::widePictureAspect()<2.38f);
+    {std::ifstream in(file);const std::string kept{std::istreambuf_iterator<char>(in),{}};check(kept.find("\nwide_aspect = 21:9")!=std::string::npos);}
+    constexpr uint32_t manager=0x240000;R5900Context c{};c.r[19].uw[0]=manager;c.r[16].uw[0]=field;
+    put(rt,manager+0xc8,.8f);check(vp2s::nativeWidescreenInstruction(&c,&rt,0x37f004));check(factor(false)==vp2s::kWideFactor);
+    put(rt,manager+0xc8,1.f);check(vp2s::nativeWidescreenInstruction(&c,&rt,0x37f004));check(factor(false)==vp2s::kUltrawideFactor);
+    // A cutscene that ends with its field gone (a battle, the title): 16:9 is not kept on.
+    put(rt,manager+0xc8,.8f);check(vp2s::nativeWidescreenInstruction(&c,&rt,0x37f004));check(factor(false)==vp2s::kWideFactor);
+    now+=30;check(factor(false)==vp2s::kUltrawideFactor);
+    vp2s::setUltrawide(false);check(factor(false)==vp2s::kWideFactor);
+    {std::ofstream out(file);out<<"wide_aspect = 21:9\n";}
+    vp2s::loadDisplaySettings(file);check(vp2s::ultrawide());
+    std::filesystem::remove(file);std::filesystem::remove(file.parent_path());
     std::puts("widescreen cameras: ok");return 0;
 }catch(const std::exception &e){std::fprintf(stderr,"%s\n",e.what());return 1;}}

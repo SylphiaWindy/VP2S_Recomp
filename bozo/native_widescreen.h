@@ -9,6 +9,15 @@ namespace vp2s {
 // shows 16:9) with the same vertical view: the cameras keep their 4:3 focal length and the game's frustum is widened
 // by the same factor, so the game itself keeps what comes into view at the sides. Off headless (tests, bench).
 inline constexpr float kWideFactor=4.f/3.f;
+// Ultrawide (off by default: the Video tab's Screen Size, display.ini's wide_aspect = 21:9, VP2S_WIDE_ASPECT over it for
+// tests): the same with 64:27 instead of 16:9. The game's cutscenes are framed for 16:9 and keep it, and so does an online session (every machine
+// needs the same frustum). wideFactor is what the picture is shown wider by now; it changes between frames only.
+inline constexpr float kUltrawideFactor=16.f/9.f;
+bool ultrawide();
+void setUltrawide(bool on);                        // saved with the other display settings
+float wideFactor();
+void updateWideFactor(uint64_t frame,bool session);   // once a frame, after the mode is settled
+float widePictureAspect();                         // the window's shape for it
 void requestWidescreen(bool on);   // any thread
 bool widescreenRequested();
 // The 16:9 style (issue #12): "full" (the default: the views widened, true proportions, the 4:3 height) or "stretched"

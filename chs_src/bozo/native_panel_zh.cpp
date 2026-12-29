@@ -16,7 +16,7 @@ namespace {
 bool wanted=false,ready=false;   // asked for; a font with the glyphs is loaded
 const char *find(std::string_view text){
     static const std::unordered_map<std::string_view,const char *> texts=[]{
-        std::unordered_map<std::string_view,const char *> map;for(const auto &t:kPanelZh)map.emplace(t.english,t.chinese);return map;}();
+        std::unordered_map<std::string_view,const char *> map;for(const auto &t:kPanelZh)map.emplace(t.english,t.chinese);for(const auto &t:kPanelZhSizes)map.emplace(t.english,t.chinese);return map;}();
     const auto at=texts.find(text);return at==texts.end()?nullptr:at->second;
 }
 // "{}" in a pattern stands for any text (the shortest that lets the rest match).

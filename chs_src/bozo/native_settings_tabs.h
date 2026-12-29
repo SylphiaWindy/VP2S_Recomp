@@ -15,10 +15,15 @@
 // question and ends the game on Yes.
 namespace vp2s {
 // The window's settings the Video and Graphics tabs show (bozo::app::video::Settings, reduced to the tabs' choices).
+// The sizes to offer for a picture of 21:9 among those the window offers (`sizes`, the engine's: 4:3, 16:9 and the monitor's
+// own): the common ultrawide ones that fit the largest of them, and the monitor's own when it is one.
+bool ultrawideSize(std::pair<int,int> size);
+std::vector<std::pair<int,int>> withUltrawideSizes(std::vector<std::pair<int,int>> sizes);
 struct SettingsVideo {
     enum class Display{Window,Borderless,FullScreen};
     bool widescreen=false;Display display=Display::Window;int width=1280,height=960;
     bool stretched=false;   // with widescreen: the PS2's own 16:9, stretched (native_widescreen.h)
+    bool ultrawide=false;   // with widescreen, not stretched: 21:9
     // The frame rate as the window takes it (bozo::app::video::Settings::frameRate): 0 the game's 60, -1 the monitor's, n a
     // second (no vsync), Renderer::kFrameRateUnlimited as fast as the PC draws. Above 60 the pictures between the game's
     // own are drawn between them (each model between its two frames' matrices).
@@ -33,7 +38,7 @@ struct SettingsVideo {
     // What the window offers (read only, not compared): window / full-screen sizes that fit the monitor.
     std::vector<std::pair<int,int>> sizes;
     bool operator==(const SettingsVideo &o)const{
-        return widescreen==o.widescreen && stretched==o.stretched && display==o.display && width==o.width && height==o.height && frameRate==o.frameRate &&
+        return widescreen==o.widescreen && stretched==o.stretched && ultrawide==o.ultrawide && display==o.display && width==o.width && height==o.height && frameRate==o.frameRate &&
                antiAliasing==o.antiAliasing && textureFilter==o.textureFilter && pauseInBackground==o.pauseInBackground &&
                japaneseVoices==o.japaneseVoices && text==o.text && buttonIcons==o.buttonIcons;}
 };

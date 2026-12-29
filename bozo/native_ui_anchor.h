@@ -27,12 +27,25 @@ public:
     void scenePoint(float x,float y){if(points.size()<64)points.push_back({x,y});}
     // Each piece's x shift (an empty box: never moved). GS coordinates. scene: pieces the game projects onto the scene
     // (uiSceneClass): they keep their place, and no other piece takes it from them.
-    std::vector<UiPlace> shifts(const std::vector<UiBox> &boxes,float gameWidth,float displayWidth,bool scene=false);
+    // shown: what the scissors let show of each piece (uiShownBox), taken where a panel holds a list. Elsewhere the full
+    // box counts: a card sliding in from outside its scissor keeps the place it had there (the Items page's party).
+    // scissors: the scissors themselves. A panel around one holds a list (a shop's), which stays in the middle.
+    std::vector<UiPlace> shifts(const std::vector<UiBox> &boxes,float gameWidth,float displayWidth,bool scene=false,const std::vector<UiBox> &shown={},
+                                 const std::vector<UiBox> &scissors={});
 };
 UiAnchors &uiAnchors();
 // The battle's pieces that follow the scene, by their object's class: the marker over the target (16ef10), the arrow at
 // the leader's feet (16ee30) and the damage numbers (175760). Near a side they were taken for HUD pieces and jumped
 // outwards, away from the enemy (issue 24).
+// What shows of a piece inside the scissor set before it (none: all of it; nothing left: empty).
+inline UiBox uiShownBox(UiBox b,const UiBox &clip){
+    if(b.empty() || clip.empty())return b;
+    b.x0=b.x0<clip.x0?clip.x0:b.x0;b.x1=b.x1>clip.x1?clip.x1:b.x1;b.y0=b.y0<clip.y0?clip.y0:b.y0;b.y1=b.y1>clip.y1?clip.y1:b.y1;
+    return b.x0>b.x1 || b.y0>b.y1?UiBox{}:b;}
+// A picture (at most half the frame wide) that lies on a plate from edge to edge.
+inline bool uiPictureOnPlate(const UiBox &picture,const UiBox &plate,float gameWidth){
+    return !picture.empty() && !plate.empty() && plate.x1-plate.x0>=gameWidth*0.96f && picture.x1-picture.x0<=gameWidth/2 &&
+        picture.x0>=plate.x0 && picture.x1<=plate.x1 && picture.y1>=plate.y0 && picture.y0<=plate.y1;}
 constexpr bool uiSceneClass(uint32_t type){return type==0x16ef10 || type==0x16ee30 || type==0x175760;}
 UiBox uiBox(const bozo::render::Vertex *vertices,size_t count,UiBox box={});
 // The place as a matrix (column-major, as Renderer::draw takes it).

@@ -3,6 +3,19 @@
 // tests/test_panel_zh.py finds the English ones that no source has any more.
 namespace vp2s {
 struct PanelZhText {const char *english,*chinese;};
+// The settings window's alone, not the game's Settings page (its columns are too narrow): sizes the engine names no ratio
+// for (43:18, 64:27).
+inline constexpr PanelZhText kPanelZhSizes[]={
+    {"1280 x 540","1280 x 540  21:9"},
+    {"1720 x 720","1720 x 720  21:9"},
+    {"1834 x 768","1834 x 768  21:9"},
+    {"2150 x 900","2150 x 900  21:9"},
+    {"2560 x 1080","2560 x 1080  21:9"},
+    {"3440 x 1440","3440 x 1440  21:9"},
+    {"3840 x 1600","3840 x 1600  21:9"},
+    {"4300 x 1800","4300 x 1800  21:9"},
+    {"5120 x 2160","5120 x 2160  21:9"},
+};
 inline constexpr PanelZhText kPanelZh[]={
     // the window
     {"Settings","设置"},{"Video","画面"},{"Controls","操作"},{"Game","游戏"},{"Languages","语言"},{"Cheats","作弊"},
@@ -38,7 +51,7 @@ inline constexpr PanelZhText kPanelZh[]={
     {"Screen edges","屏幕边缘"},{"HUD (ultrawide)","界面位置（超宽屏）"},
     {"In 21:9, 32:9 and 48:9: the HUD at the screen's edges, or within a 16:9 area in the middle.",
      "在 21:9、32:9 和 48:9 下，界面显示在屏幕边缘，或中间的 16:9 区域内。"},
-    {"16:9: more of the scene at the sides where the game can show it.","16:9：在游戏支持的地方显示两侧更多场景。"},
+    {"16:9: more of the scene at the sides where the game can show it.","16:9：在游戏支持的地方显示两侧更多场景。21:9 在“游戏”页的“画面比例”里选。"},
     {"VSync","垂直同步"},
     {"Wait for the monitor at the game's frame rate. Turning this off may reduce latency or cause tearing.",
      "以游戏帧率等待显示器刷新。关闭可能降低延迟，也可能造成画面撕裂。"},
@@ -109,6 +122,11 @@ inline constexpr PanelZhText kPanelZh[]={
     {"No thread registered yet (the game's thread registers when it starts).","还没有登记的线程（游戏启动时登记）。"},
     {"Share","占比"},{"Samples","样本数"},{"Function","函数"},
     // Game (the port's)
+    {"Borderless covers the monitor: the resolution is not used.","无边框窗口始终铺满显示器，不使用分辨率设置。"},
+    {"The sizes of the Screen Size chosen above. In a window of another shape the picture has bars.","列出与上方画面比例相符的尺寸。窗口形状与画面比例不同时，会出现黑边。"},
+    {"Screen Size","画面比例"},{"Stretched 16:9","拉伸 16:9"},
+    {"16:9 and 21:9 show more at the sides (21:9: an ultrawide screen; cutscenes stay 16:9). Stretched: the 4:3 picture made wider, as the PS2 does.",
+     "16:9 和 21:9 在两侧显示更多场景（21:9 适合超宽屏，过场保持 16:9）。拉伸：像 PS2 那样把 4:3 画面拉宽。"},
     {"Game Rate","游戏逻辑帧率"},
     {"120: the game steps 120 times a second while you walk. Battles, menus and cutscenes stay at 60. Set Frame Rate to 120 "
      "or more to see every step.",

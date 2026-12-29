@@ -201,11 +201,11 @@ bool nativeFrustumInstruction(R5900Context *c,Runtime *rt,uint32_t pc){
         std::memcpy(world.data(),record(rt,c->r[4].uw[0]+0x90,64),64);
         std::memcpy(points.data(),record(rt,c->r[29].uw[0],160),160);
         // Widescreen: the view's four corners at the focal plane (sp+00..30, x = -/+ half the viewport's width) and the
-        // near corner (sp+40) reach kWideFactor further to the sides; the guard band (sp+60..90, +-2045) already does.
+        // near corner (sp+40) reach wideFactor further to the sides; the guard band (sp+60..90, +-2045) already does.
         // A camera placed off the frame's centre (+244: the field map's 1894, 1907) draws a 2D view: kept.
         float centre[2];std::memcpy(centre,record(rt,c->r[4].uw[0]+0x240,16)+4,8);
         if(centre[0]==2048.f && centre[1]==2048.f && wideCamera(c->r[4].uw[0]))
-            for(unsigned i=0;i<5;++i)points[i]=_mm_mul_ps(points[i],_mm_setr_ps(kWideFactor,1,1,1));
+            for(unsigned i=0;i<5;++i)points[i]=_mm_mul_ps(points[i],_mm_setr_ps(wideFactor(),1,1,1));
         auto result=cameraFrustum(world,points);
         // Co-op: the field camera's planes pushed out to hold every ghost's camera (the same camera moved by ghost -
         // leader, bozo/native_coop.h), on every machine alike: a guest's view finds its scenery drawn.

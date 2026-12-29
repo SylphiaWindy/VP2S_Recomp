@@ -56,7 +56,8 @@ def main():
             if en in seen:
                 problems.append('twice: ' + en)
             seen.add(en)
-            if not is_pattern and en not in texts:
+            # (a size is written by the window from its numbers: kPanelZhSizes)
+            if not is_pattern and en not in texts and not re.fullmatch(r'\d+ x \d+', en):
                 problems.append('in no source: ' + en)
             if is_pattern:
                 if len(re.findall(r'\{\d?\}', zh)) != en.count('{}'):

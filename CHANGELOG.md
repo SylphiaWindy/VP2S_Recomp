@@ -8,10 +8,24 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 - **The AppImage updates itself**: **Update** in the launcher downloads the new one, checks it, puts it in this one's place
   under the same name and starts it. 0.1.21-chs.1 and older cannot: replace those by hand once.
+- **Ultrawide 21:9** (the game's Settings > Video > Screen Size, or F2 > Game > Screen Size, every disc; off by default): exploration, battles and menus fill an
+  ultrawide screen, showing more at the sides. The game's cutscenes stay 16:9 and its movies 4:3, between black bars;
+  online co-op stays 16:9. The game's maps were not made for it: at a few places their end shows at the side.
+- **21:9 resolutions** in F2 > Video (1280 x 540, 1720 x 720, 2150 x 900, 2560 x 1080 and so on, as they fit the monitor): picking one
+  switches the picture to 21:9, and picking a 16:9 one switches it back. F2 > Game > Resolution lists the sizes of the
+  Screen Size chosen. In a window, a new Screen Size also gives the window that shape.
 
 ### Fixed
+- **Widescreen: the character portraits in the menu and in battle have their right width** (every disc). The game draws them a quarter
+  narrower with its own 16:9 answer, for a television that stretches the picture; Widescreen does not stretch it.
+- **Widescreen: the full HP on the equipment, skill and normal attack pages stands beside the current HP again** (every
+  disc). What a wide panel holds is now placed as one piece.
+- **Widescreen: shops** (every disc). The character's portrait has its right width, the item list no longer jumps from side
+  to side while it scrolls, the category icons stay in the middle over it and are no longer drawn too wide.
 - Builds from the Chinese and Japanese discs: the game stopped with "native glyph font has no complete decompressed-file provenance"
   on entering a room with a sealstone's effect (the "area effect" panel). These discs keep those lines' fonts uncompressed.
+- **Widescreen stays on from the start**: each start began in 4:3, until the game's screen size question or a loaded save.
+- **Widescreen: the title screen's sky and ground reach the sides on Japanese and Chinese discs**: faint seams showed there.
 
 ## [0.1.21-chs.1] - 2026-12-29
 

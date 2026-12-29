@@ -1626,8 +1626,11 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
     // sky (+42450, drawn first) stretched further, so the ground's translucent edge never blends over the empty frame.
     // With a European disc's text the pack is that disc's (its logo and copyright), laid out alike (issue #13: green
     // wedges where the unstretched ground ended).
-    if(const auto o=assets.origin(model-0x10,0x70);o && o->kind==AssetOrigin::Kind::Part && o->part==1 &&
-       languageUsaFileByte(o->disc).value_or(o->disc)==0x21551000)
+    // This region's discs (the Japanese one, each translation's) hold the pack at different places: known by its shape,
+    // the sky (+42450: five meshes, drawn first) then names the pack.
+    static std::atomic<uint64_t> titlePack{~0ull};
+    if(const auto o=assets.origin(model-0x10,0x70);o && o->kind==AssetOrigin::Kind::Part && o->part==1 && o->offset==0x42450 && out.batches.size()==5)titlePack=o->disc;
+    if(const auto o=assets.origin(model-0x10,0x70);o && o->kind==AssetOrigin::Kind::Part && o->part==1 && o->disc==titlePack)
         for(auto &b:out.batches){b.stretch=o->offset==0x50 || o->offset==0x42450 || (o->offset==0x44250 && !b.texture);b.backdrop=o->offset==0x42450;}
     // An event's picture panel: a disc file of its own (part 0 at offset 0) whose model is two meshes of 36 triangles
     // sharing one texture, U 0..1 across and V split in halves, on a plane just wider than the 4:3 frame (x 1722..2374
