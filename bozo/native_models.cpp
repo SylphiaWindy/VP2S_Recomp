@@ -612,6 +612,28 @@ private:
     std::mutex lock;std::vector<std::vector<bozo::render::Vertex>> spare;
 };
 }
+std::optional<TextureKey> nativeMisnamedPicture(Runtime *rt,uint32_t model,uint32_t slot){
+    struct Row{TextureKey named[2],real[2];};
+    static constexpr Row rows[]={
+        {{{0x39317076,0xccc},{0x39317076,0xccd}},{{0x33337076,0xa76},{0x33337076,0xa77}}},   // f6d6a7f0 +77880: the giant's forearm
+        {{{0x33337076,0xa83},{0x33337076,0x7fe}},{{0x33337076,0xa80},{0x33337076,0xa82}}},   // fe25de10 +7d780: an arm and its weapon
+        {{{0x39317076,0x6e9},{0x38307076,0xfc}},{{0x39317076,0xb41},{0x39317076,0xb37}}},    // fcdbe600 +5cd60: a clawed arm
+        {{{0x39317076,0xc1},{0x39317076,0xbf}},{{0x39317076,0xc1},{0x39317076,0xc1}}},       // f18ced00, three skeleton's hands
+        {{{0x32347076,0x24},{0x32347076,0x2d}},{{0x32347076,0x24},{0x34327076,0x8a4}}},      // ef2ed1e0, 24 pieces of crystal
+    };
+    // The model's picture list (23cba0): at model + (+8), +40 records; +0 the next one's offset, +4 kind (1: a picture of
+    // another model, by the name at +8 and the number at +c), +6 the texture slot.
+    const auto u32=[&](uint32_t at){return value<uint32_t>(rt,at);};
+    const auto mapped=[](uint32_t at){return !(at&3) && at>=0x100000 && at<0x2000000-0x50;};
+    if(slot>1 || !mapped(model) || !u32(model+8) || u32(model+0x40)!=2)return std::nullopt;
+    TextureKey named[2]{};
+    for(uint32_t i=0,at=model+u32(model+8);i<2;++i,at=model+u32(at)){
+        if(!mapped(at) || value<uint16_t>(rt,at+4)!=1 || value<uint16_t>(rt,at+6)!=i)return std::nullopt;
+        named[i]={u32(at+8),u32(at+0xc)};}
+    for(const auto &row:rows)if(named[0]==row.named[0] && named[1]==row.named[1])
+        return row.real[slot]==row.named[slot]?std::nullopt:std::optional(row.real[slot]);
+    return std::nullopt;
+}
 NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,NativeTextures &textures,const NativeScene &scene,uint32_t object,const NativeFeedbackCopies *feedback){
     const auto word=[&](uint32_t at,std::source_location source=std::source_location::current()){return value<uint32_t>(rt,at,source);};
     const auto byte=[&](uint32_t at){return value<uint8_t>(rt,at);};
@@ -643,6 +665,7 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         // No vertex, material, skeleton or lighting input is consumed here.
         NativeModelSubmission empty{object,camera->object};empty.shadow=shadowClass;empty.deferUntil=deferUntil;return empty;
     }
+    const bool misnamed=nativeMisnamedPicture(rt,model,0) || nativeMisnamedPicture(rt,model,1);
     const auto world=value<Mat>(rt,object+0x90);for(auto f:world)finite(f);
     const auto viewObject=product(camera->view,world),screen=product(camera->screen,viewObject),guard=product(camera->guard,viewObject);
     NativeModelSubmission out{object,camera->object};out.shadow=shadowClass;out.deferUntil=deferUntil;
@@ -1022,9 +1045,11 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         mat.fog=fogEnabled && camera->fog[1]!=0;mat.fogColour=camera->fogColour;
         if(material[1]){if(!block || !manager)throw std::runtime_error("native textured mesh missing material/manager");
             const auto slot=value<int32_t>(rt,block+0x98);if(slot<0 || slot>=256)throw std::runtime_error("native mesh texture slot outside range");
-            const auto index=value<int16_t>(rt,manager+0x2670+2*slot);if(index<0)throw std::runtime_error("native mesh texture not registered");
-            const TextureKey key{word(manager+0x1008+16*index),word(manager+8+16*index)};
-            if(const uint8_t lost=scene.lostPicture(uint32_t(slot))){
+            const auto replaced=misnamed?nativeMisnamedPicture(rt,model,uint32_t(slot)):std::nullopt;
+            const auto index=replaced?int16_t(0):value<int16_t>(rt,manager+0x2670+2*slot);if(index<0)throw std::runtime_error("native mesh texture not registered");
+            const TextureKey key=replaced?*replaced:TextureKey{word(manager+0x1008+16*index),word(manager+8+16*index)};
+            if(replaced)batch.texture=modelImage(key,0,std::nullopt)->picture(word(block+0x9c));
+            else if(const uint8_t lost=scene.lostPicture(uint32_t(slot))){
                 // An offscreen target's picture the game's texture cache dropped before this draw: the PS2 draws with
                 // whatever the slot still names; here the target's image is still there (none drawn yet: no mesh).
                 const auto *own=scene.targetPicture(lost);

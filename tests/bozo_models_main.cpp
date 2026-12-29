@@ -40,6 +40,22 @@ int main(int argc,char **argv){try{
         check(vp2s::composedBy(&rt,owner,owner) && vp2s::composedBy(&rt,owner,a) && vp2s::composedBy(&rt,owner,b));
         check(!vp2s::composedBy(&rt,owner,c) && !vp2s::composedBy(&rt,stranger,c) && !vp2s::composedBy(&rt,a,owner));
     }
+    {   // The giant's forearm whose picture names no disc file has: the giant's own two pictures, by slot; no other model.
+        Runtime rt;std::memset(rt.memory.flat(),0,bozo::kFlatBytes);constexpr uint32_t arm=0x400010,list=0x21e0;
+        put(rt,arm+8,list);put(rt,arm+0x40,2u);put(rt,arm+list,list+0x40);
+        for(uint32_t i=0;i<2;++i){const auto at=arm+list+0x40*i;put(rt,at+4,uint16_t(1));put(rt,at+6,uint16_t(i));put(rt,at+8,0x39317076u);put(rt,at+0xc,0xcccu+i);}
+        using Key=vp2s::TextureKey;
+        check(vp2s::nativeMisnamedPicture(&rt,arm,0)==Key{0x33337076,0xa76} && vp2s::nativeMisnamedPicture(&rt,arm,1)==Key{0x33337076,0xa77});
+        check(!vp2s::nativeMisnamedPicture(&rt,arm,2) && !vp2s::nativeMisnamedPicture(&rt,0,0) && !vp2s::nativeMisnamedPicture(&rt,0x410000,0));
+        put(rt,arm+list+0xc,0xcbfu);check(!vp2s::nativeMisnamedPicture(&rt,arm,0));put(rt,arm+list+0xc,0xcccu);
+        const auto name=[&](uint32_t i,uint32_t tag,uint32_t number){put(rt,arm+list+0x40*i+8,tag);put(rt,arm+list+0x40*i+0xc,number);};
+        name(0,0x32347076,0x24);name(1,0x32347076,0x2d);   // a crystal: only its second name is a bad one
+        check(!vp2s::nativeMisnamedPicture(&rt,arm,0) && vp2s::nativeMisnamedPicture(&rt,arm,1)==Key{0x34327076,0x8a4});
+        name(0,0x33337076,0xb14);name(1,0x38307076,0xfc);  // names both good
+        check(!vp2s::nativeMisnamedPicture(&rt,arm,0) && !vp2s::nativeMisnamedPicture(&rt,arm,1));
+        name(0,0x39317076,0xccc);name(1,0x39317076,0xccd);
+        put(rt,arm+list+4,uint16_t(0));check(!vp2s::nativeMisnamedPicture(&rt,arm,0));   // its own picture, not a name
+    }
     unsigned cases=0,emptyCases=0;
     for(int algorithm:{0,2,4}){
         fixture(dir,algorithm);vp2s::NativeModels models(dir);Runtime rt;vp2s::NativeScene scene;vp2s::NativeAssets assets;vp2s::NativeTextures textures;

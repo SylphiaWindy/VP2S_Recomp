@@ -10,6 +10,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 - In Chateau Obsession, photons bounced off the barred gate in front of the enemy (#34). They go through the bars again, as
   in the original game, so the enemy behind can be frozen and used to change places.
+- In the Palace of the Venerated Dragon the game stopped with "native mesh texture not registered" (#34): the arm that comes
+  off a Muscular Stalker names pictures that are nowhere on the disc. Five enemies have such pieces, 30 in all; they now use
+  the enemy's own pictures.
+- The game stopped with "unqualified inverse pivot matrix input" when something in the scene was thrown impossibly far away
+  (#32). It now goes on, as on the console.
 
 ## [0.1.22] - 2026-12-29
 

@@ -10098,8 +10098,18 @@ bool mathBlock7(R5900Context *c,Runtime *rt,uint32_t pc){
             if(a<b+0x90 && b<a+64)throw std::runtime_error("inverse pivot weights alias their scalar frame");};
         apart(input);apart(output);
         float matrix[4][4],maxima[4]={},weights[4][4];std::memcpy(matrix,input,64);
+        // A runaway body's place (issues 32, 34): the VU's own arithmetic, which saturates and never refuses.
+        const auto wide=[&]{
+            Ps2Word source[4][4],largest[4]={};
+            for(unsigned row=0;row<4;++row)for(unsigned lane=0;lane<4;++lane){
+                source[row][lane]=Ps2Word::load(input+16*row+4*lane).abs();if(source[row][lane]>largest[lane])largest[lane]=source[row][lane];}
+            const struct Flags{unsigned saved=_mm_getcsr();~Flags(){_mm_setcsr(saved);}} flags;
+            for(unsigned row=0;row<4;++row){const auto scale=kPs2One/largest[row];
+                for(unsigned lane=0;lane<4;++lane)(source[row][lane]*scale).store(frame+16*row+4*lane);}
+            return true;
+        };
+        for(unsigned at=0;at<64;at+=4)if(Ps2Word::load(input+at).abs()>Ps2Word::of(1.e8f))return wide();
         for(unsigned row=0;row<4;++row)for(unsigned lane=0;lane<4;++lane){
-            pairQualified(matrix[row][lane]);if(std::abs(matrix[row][lane])>1.e8f)throw std::runtime_error("unqualified inverse pivot matrix input");
             matrix[row][lane]=std::abs(matrix[row][lane]);maxima[lane]=std::max(maxima[lane],matrix[row][lane]);
         }
         // Publish only the pivot-selection table the original scalar inverse
@@ -10110,7 +10120,7 @@ bool mathBlock7(R5900Context *c,Runtime *rt,uint32_t pc){
             volatile float inverse=maxima[row]==0?std::numeric_limits<float>::max():1.f/maxima[row];
             const auto scale=pairNormal(inverse);
             for(unsigned lane=0;lane<4;++lane){
-                if(double(matrix[row][lane])*scale>std::numeric_limits<float>::max())throw std::runtime_error("inverse pivot weight overflow");
+                if(double(matrix[row][lane])*scale>std::numeric_limits<float>::max())return wide();
                 weights[row][lane]=pairProduct(matrix[row][lane],scale);
             }
         }
