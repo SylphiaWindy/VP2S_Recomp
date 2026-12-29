@@ -14,6 +14,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   taken the memory of the town's reflections. They now keep their own picture.
 - Changing the render scale left the images of the old one in memory, over 1 GB after a few changes, until the game was
   closed; turning anti-aliasing off left its images too.
+- With HD textures, Hrist's sword turned plain purple in her scene in Dipan Castle and disappeared up close (#32). In the
+  4K Remastered pack some 250 images have lost faint parts of their transparency, which the game reads as shine and as
+  what to draw. The game now puts those back while it loads them: a pack already converted needs nothing done.
 
 ### Changed
 - With Frame Rate above 60, heavy scenes take up to 30 % less of the processor's time: the scene with Hrist in Dipan
