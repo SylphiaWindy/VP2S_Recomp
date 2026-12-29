@@ -23,14 +23,14 @@ std::vector<UiPlace> UiAnchors::shifts(const std::vector<UiBox> &input,float gam
     const float origin=2048.f-gameWidth/2;
     const float gain=(displayWidth-gameWidth)/2;if(gain<=0.5f){current.clear();return out;}
     // Backdrops: from edge to edge (2 % slack), stretched; out of the clusters.
-    // One a little inside both sides and at most half the frame's 448 rows high is a panel (the equipment page's, 12..628).
+    // One a little inside both sides and at most half the frame's 448 rows high is a panel (the equipment page's, 12..628 of 640; a shop's texts', 3.2..508.8 of 512).
     std::vector<UiBox> panels,bars;
     for(size_t i=0;i<boxes.size();++i)if(!boxes[i].empty() && boxes[i].x0-origin<=gameWidth*0.02f && boxes[i].x1-origin>=gameWidth*0.98f){
-        if(boxes[i].x0-origin>=4 && boxes[i].x1-origin<=gameWidth-4 && boxes[i].y1-boxes[i].y0<=224)panels.push_back(boxes[i]);
+        if(boxes[i].x0-origin>=2 && boxes[i].x1-origin<=gameWidth-2 && boxes[i].y1-boxes[i].y0<=224)panels.push_back(boxes[i]);
         else if(boxes[i].y1-boxes[i].y0<=56)bars.push_back(boxes[i]);
         out[i].scale=displayWidth/gameWidth;boxes[i]={};}
     if(!panels.empty())for(size_t i=0;i<shown.size() && i<boxes.size();++i)if(!boxes[i].empty())boxes[i]=shown[i];
-    // What stays in the middle (user 2026-12-30), whatever the pointer or a scrolled row adds to its cluster: a shop's list,
+    // What stays in the middle, whatever the pointer or a scrolled row adds to its cluster: a shop's list,
     // in a panel around the list's scissor, and its category icons, one wide row that starts at the left of a low bar.
     std::vector<UiBox> middle;
     for(const auto &p:panels)if(std::any_of(scissors.begin(),scissors.end(),[&](const UiBox &s){return area(s,p)*2>=area(p,p) && s.y0>=p.y0-kTouch && s.y1<=p.y1+kTouch;}))middle.push_back(p);

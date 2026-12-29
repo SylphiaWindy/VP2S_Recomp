@@ -34,9 +34,6 @@ public:
                                  const std::vector<UiBox> &scissors={});
 };
 UiAnchors &uiAnchors();
-// The battle's pieces that follow the scene, by their object's class: the marker over the target (16ef10), the arrow at
-// the leader's feet (16ee30) and the damage numbers (175760). Near a side they were taken for HUD pieces and jumped
-// outwards, away from the enemy (issue 24).
 // What shows of a piece inside the scissor set before it (none: all of it; nothing left: empty).
 inline UiBox uiShownBox(UiBox b,const UiBox &clip){
     if(b.empty() || clip.empty())return b;
@@ -46,6 +43,9 @@ inline UiBox uiShownBox(UiBox b,const UiBox &clip){
 inline bool uiPictureOnPlate(const UiBox &picture,const UiBox &plate,float gameWidth){
     return !picture.empty() && !plate.empty() && plate.x1-plate.x0>=gameWidth*0.96f && picture.x1-picture.x0<=gameWidth/2 &&
         picture.x0>=plate.x0 && picture.x1<=plate.x1 && picture.y1>=plate.y0 && picture.y0<=plate.y1;}
+// The battle's pieces that follow the scene, by their object's class: the marker over the target (16ef10), the arrow at
+// the leader's feet (16ee30) and the damage numbers (175760). Near a side they were taken for HUD pieces and jumped
+// outwards, away from the enemy (issue 24).
 constexpr bool uiSceneClass(uint32_t type){return type==0x16ef10 || type==0x16ee30 || type==0x175760;}
 UiBox uiBox(const bozo::render::Vertex *vertices,size_t count,UiBox box={});
 // The place as a matrix (column-major, as Renderer::draw takes it).

@@ -21,7 +21,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Widescreen: the full HP on the equipment, skill and normal attack pages stands beside the current HP again** (every
   disc). What a wide panel holds is now placed as one piece.
 - **Widescreen: shops** (every disc). The character's portrait has its right width, the item list no longer jumps from side
-  to side while it scrolls, the category icons stay in the middle over it and are no longer drawn too wide.
+  to side while it scrolls, the category icons stay in the middle over it and are no longer drawn too wide. The
+  texts below the list no longer change sides from item to item.
 - Builds from the Chinese and Japanese discs: the game stopped with "native glyph font has no complete decompressed-file provenance"
   on entering a room with a sealstone's effect (the "area effect" panel). These discs keep those lines' fonts uncompressed.
 - **Widescreen stays on from the start**: each start began in 4:3, until the game's screen size question or a loaded save.

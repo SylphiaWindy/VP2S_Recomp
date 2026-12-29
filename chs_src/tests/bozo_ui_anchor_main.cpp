@@ -72,6 +72,10 @@ int main(){
                 const auto list=a.shifts(b,wide,wideShown,false,shown,{clip});
                 for(size_t k=0;k<b.size();++k)if(k!=1 && !shown[k].empty())check(list[k].dx==0,"a shop's list scrolled by "+std::to_string(int(scrolled))+" stays in the middle");
                 check(near(a.shifts({at(6,362,506,445),at(27,379,290,430)},wide,wideShown)[1].dx,left),"the texts below the list keep theirs");}
+            {vp2s::UiAnchors a;const auto below=at(3.2f,361.6f,508.8f,444.8f);   // short or long, in one piece or several: the left side
+                check(near(a.shifts({below,at(37,374,474,431)},wide,wideShown)[1].dx,left),"a long description below the list keeps the left side");
+                a.nextFrame();const auto t=a.shifts({below,at(24,379,182,430),at(194,402,318,430),at(346,374,454,402)},wide,wideShown);
+                for(int k=1;k<4;++k)check(near(t[k].dx,left),"an item's numbers below the list keep together");}
             for(const float top:{151.f,125.f,100.f}){vp2s::UiAnchors a;const auto icons=a.shifts({at(-96,141,597,192),at(20,top,108,181),at(61,152,451,182)},wide,wideShown);
                 check(icons[1].dx==0 && icons[2].dx==0,"the category icons stay in the middle, wherever the pointer is");}
             check(vp2s::uiShownBox(at(35,370,481,397),clip).empty(),"a row out of its scissor has no place");
