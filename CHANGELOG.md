@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-29
+
 ### Fixed
 - When the drive with the disc image dropped out while playing (a handheld's memory card after sleep, a USB drive), the
   game could read nothing more until it was closed: no new music, voices or rooms. It now opens the image again and goes on.
@@ -376,7 +378,8 @@ decryption key included.
 - The function maps the recompiler needs are in the repository (`recomp/maps`), so no Ghidra or other analysis tool is
   needed on the player's PC; the battle core modules (27 and 28) are now read from the disc too.
 
-[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.21...HEAD
+[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.22...HEAD
+[0.1.22]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.18...v0.1.19
