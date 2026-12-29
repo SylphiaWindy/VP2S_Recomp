@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- When the drive with the disc image dropped out while playing (a handheld's memory card after sleep, a USB drive), the
+  game could read nothing more until it was closed: no new music, voices or rooms. It now opens the image again and goes on.
+
+### Changed
+- With Frame Rate above 60, heavy scenes take up to 30 % less of the processor's time: the scene with Hrist in Dipan
+  Castle fell below 60 on a fast PC and now holds it.
+
 ## [0.1.21] - 2026-12-28
 
 ### Fixed
