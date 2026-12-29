@@ -697,6 +697,7 @@ class KernelGuardTests(unittest.TestCase):
         0x255a60,0x254fd0,0x2548a0,0x253670,0x256308,0x255a50,   # lens flare (native_flare.cpp)
         0x220194,   # occlusion pass close (native_occlusion.cpp)
         0x21d7a0,0x21da30,   # frame switches 1537e0 / 153880 (native_scene.cpp)
+        0x23d610,0x29d8b0,   # texture lookups: slots kept for a dropped offscreen target (native_scene.cpp)
         0x1fd014,   # chain push initialisation (native_math.cpp)
         0x2e0a50,0x2b5a50,0x2084c4,
         0x2059b0,0x206708,0x2059a0,0x206730,
