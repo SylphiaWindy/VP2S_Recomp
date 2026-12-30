@@ -8,6 +8,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Widescreen: the characters' portraits in the menu and in battle, and the target's, were a quarter too narrow. They now
   have the same proportions as in 4:3.
+- Widescreen, in shops: the character's portrait was stretched to the sides, the category icons were drawn wider than high,
+  and the texts under the item list changed sides while it scrolled. The list and the icons now always stay in the middle.
+- Widescreen: on the equipment page, the level and the HP stood far from their labels.
 
 ## [0.1.23] - 2026-12-29
 
