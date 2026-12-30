@@ -1583,6 +1583,16 @@ public:
              std::memcpy(&w,p,4);if(w>=0x100000 && w<0x540000 && !(w&3) && !(at&7)){stack+=std::format(" {:x}:{:x}",at-sp,w);++seen;}}
          std::fprintf(stderr,"[vp2s:bozo] fault s0..s7=%x %x %x %x %x %x %x %x sp=%x stack%s\n",c->r[16].uw[0],c->r[17].uw[0],c->r[18].uw[0],
                       c->r[19].uw[0],c->r[20].uw[0],c->r[21].uw[0],c->r[22].uw[0],c->r[23].uw[0],sp,stack.c_str());}
+        // The objects those registers hold: class, owner, list links (+8, +c) and flags (+60..+6f). A freed one still in a
+        // list (report 234408) shows as zeros or another thing's data here, and its neighbour names the list.
+        {std::set<uint32_t> shown;const auto show=[&](const char *name,uint32_t at){
+            if(at<0x500000 || at>0x2000000-0x70 || (at&3) || !shown.insert(at).second)return false;
+            const auto *p=d.runtime().memory.hostPointer(at,0x70);if(!p)return false;
+            uint32_t w[28];std::memcpy(w,p,sizeof(w));
+            std::fprintf(stderr,"[vp2s:bozo] fault object %s %x: %x %x %x %x, +60 %x %x %x %x\n",name,at,w[0],w[1],w[2],w[3],w[24],w[25],w[26],w[27]);
+            return true;};
+         for(unsigned r=16;r<24;++r){const uint32_t at=c->r[r].uw[0];if(!show(("s"+std::to_string(r-16)).c_str(),at))continue;
+             for(const uint32_t link:{8u,12u}){uint32_t next=0;std::memcpy(&next,d.runtime().memory.hostPointer(at+link,4),4);show(link==8?" next":" previous",next);}}}
         if(const char *ram=VP2S_ENV("VP2S_BOZO_BOUNDARY_RAM"))   // diagnostic: EE RAM at the fault
             if(FILE *out=std::fopen(ram,"wb")){std::fwrite(d.runtime().memory.flat(),1,0x2000000,out);std::fclose(out);}
         // A jump to code no module holds (report 210372: mod028's startup list, its header not recognised): each module

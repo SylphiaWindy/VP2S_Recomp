@@ -12481,10 +12481,15 @@ bool nativeMathInstruction(uint8_t *,R5900Context *c,Runtime *rt,uint32_t pc){
         std::memcpy(&a,record(rt,c->r[pc==0x23c188?4:6].uw[0],16),16);
         std::memcpy(&b,record(rt,c->r[5].uw[0],16),16);
         const auto exponent=_mm_set1_epi32(0x7f800000);
-        const auto ae=_mm_and_si128(_mm_castps_si128(a),exponent);
-        const auto be=_mm_and_si128(_mm_castps_si128(b),exponent);
-        if(_mm_movemask_epi8(_mm_or_si128(_mm_cmpeq_epi32(ae,exponent),_mm_cmpeq_epi32(be,exponent))))
-            throw std::runtime_error("nonfinite native component-product input is unqualified");
+        // Exponent 255 is a number on the PS2, past the host's range: taken as the largest one, as elsewhere (vu0Input).
+        // Thrown debris reaches it (Serdberg, report 231663); the products of the others end at that largest one too.
+        const auto largest=[&](__m128 value){
+            const auto bits=_mm_castps_si128(value);
+            const auto past=_mm_cmpeq_epi32(_mm_and_si128(bits,exponent),exponent);
+            const auto held=_mm_or_si128(_mm_and_si128(bits,_mm_set1_epi32(int(0x80000000u))),_mm_set1_epi32(0x7f7fffff));
+            return _mm_castsi128_ps(_mm_or_si128(_mm_and_si128(past,held),_mm_andnot_si128(past,bits)));
+        };
+        a=largest(a);b=largest(b);
         auto normal=[&](__m128 value){
             const auto bits=_mm_castps_si128(value);
             const auto tiny=_mm_cmpeq_epi32(_mm_and_si128(bits,exponent),_mm_setzero_si128());

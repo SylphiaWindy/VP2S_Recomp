@@ -19,6 +19,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Cutscenes with several characters close together, such as the talk between Leone and Arngrim, could drop well below 60
   frames a second (#32). They, and battles, now need much less of the processor, and the game keeps its pace better while
   other programs work in the background.
+- "nonfinite native component-product input": the game could stop with this in Serdberg Mountain Ruins, when a heavy object
+  was thrown. It now goes on, as on the console.
 
 ## [0.1.23] - 2026-12-29
 
