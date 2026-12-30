@@ -26,6 +26,18 @@ The game's own MIPS R5900 and IOP code, rebuilt as a Windows program, drawing na
 - **宽屏**：支持 21:9 超宽屏（F2 → 画面 或 游戏内设置；默认关闭，过场动画仍为 16:9），并修正了宽屏下人物头像、商店图标等的比例。
 - **减少卡顿**：光盘镜像放在机械硬盘上时，提前读取接下来要用的数据（目前仅 Windows）。
 
+![汉化版游戏画面：标题、探索、菜单、武器店、战斗说明、战斗](docs/screenshots/chs_game.jpg)
+
+<p align="center">汉化版光盘：标题、探索、菜单、武器店、战斗说明和战斗（16:9）</p>
+
+![21:9 超宽屏](docs/screenshots/chs_ultrawide.jpg)
+
+<p align="center">21:9 超宽屏</p>
+
+![中文启动器和 F2 设置窗口](docs/screenshots/chs_launcher.jpg)
+
+<p align="center">中文启动器（左）和游戏中的 F2 设置窗口（右）</p>
+
 **使用方法**（Windows）：解压到 `Program Files` 以外的目录，运行 **VP2S Launcher.exe**，选择自己的光盘镜像，点“准备游戏”（只需一次），然后开始游戏。需要 64 位 Windows 10/11、支持 AVX2 的 CPU、OpenGL 3.3，构建时约需 20 GB 空间。
 
 **Linux**：有两种包，显示中文都需要系统里有中文字体（Noto Sans CJK 或文泉驿）。
