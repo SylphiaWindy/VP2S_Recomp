@@ -31,6 +31,9 @@ published by the owner only: the script makes a **draft**.
    Only the kit's `deps/` is shipped (SDL3, Dear ImGui sources); the launcher is built with the system's GCC and must
    need only libc. A Windows run with `--publish` attaches the archive and adds the Linux section to the notes.
 
+6. The Linux AppImage, from that archive, into the same `--out`: `docs/APPIMAGE.md`. `--publish` attaches it as well, and
+   only warns when there is none.
+
 ## Check it before the draft
 
 - A fresh unzip into a path with spaces and accents, offline, with only the bundled kit: `Build VP2S.cmd` (and

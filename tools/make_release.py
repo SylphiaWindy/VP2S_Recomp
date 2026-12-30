@@ -953,12 +953,29 @@ class Release:
             at = lines.index('', lines.index('## Build information') + 2)
             lines[at:at] = ['- `%s`: %.1f MB, SHA-256 `%s` (built with the system\'s GCC, CMake and FFmpeg)'
                             % (os.path.basename(linux), os.path.getsize(linux) / 1e6, sha256_of_file_record(linux))]
+        appimage = self.appimage()
+        if appimage:
+            name, digest = os.path.basename(appimage), sha256_of_file_record(appimage)
+            at = lines.index('## Build information')
+            lines[at:at] = appimage_download_lines(name, digest)
+            at = lines.index('', lines.index('## Build information') + 2)
+            lines[at:at] = ['- `%s`: %.1f MB, SHA-256 `%s` (its compiler and libraries, their licences and where their '
+                            'sources are: `LICENSES/` inside it)' % (name, os.path.getsize(appimage) / 1e6, digest)]
         write_text(os.path.join(self.out, 'RELEASE_NOTES.md'), '\n'.join(lines))
         log('  RELEASE_NOTES.md')
 
     def linux_archive(self):
         """The Linux release a run with --linux left in --out (with its .sha256), else None."""
         path = os.path.join(self.out, linux_archive_name(self.version))
+        if os.path.isfile(path) and os.path.isfile(path + '.sha256'):
+            if not sha256_matches(path):
+                raise ReleaseError('%s does not match its .sha256' % path)
+            return path
+        return None
+
+    def appimage(self):
+        """The AppImage tools/make_appimage.py made of this version in --out (with its .sha256), else None."""
+        path = os.path.join(self.out, '%s-%s-x86_64.AppImage' % (NAME, self.version))
         if os.path.isfile(path) and os.path.isfile(path + '.sha256'):
             if not sha256_matches(path):
                 raise ReleaseError('%s does not match its .sha256' % path)
@@ -980,6 +997,11 @@ class Release:
             assets += [linux, linux + '.sha256']
         else:
             log('  WARNING: no %s: the release would have no Linux download' % linux_archive_name(self.version))
+        appimage = self.appimage()
+        if appimage:
+            assets += [appimage, appimage + '.sha256']
+        else:
+            log('  WARNING: no AppImage of %s: the release would not have it' % self.version)
         cmd = ['gh', 'release', 'create', 'v' + self.version, '--repo', REPO, '--draft', '--target', self.commit,
                '--title', '%s %s' % (NAME, self.version), '--notes-file', os.path.join(self.out, 'RELEASE_NOTES.md')]
         # Only a version with a suffix (0.2.0-rc1) is a pre-release: the owner publishes 0.x versions as releases, and
@@ -1298,6 +1320,18 @@ def linux_download_lines(archive, digest):
         '3. `tar xzf %s`, then run `%s/%s`, select your disc image, **Prepare the game**, **Play**.'
         % (archive, TOP, LINUX_LAUNCHER), '',
         'Saves and settings are in `~/.local/share/vp2s-bozoengine`.', '']
+
+
+def appimage_download_lines(name, digest):
+    return [
+        '## Linux AppImage (SteamOS and other read-only systems)', '',
+        '1. `%s` below. Check it: `sha256sum %s` must print' % (name, name), '',
+        '   ```', '   %s' % digest, '   ```', '',
+        '2. No package to install: the compiler and all the build needs are inside. Put it where about 20 GB are free (the '
+        'game is made in `%s/` beside it), `chmod +x` it and run it: select your disc image, **Prepare the game**, '
+        '**Play**.' % NAME, '',
+        'Saves and settings are in `~/.local/share/vp2s-bozoengine`. To update, download the new AppImage in place of '
+        'the old one.', '']
 
 
 # kit/python3 (Linux): what recomplauncher.json's prepare runs after kit/python/python.exe, the system's python3.

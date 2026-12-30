@@ -424,6 +424,8 @@ enum class Phase
 
 struct Paths
 {
+    std::string work; // where build/, game/ and update/ are: the release folder, or beside an AppImage (read-only itself)
+    bool appImage = false;
     std::string release, source, kit, python, script, buildOut, buildLogs, game, gameExe, elf, iso;
     std::string releaseIni, builtFrom; // the source's release stamp, and the one of the code the game was built from
     std::string user, launcherIni, videoIni, logs, crashes;
@@ -515,17 +517,25 @@ struct App
 #ifdef _WIN32
         p.python = plat::str(r / L"kit" / L"python" / L"python.exe");
 #else
-        p.python = plat::findProgram("python3");
+        // An AppImage (tools/make_appimage.py) brings its own; else the system's.
+        p.python = plat::str(r / L"kit" / L"toolchain" / L"bin" / L"python3");
+        if (!exists(p.python))
+            p.python = plat::findProgram("python3");
 #endif
+        p.work = plat::getEnv("VP2S_APPIMAGE_WORK"); // set by the AppImage's AppRun
+        p.appImage = !p.work.empty();
+        if (!p.appImage)
+            p.work = p.release;
+        const fs::path w = plat::path(p.work);
         p.script = plat::str(r / L"source" / L"tools" / L"vp2s_build.py");
-        p.buildOut = plat::str(r / L"build");
-        p.buildLogs = plat::str(r / L"build" / L"logs");
-        p.game = plat::str(r / L"game");
-        p.gameExe = plat::str(r / L"game" / kGameExeName);
-        p.elf = plat::str(r / L"game" / L"data" / L"bozo" / L"images" / L"main.elf"); // staged by vp2s_build
-        p.iso = plat::str(r / L"game" / L"disc.iso");
+        p.buildOut = plat::str(w / L"build");
+        p.buildLogs = plat::str(w / L"build" / L"logs");
+        p.game = plat::str(w / L"game");
+        p.gameExe = plat::str(w / L"game" / kGameExeName);
+        p.elf = plat::str(w / L"game" / L"data" / L"bozo" / L"images" / L"main.elf"); // staged by vp2s_build
+        p.iso = plat::str(w / L"game" / L"disc.iso");
         p.releaseIni = plat::str(r / L"source" / L"release.ini");
-        p.builtFrom = plat::str(r / L"game" / L"built_from.ini");
+        p.builtFrom = plat::str(w / L"game" / L"built_from.ini");
         p.user = plat::userDirectory();
         const fs::path u = plat::path(p.user);
         p.launcherIni = plat::str(u / L"launcher.ini");
@@ -810,7 +820,7 @@ struct App
 
     // -- updates
 
-    std::string updateDir() const { return plat::str(plat::path(p.release) / L"update"); }
+    std::string updateDir() const { return plat::str(plat::path(p.work) / L"update"); }
 
     // An update's leftovers: the files apply_update.py set aside because they were in use (this launcher's old exe,
     // the kit's Python), listed in update/old_files.txt; deleted now, or at a later start if still in use.
@@ -850,6 +860,8 @@ struct App
 
     void startUpdate(const std::string &tag, const std::string &version)
     {
+        if (p.appImage) // replaced as one file, by the player (the note above the button says so)
+            return;
         if (updating() || building || converting || modelsBusy() || gameRunning || checking || tag.empty() || version.empty())
             return;
         std::error_code ec;
@@ -1181,7 +1193,7 @@ struct App
         std::string out = std::string("VP2S Launcher ") + kVersion + (*kCommit ? std::string(" (") + kCommit + ")" : "") + "\n";
         out += "Source: " + sourceVersion + " " + sourceCommit + ", game built from: " + builtCommit + "\n";
         out += "Step: " + model.errorStep + "\nMessage: " + model.errorMessage + "\n";
-        out += "Disc: " + cfg.disc + "\nRelease folder: " + p.release + "\n\n--- vp2s_build output ---\n";
+        out += "Disc: " + cfg.disc + "\nRelease folder: " + p.work + "\n\n--- vp2s_build output ---\n";
         const size_t from = model.details.size() > 60 ? model.details.size() - 60 : 0;
         for (size_t i = from; i < model.details.size(); ++i)
             out += model.details[i] + "\n";
@@ -1916,7 +1928,7 @@ static void drawReady(App &app, float inner)
                                 "Le jeu est construit une seule fois, à partir de votre disque. Cela prend de 10 à 45 minutes "
                                 "selon le PC, et environ 20 Go d'espace libre."),
                         19, ui::color::ink, 0.92f);
-        const double freeGb = plat::freeBytes(app.p.release) / 1073741824.0;
+        const double freeGb = plat::freeBytes(app.p.work) / 1073741824.0;
         if (freeGb > 0 && freeGb < 20)
         {
             char buf[160];
@@ -2012,16 +2024,22 @@ static void drawReady(App &app, float inner)
         std::string what = std::string(L("Version ", "La version ")) + newVersion + L(" is available.", " est disponible.");
         noteBox(what.c_str(),
                 failed ? app.updateError
+                : app.p.appImage
+                    ? std::string(L("Download the new AppImage and put it in this one's place. Your game folder, saves and settings stay; the game is prepared again.",
+                                    "Téléchargez la nouvelle AppImage et mettez-la à la place de celle-ci. Votre dossier de jeu, vos sauvegardes et vos réglages restent ; le jeu est préparé à nouveau."))
                        : std::string(L("Update downloads and installs it here, then the launcher restarts and Rebuild prepares the game again "
                                        "(only what changed). Your saves and settings stay.",
                                        "Mettre à jour la télécharge et l'installe ici, puis le lanceur redémarre et Reconstruire prépare "
                                        "à nouveau le jeu (seulement ce qui a changé). Vos sauvegardes et réglages restent.")),
                 failed ? ui::color::early : ui::color::cross, inner);
         gap(6);
-        if (ui::button(failed ? L("Try again", "Réessayer") : L("Update", "Mettre à jour"), ImVec2(0, S(48)), ui::Kind::Primary,
-                       !app.building && !app.gameRunning))
-            app.startUpdate(newTag, newVersion);
-        ImGui::SameLine(0, S(12));
+        if (!app.p.appImage)
+        {
+            if (ui::button(failed ? L("Try again", "Réessayer") : L("Update", "Mettre à jour"), ImVec2(0, S(48)), ui::Kind::Primary,
+                           !app.building && !app.gameRunning))
+                app.startUpdate(newTag, newVersion);
+            ImGui::SameLine(0, S(12));
+        }
         if (ui::button(L("Open the release page", "Ouvrir la page de la version"), ImVec2(0, S(48))))
             plat::open(page);
     }
@@ -2586,7 +2604,7 @@ static void drawIncomplete(App &app)
                                  L(" next to it. Unzip the whole download again, keeping its folders together.",
                                    " à côté de lui. Décompressez à nouveau tout le téléchargement, en gardant ses dossiers ensemble.");
     ui::textWrapped(text.c_str(), 19, ui::color::ink);
-    ui::text(app.p.release.c_str(), 15, ui::color::inkFaint);
+    ui::text(app.p.work.c_str(), 15, ui::color::inkFaint);
 }
 
 static void drawFrame(App &app)

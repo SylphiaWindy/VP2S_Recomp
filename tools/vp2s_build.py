@@ -135,6 +135,17 @@ def configure_gcc_paths(env, compiler_bin):
     env['LIBRARY_PATH'] = os.pathsep.join(p.replace('\\', '/') for p in libraries if os.path.isdir(p))
 
 
+def use_bundled_toolchain(env, folder):
+    """The Linux compiler set an AppImage brings: CMake (through its toolchain file) and pkg-config look only there, so a
+    system without development files, or with others, builds the same program."""
+    env['CMAKE_TOOLCHAIN_FILE'] = os.path.join(folder, 'vp2s_toolchain.cmake')
+    env['PKG_CONFIG_LIBDIR'] = os.pathsep.join(os.path.join(folder, d, 'pkgconfig') for d in ('lib', 'share'))
+    for name in ('PKG_CONFIG_PATH', 'PKG_CONFIG_SYSROOT_DIR', 'CC', 'CXX', 'CFLAGS', 'CXXFLAGS', 'CPPFLAGS', 'LDFLAGS', 'CPATH',
+                 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'LIBRARY_PATH', 'LD_LIBRARY_PATH', 'LD_PRELOAD', 'GCC_EXEC_PREFIX',
+                 'CMAKE_PREFIX_PATH', 'CMAKE_GENERATOR'):
+        env.pop(name, None)
+
+
 def sha1_file(path):
     h = hashlib.sha1()
     with open(path, 'rb') as f:
@@ -213,6 +224,11 @@ class Build:
             args.fetch_cache = args.fetch_cache or os.path.join(self.kit, 'deps')
             if os.path.isdir(os.path.join(self.kit, 'ffmpeg')):
                 self.ffmpeg_root = os.path.join(self.kit, 'ffmpeg')
+            bundled = os.path.join(self.kit, 'toolchain')
+            if os.name != 'nt' and os.path.isdir(bundled):  # an AppImage (tools/make_appimage.py): nothing of the system's
+                args.toolchain = args.toolchain or bundled
+                if os.path.abspath(args.toolchain) == bundled:
+                    use_bundled_toolchain(self.env, bundled)
         if args.ffmpeg:
             self.ffmpeg_root = os.path.abspath(args.ffmpeg)
 
@@ -557,7 +573,8 @@ class Build:
 
     def main(self):
         if os.name != 'nt':
-            missing = linux_missing(self.args.toolchain)
+            bundled = 'CMAKE_TOOLCHAIN_FILE' in self.env and self.kit and os.path.isdir(os.path.join(self.kit, 'toolchain'))
+            missing = [] if bundled else linux_missing(self.args.toolchain)
             if missing:
                 emit('ERROR', 'verify', linux_missing_message(missing))
                 return 1
@@ -850,6 +867,26 @@ def remove_stale_sources():
 SOURCE_TIMES = 'source_times.json'
 
 
+def fresh_build_for_release(out):
+    """A read-only release (an AppImage): its files cannot be re-dated, so ninja cannot tell what a newer one changed.
+    The C++ build of another release is removed; the extracted and converted files stay."""
+    try:
+        with open(os.path.join(ROOT, 'release.ini'), encoding='utf-8') as f:
+            release = f.read()
+    except OSError:
+        return
+    record = os.path.join(out, 'built_with_release.ini')
+    try:
+        with open(record, encoding='utf-8') as f:
+            same = f.read() == release
+    except OSError:
+        same = False
+    if not same:
+        shutil.rmtree(os.path.join(out, 'build', 'bozo_port'), ignore_errors=True)
+        with open(record, 'w', encoding='utf-8') as f:
+            f.write(release)
+
+
 def settle_source_times(out, kit, now_ns=None):
     """A release zip dates every file at its commit's time, which an unzip takes as local time: ninja (which only
     compares times) then sees files in the future, or a changed file older than its object. The release's source files
@@ -1090,8 +1127,11 @@ def main():
         sys.exit(make_translation_list(args.disc, args.translation, os.path.abspath(args.out), args.list_out, args.jobs))
     os.makedirs(os.path.abspath(args.out), exist_ok=True)
     if not os.environ.get(ALIAS_ENV):
-        remove_stale_sources()
-        settle_source_times(os.path.abspath(args.out), find_kit(args))
+        if os.access(ROOT, os.W_OK):
+            remove_stale_sources()
+            settle_source_times(os.path.abspath(args.out), find_kit(args))
+        else:
+            fresh_build_for_release(os.path.abspath(args.out))
     if needs_ascii_aliases(args):
         sys.exit(run_through_aliases(args))
     sys.exit(Build(args).main())

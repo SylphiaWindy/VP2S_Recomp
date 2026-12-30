@@ -6,6 +6,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Linux AppImage** (#41): `VP2S_Recomp-<version>-x86_64.AppImage` needs no package of the system: the compiler and all the
+  build needs are inside, for SteamOS and other read-only systems. The game is made in `VP2S_Recomp/` beside it. It does
+  not update itself: the launcher says when there is a newer one to download.
 - The launcher has a "3D models" tab (#21): it lists the disc's characters, monsters, objects and effects, shows a picture of
   the selected one, and exports one or many as .glb files for Blender and other 3D programs, with their skeletons,
   animations and textures. The cutscene faces come with their shapes: closed eyes, mouth positions and expressions.

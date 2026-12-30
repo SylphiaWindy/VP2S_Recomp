@@ -56,6 +56,10 @@ run `VP2S_Recomp/vp2s-launcher`, select your disc image, **Prepare the game** an
 `python3 source/tools/vp2s_build.py --disc <image> --out build --game game`, then `game/play_vp2s.sh`. Saves and
 settings are in `~/.local/share/vp2s-bozoengine`.
 
+**SteamOS and other systems that cannot install packages.** `VP2S_Recomp-<version>-x86_64.AppImage` brings the compiler and
+everything else the build needs. Put it where about 20 GB are free, `chmod +x` it and run it; the game is made in
+`VP2S_Recomp/` beside it ([docs/APPIMAGE.md](docs/APPIMAGE.md)).
+
 ## Screenshots
 
 Captured from the BozoEngine runner (`vp2s-bozo-headless`, USA disc) at the game's own 576 × 416 frame, shown at 4:3.
