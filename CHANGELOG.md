@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Widescreen: in the camp menu's pages (items, equipment, skills, status) the pointer stood beside its list. It now goes
+  with the window it points at.
+- Widescreen, in battle: the command menu (items, magic, change weapon) of the first and fourth character went to the
+  screen's side, away from their plate; on the Pause page, the four attack buttons, L1 and L2 were drawn far from their
+  text; on the result page the money's unit stood far from the amount and the title jumped as it came in; the words over
+  a character ("Target", "Stun") left it near the screen's side.
+
 ## [0.1.24] - 2026-12-30
 
 ### Added
