@@ -96,3 +96,23 @@ Wraps an extracted module in a minimal R5900 ELF, loaded at its address, with th
 Library used by the extractor: SLZ types 0 to 3, SLE decryption (the key is not provided: `VP2S_SLE_KEY` variable or `build/sle_key.txt` file, 32 hexadecimal digits; see `load_sle_key`), reading of block chains. The formats are described in `docs/AUDIT.md`, sections 7.1 to 7.3.
 
 > `out/`, `work/` and `extracted/` contain game data: never version or redistribute them.
+
+## `vp2_export_gltf.py` — models and animations for Blender
+
+Writes a pack's models as glTF 2.0 (`.glb`): meshes, textures, vertex colours, skeletons, skin weights and motions. Blender
+opens them with File > Import > glTF 2.0, and can save them as FBX. It reads the assets `extract.py` and `vp2_archives.py`
+unpacked, and needs BozoEngine 0.7.119 or later (its `tools/native_pack/gltf.py` writes the files).
+
+```powershell
+python tools/vp2_export_gltf.py --list --assets build_usa/extract/assets
+python tools/vp2_export_gltf.py f/00fef2ede0_000.pack --assets build_usa/extract/assets --out build_usa/gltf
+```
+
+- `--list` names the packs that hold a skinned model. A pack often has several models: the character, then its weapons
+  and effects.
+- `--motions PACK...` adds the motions of other packs, matched by bone name; `--no-motions` leaves them all out.
+- Many models use textures of other packs, which it finds through `build_usa/vp2_texture_index.json`
+  (`vp2_texture_keys.py`).
+- Not exported: the shapes of a face, scrolling textures, particles and lights. Effect meshes come out solid.
+
+The files are made from your own disc: do not commit or share them.
