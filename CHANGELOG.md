@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.23-chs.1] - 2026-12-30
+
 Also upstream's 0.1.22 and 0.1.23 and what it made after them (BozoEngine 0.7.120), for every disc.
 
 ### Added
