@@ -7,6 +7,7 @@
 #include "native_language.h"
 #include "native_models.h"
 #include "native_math.h"
+#include "native_short_lock.h"
 #include "bozo/ee/dispatcher.h"
 #include "bozo/ops_fpu.h"
 #include <atomic>
@@ -556,7 +557,7 @@ public:
     // A frame hands them a model at a time (126 in the Bergen cutscene's drawn frames). A sleeping thread takes tens of
     // microseconds to wake on Windows, so after a model the workers spin a little for the next one (kSpinCycles, then
     // sleep: an idle game leaves the cores free), and this thread spins until every mesh is done.
-    // It waits for the meshes, not for the workers: a worker the system has not run yet (asleep, or its core given to
+    // The wait keeps its core (native_short_lock.h). It waits for the meshes, not for the workers: a worker the system has not run yet (asleep, or its core given to
     // another program) takes none and costs nothing. Waiting for each worker to come by made every model wait for the
     // slowest wake-up, 126 times a drawn frame on a busy PC.
     void run(size_t n,const std::function<void(size_t)> &fn){
@@ -569,7 +570,7 @@ public:
         work(gen);
         if(done.load()==n)return;
         const bozo::app::FrameWait wait(bozo::app::FrameWait::Helpers);   // the frame stats: meshes still on the workers
-        for(unsigned spin=0;done.load()!=n;++spin){if(spin<4096)_mm_pause();else std::this_thread::yield();}}
+        waitBriefly([&]{return done.load()==n;});}
 private:
     MeshWorkers(){
         const unsigned cores=std::thread::hardware_concurrency();unsigned n=cores>=8?3:cores>=4?1:0;
@@ -867,7 +868,7 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
     }
     {thread_local std::vector<std::vector<bozo::render::Vertex>> storageHere;auto &storage=storageHere;storage.resize(jobs.size());
         VertexStorage::instance().take(storage);for(size_t k=0;k<jobs.size();++k)jobs[k].storage=std::move(storage[k]);}
-    static std::mutex textureLock;
+    static ShortLock textureLock;
     // A model image is the same for the same arguments all through a capture: what it depends on (files, mesh-part
     // provenance, published blocks) changes only as guest code runs, and the game thread is here. Each thread keeps the
     // capture's answers, and takes the lock once per texture instead of once per batch (the workers queued on it: ~4% of

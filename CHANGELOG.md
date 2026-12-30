@@ -16,6 +16,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Widescreen, in shops: the character's portrait was stretched to the sides, the category icons were drawn wider than high,
   and the texts under the item list changed sides while it scrolled. The list and the icons now always stay in the middle.
 - Widescreen: on the equipment page, the level and the HP stood far from their labels.
+- Cutscenes with several characters close together, such as the talk between Leone and Arngrim, could drop well below 60
+  frames a second (#32). They, and battles, now need much less of the processor, and the game keeps its pace better while
+  other programs work in the background.
 
 ## [0.1.23] - 2026-12-29
 
