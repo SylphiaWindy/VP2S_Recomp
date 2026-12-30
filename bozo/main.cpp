@@ -213,8 +213,9 @@ public:
     // 0x80, colour 0, on the frame's depth. The spell-cast trail (below) uses no part of it, so both run in one frame.
     static constexpr uint8_t kFilterAlpha=13;
     uint64_t filterFrame=~0ull,filterAlphaFrame=~0ull;
-    // Equality, not "up to": a save state takes the frame count back, and a filter of the later frames is then no longer running.
-    bool filterRunning(){return filterFrame!=~0ull && (native.framesEnded()==filterFrame || native.framesEnded()==filterFrame+1);}
+    // Up to 4 frames on: the game skips drawing some when it is late, and one drawn without the mirrored alpha was pale
+    // (issue 44, map 468). A save state takes the count back: a filter of later frames is then no longer running.
+    bool filterRunning(){return filterFrame!=~0ull && native.framesEnded()>=filterFrame && native.framesEnded()-filterFrame<=4;}
     // The least alpha of a texture's texels, kept as long as the texture lives.
     struct LeastAlpha {std::weak_ptr<const bozo::render::Texture> texture;uint32_t least=0;};
     std::unordered_map<const bozo::render::Texture *,LeastAlpha> leastAlphas;

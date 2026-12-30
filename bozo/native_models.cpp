@@ -1630,8 +1630,12 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         // keeps bit 7 and a failing one is never written, so which pixels pass never changes within the object and the
         // engine's DATE (the target's alpha as it was before each batch) is the GS's for every fragment. Map 45 (the
         // decomp map sweep, 2026-12-19): 15 black untextured meshes of alpha 0x80.
-        const auto test=word(object+0x350);bool below=true,above=true;std::string why;
-        for(size_t n=0;n<out.batches.size() && (below || above);++n){const auto &b=out.batches[n];const auto &m=b.material;
+        // With FBA 1 every alpha it writes has bit 7 whatever its As, so which pixels pass never changes either (issue 32,
+        // zeush83: a class 1546d0 object after a boss, one textured batch of alphas on both sides of 0x80). Its batches keep
+        // their own depth and blend. (The engine writes a blended draw's own As: a later batch of the object misses the
+        // pixels an earlier one blended.)
+        const auto test=word(object+0x350);const bool forced=word(object+0x340)==1;bool below=!forced,above=true;std::string why;
+        for(size_t n=0;!forced && n<out.batches.size() && (below || above);++n){const auto &b=out.batches[n];const auto &m=b.material;
             const bool vertexOnly=!m.textured || !m.textureAlpha,modulate=m.textured && m.textureAlpha && m.textureFunction==Material::TextureFunction::Modulate;
             if(!m.alphaBlend || !m.gsBlend || m.blendA!=0 || m.blendB!=1 || m.blendC!=0 || m.blendD!=1 || !(vertexOnly || modulate)){below=above=false;
                 why=std::format(" batch {}/{} blend {} gs {} abcd {}{}{}{} textured {} texAlpha {} func {}",n,out.batches.size(),m.alphaBlend,m.gsBlend,m.blendA,m.blendB,m.blendC,m.blendD,m.textured,m.textureAlpha,int(m.textureFunction));break;}
@@ -1640,10 +1644,11 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
                 if(a>(vertexOnly?0x7fu:0x40u))below=false;
                 if(a<0x80)above=false;}
             if(!below && !above)why=std::format(" batch {}/{} alpha below and above 0x80 (vertexOnly {})",n,out.batches.size(),vertexOnly);}
-        if(test!=0x5c00d || word(object+0x340)!=0 || !(below || above) || shadowClass || deferUntil)
+        if(test!=0x5c00d || (!forced && word(object+0x340)!=0) || !(below || above) || shadowClass || deferUntil)
             throw std::runtime_error(std::format("unported native destination alpha test (object {:x} class {:x} TEST {:x} FBA {:x} below {} above {} shadow {} defer {}{})",object,cls,test,word(object+0x340),below,above,shadowClass,bool(deferUntil),why));
         bool first=true;
         for(auto &b:out.batches){auto &m=b.material;
+            if(forced){m.destinationAlpha=Material::DestinationAlpha::Set;continue;}
             // TEST 0x5c00d: ATE GREATER 0, DATE DATM 1, ZTE GEQUAL; ZBUF ZMSK keeps the depth.
             m.alphaTest=true;m.alphaFunc=Material::AlphaFunc::Greater;m.alphaRef=0;m.depthTest=true;m.depthGreater=false;m.depthWrite=false;
             m.destinationAlpha=Material::DestinationAlpha::Set;m.frameAlpha=true;

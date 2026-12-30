@@ -26,6 +26,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
   other programs work in the background.
 - "nonfinite native component-product input": the game could stop with this in Serdberg Mountain Ruins, when a heavy object
   was thrown. It now goes on, as on the console.
+- In the scene after the battle with Odin the game stopped with "unqualified native DOF block mode" when Alicia's ring falls
+  (#34): the blur there can be completely transparent for a moment. The same scenes also ran at about half speed.
+- The game stopped with "unported native destination alpha test" in a scene after a boss battle (#32).
+- On a snowy field the trees and the distance flickered pale when the game skipped a picture, for example after a pause (#44).
 
 ## [0.1.23] - 2026-12-29
 
