@@ -77,6 +77,8 @@ published by the owner only: the script makes a **draft**.
   pictures with `GALLIUM_DRIVER=d3d12` (they match Windows'). Scripts: D:\BozoScratch\VP2S\linux\*.sh.
 - The AppImage: on a system without a compiler (or with it hidden), it unpacks, the launcher builds the game, `--play`
   starts it; the next version's AppImage put beside it updates the folder and rebuilds.
+- The AppImage as RecompLauncher installs it: unpacked (`--appimage-extract`), never run, `recomplauncher.json` at its
+  top. `tools/check_recomplauncher.py` checks that its prepare step starts there without the system's compiler.
 - An update over the previous version (from the second release on): unzipped over it, rebuilt, played, saves kept.
 
 ## Publish

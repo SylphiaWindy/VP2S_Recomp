@@ -4,5 +4,5 @@
   "launcher": "vp2s-launcher",
   "play": "game/play_vp2s.sh",
   "icon": "source/launcher/vp2s.ico",
-  "engine_commit": "866bc86de8243d94ce8594707f9eaea3fb5ea946"
+  "engine_commit": "a7d1aafbcd18ec60fa70a7e318a2b30c64fb3b57"
 }

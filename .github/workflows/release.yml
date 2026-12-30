@@ -179,6 +179,12 @@ jobs:
           "$t/$name" --self-check "$WORK/check/Jérôme Games/not_a_disc.iso" --report "$t/self-check.txt" || {
             cat "$t/self-check.txt"; echo "::error::the AppImage's self-check failed"; exit 1; }
           grep -q "^version $VERSION$" "$t/self-check.txt"
+          # As RecompLauncher takes it: unpacked, never run, the recomplauncher.json at its top followed there.
+          r="$WORK/check/Recomp Jérôme"
+          rm -rf "$r" && mkdir -p "$r"
+          (cd "$r" && "$t/$name" --appimage-extract > /dev/null && mv squashfs-root vp2s-recomp)
+          (cd /tmp && env -u APPIMAGE -u APPIMAGE_EXTRACT_AND_RUN "$r/vp2s-recomp/AppRun" --version)
+          python tools/check_recomplauncher.py "$r/vp2s-recomp" "$WORK/check/Jérôme Games/not_a_disc.iso"
           # Its compiler, from the unpacked folder and with nothing of the system's: C++, a library, a program that runs.
           kit="$t/VP2S_Recomp/kit/toolchain"
           mkdir "$t/probe"
