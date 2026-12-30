@@ -9308,13 +9308,29 @@ bool nativeEmitterClock(R5900Context *c,Runtime *rt,uint32_t pc){
 // fourth step's negative clamp uses vf29.x (the negated original M[1][0])
 // instead of c.x, as the listing does. Elimination order, lanes and the
 // 0 - x / x * Q forms follow the listing pair by pair (sequential VU).
+// Every step truncates, as the console and PCSX2 do, not the nearest-even of
+// vuAdd / vuMul: a matrix turned by exactly 90 degrees has zero pivots, the
+// clamp's 1e-5 magnifies the last bit 1e5 times, and what is left of it decides.
+// Chateau Obsession's barred gate (map 280): truncated, a photon's point lies far
+// outside the gate's box, the bounce normal comes out sideways and the photon
+// passes; rounded to nearest it bounced back (issue 34). All 16 words of that
+// inverse equal PCSX2's.
+uint32_t towardsZero(uint32_t a,uint32_t b,uint32_t q,bool product){
+    // q = a * b (product) or a / b rounded to nearest: one step towards zero when that went past the exact value.
+    const auto ordinary=[](uint32_t x){const auto e=x>>23&255;return e!=0 && e!=255;};
+    if(!ordinary(a) || !ordinary(b) || !ordinary(q))return q;
+    const auto size=[](uint32_t x){return double(std::bit_cast<float>(x&0x7fffffffu));};
+    return (product?size(q)>size(a)*size(b):size(q)*size(b)>size(a))?q-1:q;}
 std::array<VuWords,4> program2d0(std::array<VuWords,4> v){
+    const auto vuMul=[](uint32_t a,uint32_t b){uint32_t f=0;return towardsZero(a,b,bozo::ps2f::mul(a,b,f),true);};
+    const auto vuAdd=[](uint32_t a,uint32_t b){uint32_t f=0;return bozo::ps2f::add(a,b,f);};
+    const auto vuSub=[](uint32_t a,uint32_t b){uint32_t f=0;return bozo::ps2f::add(a,b^0x80000000u,f);};
     const uint32_t one=0x3f800000u,cx=0xb727c5acu,cy=0x3727c5acu;
     const auto negative=[](uint32_t x){return (x&0x80000000u) && (x&0x7f800000u);};
     const auto key=[](uint32_t x){const int32_t m=int32_t(x&0x7fffffffu);return (x&0x80000000u)?-m:m;};
     const auto vmin=[&](uint32_t a,uint32_t b){return key(a)<=key(b)?a:b;};
     const auto vmax=[&](uint32_t a,uint32_t b){return key(a)>=key(b)?a:b;};
-    const auto inv=[&](uint32_t p){uint32_t f=0;const auto saved=_mm_getcsr();const auto q=bozo::ps2f::div(one,p,f);_mm_setcsr(saved);return q;};
+    const auto inv=[&](uint32_t p){uint32_t f=0;const auto saved=_mm_getcsr();const auto q=towardsZero(one,p,bozo::ps2f::div(one,p,f),false);_mm_setcsr(saved);return q;};
     auto &r1=v[0],&r2=v[1],&r3=v[2],&r4=v[3];VuWords t29{},t28{},t27{},t26{},t25{},t24{},p{};
     const auto lanes=[](VuWords &d,unsigned mask,auto f){for(unsigned i=0;i<4;++i)if(mask>>i&1)d[i]=f(i);};
     // step 1: pivot r1.x
@@ -10118,8 +10134,18 @@ bool mathBlock7(R5900Context *c,Runtime *rt,uint32_t pc){
             if(a<b+0x90 && b<a+64)throw std::runtime_error("inverse pivot weights alias their scalar frame");};
         apart(input);apart(output);
         float matrix[4][4],maxima[4]={},weights[4][4];std::memcpy(matrix,input,64);
+        // A runaway body's place (issues 32, 34): the VU's own arithmetic, which saturates and never refuses.
+        const auto wide=[&]{
+            Ps2Word source[4][4],largest[4]={};
+            for(unsigned row=0;row<4;++row)for(unsigned lane=0;lane<4;++lane){
+                source[row][lane]=Ps2Word::load(input+16*row+4*lane).abs();if(source[row][lane]>largest[lane])largest[lane]=source[row][lane];}
+            const struct Flags{unsigned saved=_mm_getcsr();~Flags(){_mm_setcsr(saved);}} flags;
+            for(unsigned row=0;row<4;++row){const auto scale=kPs2One/largest[row];
+                for(unsigned lane=0;lane<4;++lane)(source[row][lane]*scale).store(frame+16*row+4*lane);}
+            return true;
+        };
+        for(unsigned at=0;at<64;at+=4)if(Ps2Word::load(input+at).abs()>Ps2Word::of(1.e8f))return wide();
         for(unsigned row=0;row<4;++row)for(unsigned lane=0;lane<4;++lane){
-            pairQualified(matrix[row][lane]);if(std::abs(matrix[row][lane])>1.e8f)throw std::runtime_error("unqualified inverse pivot matrix input");
             matrix[row][lane]=std::abs(matrix[row][lane]);maxima[lane]=std::max(maxima[lane],matrix[row][lane]);
         }
         // Publish only the pivot-selection table the original scalar inverse
@@ -10130,7 +10156,7 @@ bool mathBlock7(R5900Context *c,Runtime *rt,uint32_t pc){
             volatile float inverse=maxima[row]==0?std::numeric_limits<float>::max():1.f/maxima[row];
             const auto scale=pairNormal(inverse);
             for(unsigned lane=0;lane<4;++lane){
-                if(double(matrix[row][lane])*scale>std::numeric_limits<float>::max())throw std::runtime_error("inverse pivot weight overflow");
+                if(double(matrix[row][lane])*scale>std::numeric_limits<float>::max())return wide();
                 weights[row][lane]=pairProduct(matrix[row][lane],scale);
             }
         }
@@ -12492,10 +12518,15 @@ bool nativeMathInstruction(uint8_t *,R5900Context *c,Runtime *rt,uint32_t pc){
         std::memcpy(&a,record(rt,c->r[pc==0x23c088?4:6].uw[0],16),16);
         std::memcpy(&b,record(rt,c->r[5].uw[0],16),16);
         const auto exponent=_mm_set1_epi32(0x7f800000);
-        const auto ae=_mm_and_si128(_mm_castps_si128(a),exponent);
-        const auto be=_mm_and_si128(_mm_castps_si128(b),exponent);
-        if(_mm_movemask_epi8(_mm_or_si128(_mm_cmpeq_epi32(ae,exponent),_mm_cmpeq_epi32(be,exponent))))
-            throw std::runtime_error("nonfinite native component-product input is unqualified");
+        // Exponent 255 is a number on the PS2, past the host's range: taken as the largest one, as elsewhere (vu0Input).
+        // Thrown debris reaches it (Serdberg, report 231663); the products of the others end at that largest one too.
+        const auto largest=[&](__m128 value){
+            const auto bits=_mm_castps_si128(value);
+            const auto past=_mm_cmpeq_epi32(_mm_and_si128(bits,exponent),exponent);
+            const auto held=_mm_or_si128(_mm_and_si128(bits,_mm_set1_epi32(int(0x80000000u))),_mm_set1_epi32(0x7f7fffff));
+            return _mm_castsi128_ps(_mm_or_si128(_mm_and_si128(past,held),_mm_andnot_si128(past,bits)));
+        };
+        a=largest(a);b=largest(b);
         auto normal=[&](__m128 value){
             const auto bits=_mm_castps_si128(value);
             const auto tiny=_mm_cmpeq_epi32(_mm_and_si128(bits,exponent),_mm_setzero_si128());

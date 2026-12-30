@@ -142,7 +142,8 @@ void updateCameraShapes(Runtime *rt,uint64_t frame){
 }
 namespace {
 // The game's other reads of its answer that make things narrower or taller for a television to stretch (camera shapes,
-// name plates, map markers, pictures, the menu's portraits): tools/vp2_bozo_kernel.py SCREEN_SITES. Each is dsrl32 rd, rt, 31.
+// name plates, map markers, pictures, the menu's and the battle's portraits): tools/vp2_bozo_kernel.py SCREEN_SITES.
+// Each is dsrl32 rd, rt, 31.
 struct ShapeSite{uint32_t pc,word;};
 constexpr ShapeSite kShapeSites[]={
     {0x360f90,0x00031ffe},{0x361094,0x000427fe},{0x361198,0x00031ffe},{0x36ec94,0x000427fe},{0x373a34,0x000217fe},

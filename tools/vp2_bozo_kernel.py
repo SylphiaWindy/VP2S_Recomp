@@ -1255,7 +1255,8 @@ SCREEN_SITES={
     # How far to the sides the battle draws its marker, arrow and damage numbers (kSideSites).
     'mod028':((0x387390,0x3c03439e),(0x3873a4,0x3c03c39e),(0x3873e8,0x3c03438a),(0x387408,0x3c03c38a),(0x384cb0,0x3c044390),
               (0x384ce4,0x3c04c390),(0x501a7c,0x3c03c39e),(0x501a90,0x3c03439e),(0x501cb0,0x3c02c39e),(0x501cc4,0x3c02439e),
-              (0x388a8c,0x000217fe),(0x44ecc4,0x000217fe),(0x4bd95c,0x000217fe)),   # the battle's portraits (its copy of the answer)
+              # The battle's portraits, by its own copy of the answer (mod027 puts it in bit 3 of the battle record's +f8).
+              (0x388a8c,0x000217fe),(0x44ecc4,0x000217fe),(0x4bd95c,0x000217fe)),
 }
 def cheat_native_sites(name,data):
     sites=CHEAT_SITES.get(name,())+SCREEN_SITES.get(name,())

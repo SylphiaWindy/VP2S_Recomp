@@ -238,24 +238,34 @@ public:
     // The scene's batches held back for image 13. Drawn once the solid scene's depth is complete, only the surface in front
     // passes the depth test, so a solid batch of alpha 1.0 over an image that is 1.0 everywhere needs no draw at all: most
     // of a cave's batches (issue #37).
-    std::vector<vp2s::NativeModelBatch> filterAlphaHeld;
+    // Each is drawn over the vertices its own draw already put in the frame: copied, they were a tenth of a group shot's work.
+    struct HeldAlpha{bozo::render::Material material;std::array<float,16> matrix;std::shared_ptr<const bozo::render::Texture> texture;uint32_t first,count;};
+    std::vector<HeldAlpha> filterAlphaHeld;uint64_t filterAlphaPublish=~0ull;
+    std::vector<uint32_t> drawnFirst;   // drawModelBatches: where each batch's vertices begin in the frame (~0: drawn with others)
     bool filterAlphaFull=false;   // image 13 held 1.0 everywhere when the held batches began
     void flushFilterAlpha(){
+        auto &renderer=bozo::render::Renderer::instance();
+        if(renderer.publishes()!=filterAlphaPublish)filterAlphaHeld.clear();   // another frame: image 13 starts afresh in it
         for(const auto &batch:filterAlphaHeld){auto m=batch.material;
             m.target=kFilterAlpha;m.targetWidth=m.targetHeight=0;m.frameDepth=true;m.depthWrite=false;m.alphaBlend=true;
             m.blend=bozo::render::Material::Blend::Alpha;m.gsBlend=true;m.blendA=2;m.blendB=2;m.blendC=0;m.blendD=2;m.colourMask=0xFu;m.fog=false;
-            drawTextured(m,batch.matrix.data(),batch.vertices.data(),batch.vertices.size(),batch.texture);}
+            if(batch.texture && !m.tex0)m.tex0=batch.texture->key?batch.texture->key:uint64_t(reinterpret_cast<uintptr_t>(batch.texture.get()));   // as drawTextured
+            renderer.drawRange(m,batch.matrix.data(),batch.first,batch.count,batch.texture);}
         if(!filterAlphaHeld.empty())filterAlphaFull=false;
         filterAlphaHeld.clear();
     }
     void mirrorFilterAlpha(const vp2s::NativeModelSubmission &submission){
         if(!filterRunning() || scene.offscreenTarget())return;
-        if(filterAlphaFrame!=native.framesEnded()){filterAlphaFrame=native.framesEnded();filterAlphaHeld.clear();solidFrameImage(kFilterAlpha);filterAlphaFull=true;}
+        if(filterAlphaFrame!=native.framesEnded()){filterAlphaFrame=native.framesEnded();filterAlphaHeld.clear();solidFrameImage(kFilterAlpha);filterAlphaFull=true;
+            filterAlphaPublish=bozo::render::Renderer::instance().publishes();}
         static const bool all=VP2S_ENV("VP2S_BOZO_FILTER_ALPHA_ALL")!=nullptr;   // comparison only: every batch, at once
-        for(const auto &batch:submission.batches){
-            const auto &m=batch.material;
+        for(size_t i=0;i<submission.batches.size();++i){const auto &batch=submission.batches[i];
+            const auto &m=batch.material;if(batch.vertices.empty())continue;
             if(!all && filterAlphaFull && m.depthTest && m.depthWrite && !m.alphaBlend && writesFullAlpha(batch))continue;
-            filterAlphaHeld.push_back(batch);
+            uint32_t first=i<drawnFirst.size()?drawnFirst[i]:~0u;
+            if(first==~0u){auto &renderer=bozo::render::Renderer::instance();first=renderer.builtVertices();
+                std::copy(batch.vertices.begin(),batch.vertices.end(),renderer.appendVertices(uint32_t(batch.vertices.size())));}
+            filterAlphaHeld.push_back({m,batch.matrix,batch.texture,first,uint32_t(batch.vertices.size())});
             // One that leaves no depth does not hide what the scene draws behind it later: in its turn.
             if(all || !m.depthTest || !m.depthWrite)flushFilterAlpha();
         }
@@ -436,8 +446,9 @@ public:
             auto material=batch.material;material.depthWrite=false;
             drawTextured(material,m.data(),batch.vertices.data(),batch.vertices.size(),batch.texture);}
         const float wide=[&]{const auto t=scene.frameTarget();return !offscreen && t && t->displayWidth()>t->width?t->displayWidth()/t->width:1.f;}();
+        drawnFirst.clear();
         for(const auto &batch:submission.batches){
-            key(batch);
+            key(batch);drawnFirst.push_back(bozo::render::Renderer::instance().builtVertices());
             if(!offscreen){
                 if(batch.stretch && wide!=1){auto m=batch.matrix;for(unsigned j=0;j<4;++j)m[4*j]=wide*m[4*j]+2048.f*(1-wide)*m[4*j+3];
                     drawTextured(batch.material,m.data(),batch.vertices.data(),batch.vertices.size(),batch.texture);continue;}
@@ -448,7 +459,7 @@ public:
                     auto m=batch.matrix;for(unsigned j=0;j<4;++j)m[4*j]=wide*m[4*j]+2048.f*(1-wide)*m[4*j+3];
                     float u0=batch.vertices[0].u,u1=u0;for(const auto &v:batch.vertices){u0=std::min(u0,v.u);u1=std::max(u1,v.u);}
                     const float middle=(u0+u1)/2;auto vertices=batch.vertices;for(auto &v:vertices)v.u=middle+(v.u-middle)*wide;
-                    auto material=batch.material;material.clampU=true;
+                    auto material=batch.material;material.clampU=true;drawnFirst.back()=~0u;   // other vertices
                     drawTextured(material,m.data(),vertices.data(),vertices.size(),batch.texture);continue;}
                 if(uiDx){auto m=batch.matrix;for(unsigned j=0;j<4;++j)m[4*j]+=uiDx*m[4*j+3];   // widescreen: a placed 2D view's anchor
                     drawTextured(batch.material,m.data(),batch.vertices.data(),batch.vertices.size(),batch.texture);continue;}
@@ -730,13 +741,13 @@ public:
 #if defined(VP2S_BOZO_WINDOW) && defined(BOZO_NET_PLAYER_NAMES)
     std::vector<bozo::app::PictureLabel> coopLabels;bool coopLabelsShown=false;
 #endif
-    void coopLabel(float x,float y,const std::string &text,uint32_t rgb){
+    void coopLabel(float x,float y,const std::string &text,uint32_t rgb,float shown=1.f){
 #if defined(VP2S_BOZO_WINDOW) && defined(BOZO_NET_PLAYER_NAMES)
         const auto frame=scene.frameTarget();if(!frame || text.empty())return;
         const float w=float(frame->displayWidth()),h=float(frame->height);if(!(w>0 && h>0))return;
-        coopLabels.push_back({.x=(x-(2048-w/2))/w,.y=(y-(2048-h/2))/h,.text=text,.rgba=0xff000000u|(rgb&0xffffffu),.height=16.f/448});
+        coopLabels.push_back({.x=(x-(2048-w/2))/w,.y=(y-(2048-h/2))/h,.text=text,.rgba=uint32_t(255.f*shown)<<24|(rgb&0xffffffu),.height=16.f/448});
 #else
-        (void)x;(void)y;(void)text;(void)rgb;
+        (void)x;(void)y;(void)text;(void)rgb;(void)shown;
 #endif
     }
     void publishCoopLabels(){
@@ -773,16 +784,19 @@ public:
             int disc=-1;for(int d=0;d<4;++d)if(std::fabs(s.uv[0]*256-(kDisc[d]-0.5f))<1)disc=d;
             if(disc<0)continue;
             const int player=owners[size_t(kBit[disc])];if(player<0 || player>3)continue;
+            // As far in as its disc: the party panel fades out while the leader walks.
+            const float shown=std::min(1.f,float(s.colour>>24)/128.f);if(shown<0.02f)continue;
+            const auto faded=[&](uint32_t rgba){return uint32_t(float(rgba>>24)*shown)<<24|(rgba&0xffffffu);};
             // Above the disc, centred: the player's name when they chose one, else two glyphs 6 x 9 with a gap of 2.
             const float x0=float(c[0][0])/16,y0=float(c[0][1])/16,gw=6,gh=9,gap=2,left=x0+w/2-(2*gw+gap)/2,top=y0-gh-3;
             if(const auto name=vp2s::coop::playerName(player);!name.empty()){
                 const auto shift=vp2s::uiShift(shifts[i]);
-                coopLabel(shift[0]*(x0+w/2)+shift[12],y0-2,name,kTint[player]);continue;}
+                coopLabel(shift[0]*(x0+w/2)+shift[12],y0-2,name,kTint[player],shown);continue;}
             tris.clear();
             for(const auto [t,rgba]:{std::pair{1.6f,0x80000000u},std::pair{0.75f,kTint[player]}})
                 for(int g=0;g<2;++g){const float ox=left+g*(gw+gap);
                     for(const auto &line:glyphs[g==0?0:size_t(player+1)])for(size_t k=1;k<line.size();++k)
-                        segment(ox+line[k-1][0]*gw,top+line[k-1][1]*gh,ox+line[k][0]*gw,top+line[k][1]*gh,t,rgba);}
+                        segment(ox+line[k-1][0]*gw,top+line[k-1][1]*gh,ox+line[k][0]*gw,top+line[k][1]*gh,t,faded(rgba));}
             const auto shift=vp2s::uiShift(shifts[i]);
             bozo::render::Renderer::instance().draw(m,shift.data(),tris.data(),tris.size());
             if(VP2S_ENV("VP2S_COOP_TRACE"))std::fprintf(stderr,"[vp2s:coop] tag P%d over disc %d at %.0f,%.0f\n",player+1,disc,x0-1728,y0-1824);
@@ -1598,6 +1612,16 @@ public:
              std::memcpy(&w,p,4);if(w>=0x100000 && w<0x540000 && !(w&3) && !(at&7)){stack+=std::format(" {:x}:{:x}",at-sp,w);++seen;}}
          std::fprintf(stderr,"[vp2s:bozo] fault s0..s7=%x %x %x %x %x %x %x %x sp=%x stack%s\n",c->r[16].uw[0],c->r[17].uw[0],c->r[18].uw[0],
                       c->r[19].uw[0],c->r[20].uw[0],c->r[21].uw[0],c->r[22].uw[0],c->r[23].uw[0],sp,stack.c_str());}
+        // The objects those registers hold: class, owner, list links (+8, +c) and flags (+60..+6f). A freed one still in a
+        // list (report 234408) shows as zeros or another thing's data here, and its neighbour names the list.
+        {std::set<uint32_t> shown;const auto show=[&](const char *name,uint32_t at){
+            if(at<0x500000 || at>0x2000000-0x70 || (at&3) || !shown.insert(at).second)return false;
+            const auto *p=d.runtime().memory.hostPointer(at,0x70);if(!p)return false;
+            uint32_t w[28];std::memcpy(w,p,sizeof(w));
+            std::fprintf(stderr,"[vp2s:bozo] fault object %s %x: %x %x %x %x, +60 %x %x %x %x\n",name,at,w[0],w[1],w[2],w[3],w[24],w[25],w[26],w[27]);
+            return true;};
+         for(unsigned r=16;r<24;++r){const uint32_t at=c->r[r].uw[0];if(!show(("s"+std::to_string(r-16)).c_str(),at))continue;
+             for(const uint32_t link:{8u,12u}){uint32_t next=0;std::memcpy(&next,d.runtime().memory.hostPointer(at+link,4),4);show(link==8?" next":" previous",next);}}}
         if(const char *ram=VP2S_ENV("VP2S_BOZO_BOUNDARY_RAM"))   // diagnostic: EE RAM at the fault
             if(FILE *out=std::fopen(ram,"wb")){std::fwrite(d.runtime().memory.flat(),1,0x2000000,out);std::fclose(out);}
         // A jump to code no module holds (report 210372: mod028's startup list, its header not recognised): each module
@@ -2142,6 +2166,16 @@ std::vector<std::pair<int,int>> engineResolutions() __asm__("__real__ZN4bozo3app
 std::vector<std::pair<int,int>> offeredResolutions() __asm__("__wrap__ZN4bozo3app5video11resolutionsEv");
 std::vector<std::pair<int,int>> offeredResolutions(){return vp2s::withUltrawideSizes(engineResolutions());}
 #endif
+
+// The game's thread one step above normal, on 4 cores and more: a frame has a fixed time, and a program working in the
+// background took this thread's core for whole time slices in the middle of one. It sleeps between frames; the mesh
+// workers it waits for are above it (native_models.cpp).
+void gameThreadPriority(){
+#ifdef _WIN32
+    if(std::thread::hardware_concurrency()>=4)SetThreadPriority(GetCurrentThread(),1);   // THREAD_PRIORITY_ABOVE_NORMAL
+#endif
+}
+
 int main(int argc,char **argv) {
     vp2s::ps2Denormals();   // the game runs on this thread
 #ifdef _WIN32
@@ -2473,11 +2507,18 @@ int main(int argc,char **argv) {
                 bozo::render::TextureReplacements::instance().setFolder(pack);}
 #endif
         if(const char *slow=VP2S_ENV("VP2S_BOZO_SLOW_FRAMES")){
-            // Diagnostic: every game frame that took longer than <ms> of host time (load stalls).
+            // Diagnostic: every game frame that took longer than <ms> of host time (load stalls), and on Windows the time
+            // this thread itself ran in it, which other programs on a busy PC hardly change.
             const double limit=std::stod(slow);auto previous=host.native.onFrame;
-            host.native.onFrame=[previous,limit,last=std::chrono::steady_clock::now()](uint64_t frame,const R5900Context *ctx)mutable{
+            host.native.onFrame=[previous,limit,last=std::chrono::steady_clock::now(),ran=uint64_t(0),stamp=uint64_t(0)](uint64_t frame,const R5900Context *ctx)mutable{
                 const auto now=std::chrono::steady_clock::now();const double ms=std::chrono::duration<double,std::milli>(now-last).count();last=now;
-                if(ms>limit)std::fprintf(stderr,"[vp2s:slow] frame %llu took %.1f ms\n",(unsigned long long)frame,ms);
+                double own=ms;
+#ifdef _WIN32
+                ULONG64 cycles=0;QueryThreadCycleTime(GetCurrentThread(),&cycles);const uint64_t tsc=__rdtsc();
+                if(tsc>stamp)own=ms*double(cycles-ran)/double(tsc-stamp);
+                ran=cycles;stamp=tsc;
+#endif
+                if(ms>limit)std::fprintf(stderr,"[vp2s:slow] frame %llu took %.1f ms (own %.1f)\n",(unsigned long long)frame,ms,own);
                 if(previous)previous(frame,ctx);};
         }
         if(const char *at=VP2S_ENV("VP2S_BOZO_TRACE_MODELS_AT")){
@@ -2940,7 +2981,7 @@ int main(int argc,char **argv) {
             if(const char *list=VP2S_ENV("VP2S_WINDOW_CAPTURE_FRAMES")){std::stringstream in(list);for(std::string item;std::getline(in,item,',');)if(!item.empty())window.captureFrames.push_back(std::stoull(item));}
             std::string failure;
             bozo::app::Game game;
-            game.run=[&]{try{frames=host.native.run();return 0;}catch(const std::exception &e){failure=e.what();return 1;}};
+            game.run=[&]{gameThreadPriority();try{frames=host.native.run();return 0;}catch(const std::exception &e){failure=e.what();return 1;}};
             game.stop=[&]{host.native.requestStop();};
             game.framesEnded=[&]{return host.native.framesEnded();};
             game.saveState=[&](int slot){host.native.requestSave(bozo::app::stateSlotPath(slot));};
@@ -2972,6 +3013,7 @@ int main(int argc,char **argv) {
             return code==3?3:0;
         }
 #endif
+        gameThreadPriority();
         try{frames=host.native.run();
 #ifdef VP2S_NETPLAY
             lockstep.finish();

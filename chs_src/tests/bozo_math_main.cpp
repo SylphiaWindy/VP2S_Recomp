@@ -598,12 +598,13 @@ int main(int argc,char **argv){try{
         check(!std::memcmp(&c,&expected,sizeof(c)) && !std::memcmp(r.memory.flat(),reference.memory.flat(),bozo::kFlatBytes));
     }
     R5900Context invalid{};invalid.r[6].uw[0]=object+0x560;invalid.r[5].uw[0]=object+0x570;invalid.r[3].uw[0]=object+0x580;
-    const uint32_t nan=0x7fc00000;std::memcpy(p+0x560,&nan,4);uint32_t prior[4];std::memcpy(prior,p+0x580,16);
-    bool nonfiniteRejected=false;try{vp2s::nativeMathInstruction(r.memory.flat(),&invalid,&r,0x211cbc);}catch(const std::runtime_error &){nonfiniteRejected=true;}
-    check(nonfiniteRejected && !std::memcmp(prior,p+0x580,16));
-    invalid.r[4].uw[0]=object+0x560;nonfiniteRejected=false;
-    try{vp2s::nativeMathInstruction(r.memory.flat(),&invalid,&r,0x23c088);}catch(const std::runtime_error &){nonfiniteRejected=true;}
-    check(nonfiniteRejected && !std::memcmp(prior,p+0x580,16));
+    // Past the host's range (exponent 255): the largest number, never a stop (report 231663).
+    const uint32_t beyond[4]{0x7fc00000,0xff800000,0x7f000000,0x7fffffff},by[4]{0x3f800000,0x3f800000,0x7f000000,0};
+    const uint32_t held[4]{0x7f7fffff,0xff7fffff,0x7f7fffff,0};
+    std::memcpy(p+0x560,beyond,16);std::memcpy(p+0x570,by,16);
+    check(vp2s::nativeMathInstruction(r.memory.flat(),&invalid,&r,0x211cbc) && !std::memcmp(held,p+0x580,16));
+    invalid.r[4].uw[0]=object+0x560;std::memset(p+0x580,0xa4,16);
+    check(vp2s::nativeMathInstruction(r.memory.flat(),&invalid,&r,0x23c088) && !std::memcmp(held,p+0x580,16));
     std::memset(p,0,0x54);uint32_t type=0x1590d0;std::memcpy(p,&type,4);
     R5900Context c{};c.r[4].uw[0]=object;const auto saved=c;
     check(vp2s::nativeMathInstruction(r.memory.flat(),&c,&r,0x29e0a0));check(!std::memcmp(&saved,&c,sizeof(c)) && p[0x50]==0);

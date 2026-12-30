@@ -1,11 +1,13 @@
 // Native mesh assets, game object records and scalar rendering mathematics.
 // No runtime packet decoding, transport replay or vector-machine state.
+#include "native_coop.h"
 #include "native_cast.h"
 #include "bozo/app/frame_waits.h"
 #include "native_env.h"
 #include "native_language.h"
 #include "native_models.h"
 #include "native_math.h"
+#include "native_short_lock.h"
 #include "bozo/ee/dispatcher.h"
 #include "bozo/ops_fpu.h"
 #include <atomic>
@@ -555,7 +557,7 @@ public:
     // A frame hands them a model at a time (126 in the Bergen cutscene's drawn frames). A sleeping thread takes tens of
     // microseconds to wake on Windows, so after a model the workers spin a little for the next one (kSpinCycles, then
     // sleep: an idle game leaves the cores free), and this thread spins until every mesh is done.
-    // It waits for the meshes, not for the workers: a worker the system has not run yet (asleep, or its core given to
+    // The wait keeps its core (native_short_lock.h). It waits for the meshes, not for the workers: a worker the system has not run yet (asleep, or its core given to
     // another program) takes none and costs nothing. Waiting for each worker to come by made every model wait for the
     // slowest wake-up, 126 times a drawn frame on a busy PC.
     void run(size_t n,const std::function<void(size_t)> &fn){
@@ -568,7 +570,7 @@ public:
         work(gen);
         if(done.load()==n)return;
         const bozo::app::FrameWait wait(bozo::app::FrameWait::Helpers);   // the frame stats: meshes still on the workers
-        for(unsigned spin=0;done.load()!=n;++spin){if(spin<4096)_mm_pause();else std::this_thread::yield();}}
+        waitBriefly([&]{return done.load()==n;});}
 private:
     MeshWorkers(){
         const unsigned cores=std::thread::hardware_concurrency();unsigned n=cores>=8?3:cores>=4?1:0;
@@ -612,6 +614,28 @@ private:
     std::mutex lock;std::vector<std::vector<bozo::render::Vertex>> spare;
 };
 }
+std::optional<TextureKey> nativeMisnamedPicture(Runtime *rt,uint32_t model,uint32_t slot){
+    struct Row{TextureKey named[2],real[2];};
+    static constexpr Row rows[]={
+        {{{0x39317076,0xccc},{0x39317076,0xccd}},{{0x33337076,0xa76},{0x33337076,0xa77}}},   // f6d6a7f0 +77880: the giant's forearm
+        {{{0x33337076,0xa83},{0x33337076,0x7fe}},{{0x33337076,0xa80},{0x33337076,0xa82}}},   // fe25de10 +7d780: an arm and its weapon
+        {{{0x39317076,0x6e9},{0x38307076,0xfc}},{{0x39317076,0xb41},{0x39317076,0xb37}}},    // fcdbe600 +5cd60: a clawed arm
+        {{{0x39317076,0xc1},{0x39317076,0xbf}},{{0x39317076,0xc1},{0x39317076,0xc1}}},       // f18ced00, three skeleton's hands
+        {{{0x32347076,0x24},{0x32347076,0x2d}},{{0x32347076,0x24},{0x34327076,0x8a4}}},      // ef2ed1e0, 24 pieces of crystal
+    };
+    // The model's picture list (23cba0): at model + (+8), +40 records; +0 the next one's offset, +4 kind (1: a picture of
+    // another model, by the name at +8 and the number at +c), +6 the texture slot.
+    const auto u32=[&](uint32_t at){return value<uint32_t>(rt,at);};
+    const auto mapped=[](uint32_t at){return !(at&3) && at>=0x100000 && at<0x2000000-0x50;};
+    if(slot>1 || !mapped(model) || !u32(model+8) || u32(model+0x40)!=2)return std::nullopt;
+    TextureKey named[2]{};
+    for(uint32_t i=0,at=model+u32(model+8);i<2;++i,at=model+u32(at)){
+        if(!mapped(at) || value<uint16_t>(rt,at+4)!=1 || value<uint16_t>(rt,at+6)!=i)return std::nullopt;
+        named[i]={u32(at+8),u32(at+0xc)};}
+    for(const auto &row:rows)if(named[0]==row.named[0] && named[1]==row.named[1])
+        return row.real[slot]==row.named[slot]?std::nullopt:std::optional(row.real[slot]);
+    return std::nullopt;
+}
 NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,NativeTextures &textures,const NativeScene &scene,uint32_t object,const NativeFeedbackCopies *feedback){
     const auto word=[&](uint32_t at,std::source_location source=std::source_location::current()){return value<uint32_t>(rt,at,source);};
     const auto byte=[&](uint32_t at){return value<uint8_t>(rt,at);};
@@ -643,6 +667,7 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         // No vertex, material, skeleton or lighting input is consumed here.
         NativeModelSubmission empty{object,camera->object};empty.shadow=shadowClass;empty.deferUntil=deferUntil;return empty;
     }
+    const bool misnamed=nativeMisnamedPicture(rt,model,0) || nativeMisnamedPicture(rt,model,1);
     const auto world=value<Mat>(rt,object+0x90);for(auto f:world)finite(f);
     const auto viewObject=product(camera->view,world),screen=product(camera->screen,viewObject),guard=product(camera->guard,viewObject);
     NativeModelSubmission out{object,camera->object};out.shadow=shadowClass;out.deferUntil=deferUntil;
@@ -843,7 +868,7 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
     }
     {thread_local std::vector<std::vector<bozo::render::Vertex>> storageHere;auto &storage=storageHere;storage.resize(jobs.size());
         VertexStorage::instance().take(storage);for(size_t k=0;k<jobs.size();++k)jobs[k].storage=std::move(storage[k]);}
-    static std::mutex textureLock;
+    static ShortLock textureLock;
     // A model image is the same for the same arguments all through a capture: what it depends on (files, mesh-part
     // provenance, published blocks) changes only as guest code runs, and the game thread is here. Each thread keeps the
     // capture's answers, and takes the lock once per texture instead of once per batch (the workers queued on it: ~4% of
@@ -1022,9 +1047,11 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         mat.fog=fogEnabled && camera->fog[1]!=0;mat.fogColour=camera->fogColour;
         if(material[1]){if(!block || !manager)throw std::runtime_error("native textured mesh missing material/manager");
             const auto slot=value<int32_t>(rt,block+0x98);if(slot<0 || slot>=256)throw std::runtime_error("native mesh texture slot outside range");
-            const auto index=value<int16_t>(rt,manager+0x2670+2*slot);if(index<0)throw std::runtime_error("native mesh texture not registered");
-            const TextureKey key{word(manager+0x1008+16*index),word(manager+8+16*index)};
-            if(const uint8_t lost=scene.lostPicture(uint32_t(slot))){
+            const auto replaced=misnamed?nativeMisnamedPicture(rt,model,uint32_t(slot)):std::nullopt;
+            const auto index=replaced?int16_t(0):value<int16_t>(rt,manager+0x2670+2*slot);if(index<0)throw std::runtime_error("native mesh texture not registered");
+            const TextureKey key=replaced?*replaced:TextureKey{word(manager+0x1008+16*index),word(manager+8+16*index)};
+            if(replaced)batch.texture=modelImage(key,0,std::nullopt)->picture(word(block+0x9c));
+            else if(const uint8_t lost=scene.lostPicture(uint32_t(slot))){
                 // An offscreen target's picture the game's texture cache dropped before this draw: the PS2 draws with
                 // whatever the slot still names; here the target's image is still there (none drawn yet: no mesh).
                 const auto *own=scene.targetPicture(lost);
@@ -1408,7 +1435,9 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         // only at w = 0. The clipper's passes are -z (its first: masks 0x20 / 0x800, Q = (z + w) / difference), -x, +x, -y, +y;
         // no +z. The -z cut is done here (event 548's floor: z = w - 20, the near cut at w 10), or the floor between the
         // camera and the near plane covered the screen as a band.
-        const bool clipper=(byte(object+0x66) && byte(model+0x3f)) || camera->moved;
+        // Co-op: the view's planes are moved out for the other players (coop::ghostOffsets), so the game marks no object as
+        // crossing (+66) and the ground under the camera was lost: any object it can cut is cut.
+        const bool clipper=(byte(model+0x3f) && (byte(object+0x66) || coop::players()>=2)) || camera->moved;
         const auto rejected=[&](std::initializer_list<size_t> ix){uint8_t any=0,all=0x3f;for(auto k:ix){any|=outside[k];all&=outside[k];}return clipper?all!=0:any!=0;};
         static const bool noDepthCut=VP2S_ENV("VP2S_BOZO_DEBUG_NO_DEPTH_CUT");   // diagnostic only: the GPU's w = 0 clip alone
         unsigned depthCut=0;
