@@ -5,15 +5,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
-- Widescreen: in the camp menu's pages (items, equipment, skills, status) the pointer stood beside its list. It now goes
-  with the window it points at.
-- Widescreen, in battle: the command menu (items, magic, change weapon) of the first and fourth character went to the
-  screen's side, away from their plate; on the Pause page, the four attack buttons, L1 and L2 were drawn far from their
-  text; on the result page the money's unit stood far from the amount and the title jumped as it came in; the words over
-  a character ("Target", "Stun") left it near the screen's side.
-
-## [0.1.24] - 2026-12-30
+## [0.1.24] - 2026-12-31
 
 ### Added
 - The launcher has a "3D models" tab (#21): it lists the disc's characters, monsters, objects and effects, shows a picture of
@@ -29,6 +21,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Widescreen, in shops: the character's portrait was stretched to the sides, the category icons were drawn wider than high,
   and the texts under the item list changed sides while it scrolled. The list and the icons now always stay in the middle.
 - Widescreen: on the equipment page, the level and the HP stood far from their labels.
+- Widescreen: in the camp menu's pages (items, equipment, skills, status) the pointer stood beside its list. It now goes
+  with the window it points at.
+- Widescreen, in battle: the command menu (items, magic, change weapon) of the first and fourth character went to the
+  screen's side, away from their plate; on the Pause page, the four attack buttons, L1 and L2 were drawn far from their
+  text; on the result page the money's unit stood far from the amount and the title jumped as it came in; the words over
+  a character ("Target", "Stun") left it near the screen's side.
+- Widescreen: on the Free Soul page the equipment stood apart from the rest of the page.
 - Cutscenes with several characters close together, such as the talk between Leone and Arngrim, could drop well below 60
   frames a second (#32). They, and battles, now need much less of the processor, and the game keeps its pace better while
   other programs work in the background.
@@ -37,6 +36,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - In the scene after the battle with Odin the game stopped with "unqualified native DOF block mode" when Alicia's ring falls
   (#34): the blur there can be completely transparent for a moment. The same scenes also ran at about half speed.
 - The game stopped with "unported native destination alpha test" in a scene after a boss battle (#32).
+- The game stopped with "nonfinite native model input/result" (#32), in the Palace of the Venerated Dragon among others: a
+  moving part of a model, such as cloth, can fly infinitely far away for a moment. It is then not drawn, as on the console.
 - On a snowy field the trees and the distance flickered pale when the game skipped a picture, for example after a pause (#44).
 
 ## [0.1.23] - 2026-12-29
