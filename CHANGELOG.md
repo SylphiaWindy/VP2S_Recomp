@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Widescreen: the characters' portraits in the menu and in battle, and the target's, were a quarter too narrow. They now
+  have the same proportions as in 4:3.
+
 ## [0.1.23] - 2026-12-29
 
 ### Fixed
