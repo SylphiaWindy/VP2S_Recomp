@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-30
+
 ### Added
 - The launcher has a "3D models" tab (#21): it lists the disc's characters, monsters, objects and effects, shows a picture of
   the selected one, and exports one or many as .glb files for Blender and other 3D programs, with their skeletons,
@@ -412,7 +414,8 @@ decryption key included.
 - The function maps the recompiler needs are in the repository (`recomp/maps`), so no Ghidra or other analysis tool is
   needed on the player's PC; the battle core modules (27 and 28) are now read from the disc too.
 
-[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.23...HEAD
+[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.24...HEAD
+[0.1.24]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.20...v0.1.21
