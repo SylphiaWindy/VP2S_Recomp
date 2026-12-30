@@ -5,26 +5,39 @@
   tools/vp2_export_gltf.py 10/01004ab0e0_000.pack [--out DIR]       one .glb for each model of the pack
   tools/vp2_export_gltf.py PACK --motions OTHER [OTHER...]          with the motions of other packs too (by bone name)
 
+The launcher's Models tab, over the whole disc (tools/vp2_model_list.py: a name's versions and all of their motions):
+  tools/vp2_export_gltf.py --catalog LIST                           makes the list
+  tools/vp2_export_gltf.py --from LIST --take NAME [NAME...]        exports names of it (@FILE: a file with a name a line)
+  tools/vp2_export_gltf.py --from LIST --preview NAME --out FILE    a small picture: "RGBA", width, height, the pixels
+
 A model's nodes (chunk 'FSS'): +18 how many, then from +4c one record each: u16 size, u16 name's offset, i32 parent's row,
 u32 body's offset (in the model pack), kind in the last byte at +f; +24 rotation (x y z w), +34 position, +44 scale;
 +54 / +64 / +74 the same for the node's own offset, which moves what is drawn there but not its children. Rotations turn
 the other way round than glTF's (conjugated here). [V] on the inverse bind matrices of the skins.
 
-A body: 'FPS' a mesh (tools/vp2_meshes.py), 'IDOM' what changes the mesh above it: the skin when the node's kind is 64
-(65 a face's shapes, 68 and 69 effects: not exported). A skin: +14 how many bones, +18 offset (from
+A body: 'FPS' a mesh (tools/vp2_meshes.py), 'IDOM' what changes the mesh above it: the skin when the node's kind is 64,
+a face's shape when it is 65 (68 and 69 effects: not exported). A skin: +14 how many bones, +18 offset (from
 +10) of the weights, +20 the bones' rows, right after them an inverse bind matrix a bone (3 columns and the translation,
 12 floats). A mesh's weights: u16 size, +6 rigid, +8 / +c offsets of the bones and the weights, +10 how many
 more bones each vertex has; its first bone is 16 + 4 * bone, the others are plain numbers. Meshes the VU1 skins (routine
 2 or 4) carry their bones themselves.
 
+A face's shape (a smile, a closed mouth: what the event scripts turn on, morphMesh in bozo/native_math.cpp draws): +10 its
+number, +18 how many meshes it changes, +28 / +2c the least and the most it can be on, in percent; from +40 a block a
+mesh: how many vertices, the mesh's number, the block's size, bytes of packed vectors (0 all over the disc), then for each
+vertex 32 bytes: what its position and its normal change by for each percent, the vertex's number in the last word.
+
 A motion ('FAS', its index 'HFAS' = SAFH): the moved nodes by name, each with its tracks. Track: +3 what it moves (0
-position, 1 rotation, 2 scale), +4 the format of its keys, +6 how many, +8 the next track's offset, keys from +10.
+position, 1 rotation, 2 scale, 22 a shape of the face the node draws), +4 the format of its keys, +6 how many, +8 the next
+track's offset, keys from +10. A shape's track: the shape's number, then from +20 keys of time, percent and two tangents.
 """
 import argparse
 import bisect
+import itertools
 import json
 import math
 import os
+import re
 import struct
 import sys
 
@@ -38,8 +51,11 @@ sys.path.insert(0, os.path.join(os.environ.get('VP2S_BOZO_ENGINE_ROOT') or os.pa
 try:
     from native_pack import gltf  # the engine's glTF writer
 except ImportError:
-    sys.exit('BozoEngine 0.7.119 or later is needed: run "cmake -P cmake/bozo_engine_fetch.cmake", or set VP2S_BOZO_ENGINE_ROOT')
+    sys.exit('BozoEngine 0.7.120 or later is needed: run "cmake -P cmake/bozo_engine_fetch.cmake", or set VP2S_BOZO_ENGINE_ROOT')
 FRAME_RATE = 60.0   # a motion's times count the game's ticks
+SKIN, SHAPE = 64, 65   # kinds of nodes that change the mesh above them
+CASTER = re.compile(r'SHADOW|(?i:[a-z]{2}\d{3}.*_shado)')   # nodes that only cast the model's shadow: never seen
+SHAPE_TRACK = 22       # what a track moves: how much of a face's shape is on
 
 
 def u16(d, at):
@@ -119,9 +135,14 @@ class Model:
         out = []
         for n in self.nodes:
             if n.kind == 1 and self.magic(self.body(n)) == b'FPS\0':
-                skin = next((c for c in self.nodes if c.parent == n.row and c.kind == 64 and self.magic(self.body(c)) == b'IDOM'), None)
+                skin = next((c for c in self.nodes if c.parent == n.row and c.kind == SKIN and self.magic(self.body(c)) == b'IDOM'), None)
                 out.append((n, skin))
         return out
+
+    def shapes(self, node):
+        """[(the shape's number, {mesh number: {vertex: (position's change, normal's change)}})] of the face a node draws."""
+        return sorted((read_shape(self.data, self.body(c)) for c in self.nodes
+                       if c.parent == node.row and c.kind == SHAPE and self.magic(self.body(c)) == b'IDOM'), key=lambda s: s[0])
 
 
 def models(d):
@@ -167,6 +188,22 @@ class Skin:
         return out
 
 
+def read_shape(d, at):
+    number, blocks, most, moved = u32(d, at + 0x10), u32(d, at + 0x18), floats(d, at + 0x2c, 1)[0], {}
+    p, end = at + 0x40, at + 0x10 + u32(d, at + 4)
+    for _ in range(blocks):
+        count, mesh, size, packed = struct.unpack_from('<4I', d, p)
+        if packed or size != 16 + 32 * count or p + size > end:
+            raise ValueError(f'shape {number}: not a block of vertices')
+        for e in range(p + 16, p + size, 32):
+            v = floats(d, e, 7)
+            moved.setdefault(mesh, {})[u32(d, e + 28)] = (tuple(c * most for c in v[0:3]), tuple(c * most for c in v[4:7]))
+        p += size
+    if p != end:
+        raise ValueError(f'shape {number}: {end - p} bytes left')
+    return number, moved
+
+
 def read_meshes(d, at, skin):
     """The mesh packets of the model at `at`: dicts of positions, normals, uvs, colours, triangles, weights, material."""
     model, out, block = at + 0x10, [], None
@@ -180,9 +217,10 @@ def read_meshes(d, at, skin):
         base, strips, lengths, count = vu.i(0, 1), vu.i(0, 2), vu.i(0, 3), vu.i(2, 1)
         routines, data = [vu.i(5, r) for r in range(4)], [vu.i(4, r) for r in range(4)]
         if vu.i(2, 0) & 1:   # its own material block; without one the last one goes on
-            block = {'prim': (vu.mem[13][1] >> 15) & 0x7ff, 'cull': vu.mem[15][0], 'slot': vu.mem[15][2], 'csa': vu.mem[15][3]}
+            block = {'prim': (vu.mem[13][1] >> 15) & 0x7ff, 'cull': vu.mem[15][0], 'slot': vu.mem[15][2], 'csa': vu.mem[15][3],
+                     'adds': vu.mem[8][0] & 0xcf == 0x48}   # the GS's blend: source x alpha + what is there
         whole = 8 in routines
-        mesh = {'material': dict(block or {'prim': 0, 'cull': 0, 'slot': 0xffff, 'csa': 0}), 'positions': [], 'normals': [], 'uvs': [],
+        mesh = {'material': dict(block or {'prim': 0, 'cull': 0, 'slot': 0xffff, 'csa': 0, 'adds': False}), 'positions': [], 'normals': [], 'uvs': [],
                 'colours': [], 'weights': None, 'triangles': [], 'index': index}
         own = []
         for k in range(count):
@@ -262,7 +300,7 @@ class Keyed:
 
 
 def picture_rgba(d, at, csa):
-    """(width, height, RGBA, has transparent texels)"""
+    """(width, height, RGBA, the least alpha in it)"""
     image, why = vp2_textures.convert(d, at)
     if image is None:
         raise ValueError(why)
@@ -276,7 +314,19 @@ def picture_rgba(d, at, csa):
         out = bytearray(texels)
         out[3::4] = bytes(min(255, 2 * a) for a in out[3::4])
         rgba = bytes(out)
-    return w, h, rgba, min(rgba[3::4]) < 250
+    return w, h, rgba, min(rgba[3::4])
+
+
+def light_as_alpha(rgba):
+    """A picture whose colours are added to what is behind (glTF has no such mode) as one laid over it: the darker a texel, the
+    clearer."""
+    out = bytearray(rgba)
+    for i in range(0, len(out), 4):
+        most = max(out[i:i + 3])
+        out[i + 3] = out[i + 3] * most // 255
+        if most:
+            out[i:i + 3] = bytes(c * 255 // most for c in out[i:i + 3])
+    return bytes(out), min(out[3::4])
 
 
 # --- motions ---
@@ -307,14 +357,19 @@ def read_track(d, t):
         keys = [floats(d, k + 48 * i, 12) for i in range(count)]
         spline = form in (2, 9) and count > 1
         return what, [q[3] for q in keys], [q[0:3] for q in keys], [q[4:7] for q in keys] if spline else None, [q[8:11] for q in keys]
+    if what == SHAPE_TRACK:   # 0x3e, a single key, is 0 all over the disc: the shape stays off
+        if form != 0x40 or count < 2:
+            return None
+        keys = [floats(d, k + 16 + 16 * i, 4) for i in range(count)]
+        return (what, u32(d, k)), [q[0] for q in keys], [q[1:2] for q in keys], [q[2:3] for q in keys], [q[3:4] for q in keys]
     if (what, form) in ((0, 1), (2, 8)):
         keys = [floats(d, k + 16 * i, 4) for i in range(count)]
         return what, [q[3] for q in keys], [q[0:3] for q in keys], None, None
     return None
 
 
-def motions(d):
-    """(name, {node name: [tracks]}, length in ticks) of every motion file in a pack."""
+def motion_files(d):
+    """(name, start, offset of the index, offsets of its nodes) of every motion file in a pack."""
     names = {}
     if d[:4] == b'p@Ck':
         for i in range(u16(d, 6)):
@@ -323,34 +378,65 @@ def motions(d):
     while at >= 0:
         start = at - u32(d, at + 8)
         if at % 16 == 0 and at + 0x30 <= len(d) and u32(d, at + 0x18) == 9 and start >= 0 and d[start:start + 4] == b'FAS\0':
-            nodes = {}
-            for i in range(u32(d, at + 0x10)):
-                n = start + u32(d, at + 0x30 + 4 * i)
-                name = d[n:n + 16].split(b'\0')[0].decode('ascii', 'replace')
-                t, tracks = n + 0x20, []
-                for _ in range(u16(d, n + 0x14)):
-                    # a track of something else than the node's own place (+d) or of another thing (what > 2) is left out
-                    track = read_track(d, t) if d[t + 3] < 3 and not d[t + 0xd] else None
-                    if track and track[1]:
-                        tracks.append(track)
-                    if not u32(d, t + 8):
-                        break
-                    t += u32(d, t + 8)
-                nodes.setdefault(name, []).extend(tracks)
             kind = names.get(start)
-            yield (f'motion_{(kind & 0xff):02x}' if kind is not None else f'motion_{start:x}'), nodes, floats(d, at + 0x1c, 1)[0]
+            yield (f'motion_{(kind & 0xff):02x}' if kind is not None else f'motion_{start:x}'), start, at, \
+                [start + u32(d, at + 0x30 + 4 * i) for i in range(u32(d, at + 0x10))]
         at = d.find(b'HFAS', at + 4)
+
+
+def node_name(d, at):
+    return d[at:at + 16].split(b'\0')[0].decode('ascii', 'replace')
+
+
+def motions(d):
+    """(name, {node name: [tracks]}, length in ticks) of every motion file in a pack."""
+    for name, _, at, places in motion_files(d):
+        nodes = {}
+        for n in places:
+            t, tracks = n + 0x20, []
+            for _ in range(u16(d, n + 0x14)):
+                # a track of something else than the node's own place (+d) or of another thing is left out
+                track = read_track(d, t) if d[t + 3] < 3 and not d[t + 0xd] or d[t + 3] == SHAPE_TRACK else None
+                if track and track[1]:
+                    tracks.append(track)
+                if not u32(d, t + 8):
+                    break
+                t += u32(d, t + 8)
+            nodes.setdefault(node_name(d, n), []).extend(tracks)
+        yield name, nodes, floats(d, at + 0x1c, 1)[0]
 
 
 # --- glTF ---
 
-def add_motion(g, name, moved, node_index):
+def spline(times, values, before, after, tick):
+    """The value at a tick of a curve whose tangents are a segment long."""
+    i = min(max(bisect.bisect_right(times, tick) - 1, 0), len(times) - 2)
+    f = min(max((tick - times[i]) / ((times[i + 1] - times[i]) or 1.0), 0.0), 1.0)
+    return (values[i] * (2 * f ** 3 - 3 * f * f + 1) + after[i] * (f ** 3 - 2 * f * f + f) +
+            values[i + 1] * (3 * f * f - 2 * f ** 3) + before[i + 1] * (f ** 3 - f * f))
+
+
+def add_shapes(motion, face, tracks):
+    """The amounts of a face's shapes. glTF moves all of them together: drawn out to a key a tick, as each has its own keys."""
+    placed, numbers = face
+    curves = {what[1]: track for what, *track in reversed(tracks) if what[1] in numbers}
+    if not curves:
+        return
+    ticks = range(math.floor(min(c[0][0] for c in curves.values())), math.ceil(max(c[0][-1] for c in curves.values())) + 1)
+    rows = [[min(max(spline(c[0], *([v[0] for v in part] for part in c[1:]), tick) / 100.0, 0.0), 1.0) if c else 0.0
+             for c in map(curves.get, numbers)] for tick in ticks]
+    motion.track(placed, 'weights', [t / FRAME_RATE for t in ticks], rows)
+
+
+def add_motion(g, name, moved, node_index, faces):
     paths = ('translation', 'rotation', 'scale')
     motion, notes = g.motion(name), []
     for node, listed in moved.items():
         target, done = node_index.get(node), set()
+        if node in faces:
+            add_shapes(motion, faces[node], [t for t in listed if isinstance(t[0], tuple)])
         for what, times, values, before, after in listed:
-            if target is None or what in done:
+            if target is None or what in done or isinstance(what, tuple):
                 continue
             done.add(what)
             if len(times) > 1 and times[0] > times[1]:   # a stray first key, later than the second (motion 910a0 of 00fe9f4130)
@@ -360,6 +446,12 @@ def add_motion(g, name, moved, node_index):
             if times[0] < 0 or any(b < a for a, b in zip(times, times[1:])):
                 notes.append(f'{name}: times of {node} do not rise')
                 continue
+            if not all(map(math.isfinite, itertools.chain(times, *values))):
+                notes.append(f'{name}: {node} has a key that is no number')
+                continue
+            if before is not None:   # the disc has a last key whose way out is no number (00afd9ed48): nothing follows it
+                before, after = (part and [v if all(map(math.isfinite, v)) else values[i] if what == 1 else (0.0,) * len(v)
+                                  for i, v in enumerate(part)] for part in (before, after))
             if what == 1:
                 if before is not None and times[0] < times[-1]:   # squad: drawn out to a key a tick
                     drawn, at = [], []
@@ -381,8 +473,9 @@ def add_motion(g, name, moved, node_index):
     return bool(motion.channels), notes
 
 
-def export(model, path, tracks, keyed=None, name='', check=False):
-    """keyed: a Keyed for the pictures of other packs; name: the pack the model is of."""
+def build(model, tracks, keyed=None, name=''):
+    """(gltf.Gltf, totals, notes) of a model, (None, ...) when it draws nothing. keyed: a Keyed for the pictures of other
+    packs; name: the pack the model is of."""
     d, g = model.data, gltf.Gltf('VP2S_Recomp tools/vp2_export_gltf.py')
     top = g.node('model', rotation=(0.0, 0.0, 1.0, 0.0), scale=(0.01, 0.01, 0.01))   # Y down, centimetres
     at_row, node_index = [], {}
@@ -390,67 +483,93 @@ def export(model, path, tracks, keyed=None, name='', check=False):
         at_row.append(g.node(n.name, at_row[n.parent] if n.row and n.parent >= 0 else top, n.rotation, n.position, n.scale))
         node_index.setdefault(n.name, at_row[-1])
     images, materials, notes, bones = {}, {}, [], 0
-    totals = {'triangles': 0, 'pictures': 0, 'missing pictures': 0}
+    totals, faces = {'triangles': 0, 'pictures': 0, 'missing pictures': 0, 'shapes': 0}, {}
+    drawn = []
     for node, skin_node in model.meshes():
-        skin = Skin(d, model.body(skin_node)) if skin_node else None
-        at = model.body(node)
-        slots, parts_of = pictures(d, at), {}
-        for mesh in read_meshes(d, at, skin):
+        if not CASTER.match(node.name):
+            skin = Skin(d, model.body(skin_node)) if skin_node else None
+            drawn.append((node, skin_node, skin, read_meshes(d, model.body(node), skin)))
+    # What the game's lights shine on is stored at half its colour, the lights make up the rest: brought up to its own here.
+    shades = [max(c[:3]) for *_, listed in drawn for mesh in listed for c in mesh['colours']]
+    gain = 2 if 2 * sum(v <= 128 for v in shades) > len(shades) else 1
+    for node, skin_node, skin, found in drawn:
+        slots, parts_of, shapes = pictures(d, model.body(node)), {}, model.shapes(node)
+        for mesh in found:
             m = mesh['material']
-            key = (m['slot'], m['csa'], bool(m['cull']), bool(m['prim'] & 0x40), bool(m['prim'] & 0x10))
-            parts_of.setdefault(key, []).append(mesh)
+            key = (m['slot'], m['csa'], bool(m['cull']), bool(m['prim'] & 0x40), bool(m['prim'] & 0x10),
+                   bool(m['prim'] & 0x40 and m['adds']))
+            if any(c[3] for c in mesh['colours']):   # else it is not there to be seen
+                parts_of.setdefault(key, []).append(mesh)
         listed = []
-        for (slot, csa, both, blended, textured), parts in parts_of.items():
-            source, picture, clear = slots.get(slot) if textured else None, None, False
+        for (slot, csa, both, blended, textured, adds), parts in parts_of.items():
+            source, picture, least = slots.get(slot) if textured else None, None, 255
             if source is not None:
                 where = (d, source) if not isinstance(source, tuple) else keyed.get(source, name) if keyed else None
-                if (source, csa) not in images and where:
+                if (source, csa, adds) not in images and where:
                     try:
-                        w, h, rgba, clear = picture_rgba(*where, csa)
-                        images[source, csa] = (g.picture(f'{node.name}_{slot}', w, h, rgba), clear)
+                        w, h, rgba, least = picture_rgba(*where, csa)
+                        if adds:
+                            rgba, least = light_as_alpha(rgba)
+                        images[source, csa, adds] = (g.picture(f'{node.name}_{slot}', w, h, rgba), least)
                         totals['pictures'] += 1
                     except (ValueError, struct.error, IndexError) as error:
                         notes.append(f'{node.name} slot {slot}: {error}')
-                picture, clear = images.get((source, csa), (None, False))
+                picture, least = images.get((source, csa, adds), (None, 255))
             if textured and picture is None:
                 totals['missing pictures'] += 1
                 notes.append(f'{node.name}: no picture for slot {slot}')
+            # Without blending the alpha is how much a part shines, and only 0 is a hole (the GS's alpha test: greater 0).
+            clear = least < 250 or any(c[3] < 250 for mesh in parts for c in mesh['colours']) if blended else least == 0
             material = (picture, both, blended, clear)
             if material not in materials:
-                materials[material] = g.material(f'{node.name}_{slot}', picture, 'BLEND' if blended and clear else 'MASK' if clear else 'OPAQUE', both)
-            whole = gltf.Primitive([], [], [], [], [], [] if skin else None, materials[material])
+                materials[material] = g.material(f'{node.name}_{slot}', picture, 'BLEND' if blended and clear else 'MASK' if clear else 'OPAQUE',
+                                                 both, cutoff=0.004)
+            whole = gltf.Primitive([], [], [], [], [], [] if skin else None, materials[material], [{} for _ in shapes])
             for mesh in parts:
                 first = len(whole.positions)
                 whole.positions += mesh['positions']
                 whole.normals += mesh['normals']
                 whole.uvs += mesh['uvs']
-                whole.colours += mesh['colours']
+                whole.colours += [(*(min(255, gain * v) for v in c[:3]), c[3] if blended else 255) for c in mesh['colours']]
                 if skin:
                     whole.weights += mesh['weights']
                 whole.triangles += [tuple(i + first for i in t) for t in mesh['triangles']]
+                for on, (_, moved) in zip(whole.shapes, shapes):
+                    on.update({first + v: change for v, change in moved.get(mesh['index'], {}).items()})
             totals['triangles'] += len(whole.triangles)
             listed.append(whole)
         if not listed:
             continue
-        number = g.mesh(node.name, listed)
+        number = g.mesh(node.name, listed, [f'shape {n}' for n, _ in shapes])
+        totals['shapes'] += len(shapes)
         if skin:
             # A bone's offset is part of what the skin follows and not of what its children do: it goes into the bind.
             binds = [gltf.product(model.nodes[r].offset, b) for r, b in zip(skin.rows, skin.binds)]
-            g.place(node.name + '_skin', number, skin=g.skin(skin_node.name, [at_row[r] for r in skin.rows], binds))
+            placed = g.place(node.name + '_skin', number, skin=g.skin(skin_node.name, [at_row[r] for r in skin.rows], binds))
             bones += len(skin.rows)
         else:
-            g.place(node.name + '_mesh', number, at_row[node.row], node.offset)
+            placed = g.place(node.name + '_mesh', number, at_row[node.row], node.offset)
+        if shapes:
+            faces.setdefault(node.name, (placed, [n for n, _ in shapes]))
     if not g.meshes:
-        return None
+        return None, totals, notes
     moving = 0
     for motion, moved, _ in tracks:
-        moves, said = add_motion(g, motion, moved, node_index)
+        moves, said = add_motion(g, motion, moved, node_index, faces)
         moving += moves
         notes += said
+    return g, {**totals, 'meshes': len(g.meshes), 'bones': bones, 'motions': moving}, notes
+
+
+def export(model, path, tracks, keyed=None, name='', check=False):
+    """Writes a model (see build); what is in it, or None when it draws nothing."""
+    g, totals, notes = build(model, tracks, keyed, name)
+    if g is None:
+        return None
     if check:
         notes += ['torn: ' + p for p in g.skin_problems()]
     g.write(path)
-    return {**totals, 'meshes': len(g.meshes), 'bones': bones, 'motions': moving, 'notes': notes}
+    return {**totals, 'notes': notes}
 
 
 def main():
@@ -461,8 +580,17 @@ def main():
     ap.add_argument('--out', default=os.path.join(ROOT, 'build', 'vp2_gltf'))
     ap.add_argument('--motions', nargs='+', default=[], help='more packs whose motions the models take, by bone name')
     ap.add_argument('--no-motions', action='store_true')
+    ap.add_argument('--catalog', metavar='LIST', help='make the list of every model on the disc')
+    ap.add_argument('--from', dest='source', metavar='LIST', help='the list --take and --preview read')
+    ap.add_argument('--take', nargs='+', default=[], metavar='NAME', help='export these names of the list')
+    ap.add_argument('--preview', metavar='NAME', help='a small picture of a name of the list, into the file --out')
+    ap.add_argument('--jobs', type=int, default=max(1, min(4, (os.cpu_count() or 2) // 2)), help='--catalog and --take: processes')
     ap.add_argument('--list', action='store_true', help='the packs with a skinned model: how many bones, and motions')
     a = ap.parse_args()
+    index = a.index or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(a.assets))), 'vp2_texture_index.json')
+    if a.catalog or a.take or a.preview:
+        import vp2_model_list
+        return vp2_model_list.main(a, index)
     store = vp2_asset_store.Assets(a.assets)
     if a.list:
         for name in store.names():
@@ -477,7 +605,6 @@ def main():
     if not a.packs:
         ap.error('name a pack, or --list')
     os.makedirs(a.out, exist_ok=True)
-    index = a.index or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(a.assets))), 'vp2_texture_index.json')
     keyed = Keyed(store, index)
     if not keyed.places:
         print(f'no {index}: pictures of other packs will be missing (tools/vp2_texture_keys.py makes it)')
