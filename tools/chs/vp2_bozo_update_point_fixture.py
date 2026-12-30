@@ -13,10 +13,10 @@ from vp2_bozo_prepare import prepare,elf_parts
 from vp2_bozo_kernel import overlay_adaptations,OBJECT_UPDATE_POINT_SITES
 if not a.out.resolve().is_relative_to(a.build.resolve()):raise ValueError('private build directory required')
 data=a.source.read_bytes();overlay_adaptations('mod001',data);_,segments,_=elf_parts(data)
-s=next(s for s in segments if s[0]==1 and s[2]<=0x227d58<0x227e18<=s[2]+s[4]);at=s[1]+0x227e10-s[2]
+s=next(s for s in segments if s[0]==1 and s[2]<=0x227c58<0x227d18<=s[2]+s[4]);at=s[1]+0x227d10-s[2]
 actual=[pc for pc in range(0x227c58,0x227d10,4) if int.from_bytes(data[s[1]+pc-s[2]:s[1]+pc-s[2]+4],'little')>>26 in (0x12,0x36,0x3e)]
 if actual!=list(OBJECT_UPDATE_POINT_SITES):raise ValueError('object update point site coverage mismatch')
 changed=bytearray(data);struct.pack_into('<2I',changed,at,0x03e00008,0)
 fixture,_=prepare(changed,[dict(Name='object_update_point',Start=hex(0x227c58),End=hex(0x227d18)),dict(Name='particle_sphere_getter',Start=hex(0x22f8c0),End=hex(0x22f950)),dict(Name='origin_sphere_getter',Start=hex(0x248190),End=hex(0x248224))],{})
 a.out.mkdir(parents=True,exist_ok=True);(a.out/'fixture.elf').write_bytes(fixture)
-(a.out/'externals.txt').write_text(''.join(f'native 0x{pc:x}\n' for pc in (*range(0x22f8e0,0x22f93c,4),*range(0x2481b4,0x248210,4))))
+(a.out/'externals.txt').write_text(''.join(f'native 0x{pc:x}\n' for pc in (*OBJECT_UPDATE_POINT_SITES,*range(0x22f8e0,0x22f93c,4),*range(0x2481b4,0x248210,4))))

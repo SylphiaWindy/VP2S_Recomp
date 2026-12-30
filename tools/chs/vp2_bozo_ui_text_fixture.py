@@ -14,8 +14,8 @@ function=dict(Name='ui_glyph_builder',Start=hex(0x2e7d50),End=hex(0x2e8538)) if 
 functions=[dict(Name='ui_layer',Start=hex(0x2ec880),End=hex(0x2ec8b4)),dict(Name='ui_completion',Start=hex(0x21c8a0),End=hex(0x21c950))] if a.layer else [function]
 fixture,_=prepare(data,functions,{})
 a.out.mkdir(parents=True,exist_ok=True);(a.out/'fixture.elf').write_bytes(fixture)
-sites=(0x2e82a4,) if a.glyph else (0x2e73b0,0x2e73e0,0x2e7410,0x2e743c,0x2e7460) if a.variant=='adapted' else ()
-stubs=() if a.glyph else (0x170100,0x170110,0x2e7e90,0x2e76a0)
+sites=((0x2e82a4,) if a.glyph else (0x2e73b0,0x2e73e0,0x2e7410,0x2e743c,0x2e7460)) if a.variant=='adapted' else ()
+stubs=() if a.glyph else (0x170100,0x170110,0x2e7d50,0x2e7560)
 patches=''
 if a.layer:
     # Both fixtures use native acceptance followed by the real CPU completion.

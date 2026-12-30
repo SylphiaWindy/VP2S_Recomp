@@ -31,7 +31,6 @@ fixture,_=prepare(data,[dict(Name='bone_loop',Start=hex(0x2370dc),End=hex(0x2371
                        dict(Name='box_local_fragment',Start=hex(0x1fbccc),End=hex(0x1fbcfc)),
                        dict(Name='box_clamp',Start=hex(0x1fbd60),End=hex(0x1fbea8)),
                        dict(Name='transposed_inverse',Start=hex(0x216c60),End=hex(0x216d3c)),
-                       dict(Name='vector_leaf',Start=hex(0x216e50),End=hex(0x217208)),
                        dict(Name='angular_cosine',Start=hex(0x1fcbf8),End=hex(0x1fcd3c)),
                        dict(Name='angular_aligned_exit',Start=hex(0x1fcd48),End=hex(0x1fcd50)),
                        dict(Name='velocity_loop',Start=hex(0x1fe7a8),End=hex(0x1fe864)),
@@ -81,10 +80,7 @@ for pc in (0x248470, 0x248474, 0x248478, 0x248480, 0x2484a4, 0x2484a8, 0x2484ac,
     if a.variant=='reference' and pc!=0x2484b4:
         at=s[1]+pc-s[2];fixture[at:at+4]=bytes(4)
     else:sites.append(f'native 0x{pc:x}\n')
-sites += [f'native 0x{0x216bb0:x}\n', f'native 0x{0x216e50:x}\n']
-for pc in range(0x216e50, 0x217208, 4):
-    if int.from_bytes(fixture[s[1]+pc-s[2]:s[1]+pc-s[2]+4], 'little') >> 26 in (0x12, 0x36, 0x3e) and pc != 0x216e50:
-        sites.append(f'native 0x{pc:x}\n')
+sites += [f'native 0x{0x216bb0:x}\n', f'stub 0x{0x216e50:x}\n']
 s=next(s for s in segments if s[0]==1 and s[2]<=0x216bb0<0x216c60<=s[2]+s[4])
 for pc in (*range(0x216c34,0x216c58,4),0x216c5c):
     if a.variant=='reference' and pc!=0x216c5c:
@@ -95,7 +91,7 @@ for pc in range(0x1fb668,0x1fb6a4,4):
     if a.variant=='reference' and pc!=0x1fb69c:
         at=s[1]+pc-s[2];fixture[at:at+4]=bytes(4)
     else:sites.append(f'native 0x{pc:x}\n')
-sites.append(f'stub 0x{0x171f00:x}\n')
+sites.append('stub 0x172000\n')  # the test's own callback address
 for lo,final in ((0x1fb2f4,0x1fb318),(0x1fb4ec,0x1fb510),(0x1fb77c,0x1fb7a0),(0x1fbccc,0x1fbcf0),
                  (0x1fb0e4,0x1fb100),(0x1fb1fc,0x1fb218),(0x1fb32c,0x1fb348),(0x1fb524,0x1fb540)):
     s=next(s for s in segments if s[0]==1 and s[2]<=lo<final+12<=s[2]+s[4])

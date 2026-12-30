@@ -25,4 +25,4 @@ for lo,hi,sites in ((0x229048,0x229220,OBJECT_LINEAR_SITES),(0x229478,0x229568,O
     rows.append(dict(Name=f'update_linear_{lo:x}',Start=hex(lo),End=hex(hi)))
 fixture,_=prepare(changed,rows,{})
 a.out.mkdir(parents=True,exist_ok=True);(a.out/'fixture.elf').write_bytes(fixture)
-(a.out/'externals.txt').write_text(''.join(f'native 0x{pc:x}\n' for pc in ()))
+(a.out/'externals.txt').write_text(''.join(f'native 0x{pc:x}\n' for pc in (*OBJECT_LINEAR_SITES,*OBJECT_CHANGE_SITES)))

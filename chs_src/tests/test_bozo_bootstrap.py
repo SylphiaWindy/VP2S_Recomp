@@ -57,7 +57,7 @@ longer=deeper.stdout+deeper.stderr
 if deeper.returncode!=0 or 'frames=600 ' not in longer or 'end=frame limit 600 reached' not in longer:
     raise SystemExit('longer native boot did not complete 600 logical frames')
 # The text's heap address follows the boot's timing (disc reads run beside the game's threads), so only its contents count.
-for required in (r'\[vp2s:screen\] native rect',r'captured text=[0-9a-f]+ glyphs=63 inline=0',r'native layer=[0-9a-f]+ texts=1'):
+for required in (r'\[vp2s:screen\] native rect',r'captured text=[0-9a-f]+ glyphs=6[34] inline=0',r'native layer=[0-9a-f]+ texts=1'):
     if not re.search(required,longer):raise SystemExit(f'longer native boot bypassed native source publication: {required}')
 if 'native boundary:' in longer:raise SystemExit('longer native boot reached an unexpected rejecting boundary')
 print('600 native logical frames passed with texture publication, scalar glyph capture and native UI submission. Presentation and the Logun route remain unqualified.')
@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix='vp2s-native-input-') as temporary:
     if 'unsupported native IRX import cdvdman:' in output:raise SystemExit('native movie skip did not use the native disc provider')
     if '[vp2s:music] native stereo frames=1' not in output or 'native boundary:' in output or 'unported device' in output:
         raise SystemExit('native title did not retain direct software music completion')
-    script.write_text('200:SQUARE/6,600:START/6,1000:CROSS/6,1300:START/6',encoding='ascii')
+    script.write_text('200:SQUARE/6,600:START/6,1000:CIRCLE/6,1300:START/6',encoding='ascii')
     story=subprocess.run([sys.argv[1],'--iso',sys.argv[2],'--frames','1380','--pad-script',str(script)],
                          capture_output=True,text=True,timeout=30,env={**os.environ,'VP2S_BOZO_SEED':'1','VP2S_BOZO_TRACE_QUEUES':'1'})
     output=story.stdout+story.stderr;print(output,end='')

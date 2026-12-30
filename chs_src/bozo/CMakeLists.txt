@@ -801,7 +801,11 @@ if(VP2S_BOZO_CODE)
   if(MINGW)
     target_link_options(vp2s-bozo-resource-check PRIVATE -static)
   endif()
-  add_test(NAME vp2s-bozo-resource-publication COMMAND vp2s-bozo-resource-check "${TEXTURE_REF}/original/assets" "${VP2S_BOZO_DATA}/../extract/assets/e/00e408e4a0_000.bin")
+  # The test's effect file, from the extraction's store: the same bytes on every disc, under another name.
+  add_custom_target(vp2s-bozo-resource-asset COMMAND ${Python3_EXECUTABLE} "${VP2S_ROOT}/tools/vp2_test_asset.py"
+    "${VP2S_BOZO_DATA}/../extract/assets" 67072 d8e9dfebad7c4d5277d596acd8ff5b37d66c6aeffa26a4ea2729ceab08daba54 "${RESOURCE_REF}/effect.bin" VERBATIM)
+  add_dependencies(vp2s-bozo-resource-check vp2s-bozo-resource-asset)
+  add_test(NAME vp2s-bozo-resource-publication COMMAND vp2s-bozo-resource-check "${TEXTURE_REF}/original/assets" "${RESOURCE_REF}/effect.bin")
   set(BONES_REF "${CMAKE_CURRENT_BINARY_DIR}/bones-reference")
   foreach(VARIANT reference adapted)
     set(BONES_DIR "${BONES_REF}/${VARIANT}")

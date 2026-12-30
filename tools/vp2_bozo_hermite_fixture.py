@@ -1,26 +1,14 @@
 """Compile original scalar Hermite weights and complete vector result caller."""
 import argparse
 from pathlib import Path
-p=argparse.ArgumentParser(description=__doc__)
-p.add_argument('source',type=Path);p.add_argument('out',type=Path);p.add_argument('--build',type=Path,required=True)
-p.add_argument('--kernel-dir',type=Path,default=Path(__file__).resolve().parent)
-p.add_argument('--variant',choices=['original','adapted'],required=True);a=p.parse_args()
-import sys;sys.path.insert(0,str(a.kernel_dir))
 from vp2_bozo_prepare import prepare,elf_parts
 from vp2_bozo_kernel import overlay_adaptations,HERMITE_VECTOR_SITES
-import json
-_addr_map={int(k,16):v for k,v in json.loads((a.kernel_dir.resolve().parent/'usa_to_chs_map.json').read_text()).items()} \
-    if a.kernel_dir.resolve().name=='chs_src' else {}
-_addr_keys=sorted(_addr_map)
-def A(usa):
-    if usa in _addr_map:
-        return _addr_map[usa]
-    import bisect
-    i=bisect.bisect_right(_addr_keys,usa)-1
-    return _addr_map[_addr_keys[i]]+(usa-_addr_keys[i]) if i>=0 else usa
+p=argparse.ArgumentParser(description=__doc__)
+p.add_argument('source',type=Path);p.add_argument('out',type=Path);p.add_argument('--build',type=Path,required=True)
+p.add_argument('--variant',choices=['original','adapted'],required=True);a=p.parse_args()
 if not a.out.resolve().is_relative_to(a.build.resolve()):raise ValueError('private build directory required')
 data=a.source.read_bytes();overlay_adaptations('mod001',data)
-fixture,_=prepare(data,[dict(Name='hermite_vector',Start=hex(A(0x2a68a0)),End=hex(A(0x2a691c))),dict(Name='hermite_weights',Start=hex(A(0x2a6980)),End=hex(A(0x2a69f0)))],{})
+fixture,_=prepare(data,[dict(Name='hermite_vector',Start='0x2a68a0',End='0x2a691c'),dict(Name='hermite_weights',Start='0x2a6980',End='0x2a69f0')],{})
 fixture=bytearray(fixture);_,segments,_=elf_parts(fixture);sites=[]
 for pc in HERMITE_VECTOR_SITES:
     if a.variant=='original' and pc!=0x2a68fc:

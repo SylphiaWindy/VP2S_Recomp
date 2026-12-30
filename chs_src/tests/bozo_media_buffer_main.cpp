@@ -158,10 +158,10 @@ int main(int argc,char **argv){try{
         check(!std::memcmp(&x,&y,sizeof(x)) && !std::memcmp(a.memory.flat(),b.memory.flat(),bozo::kFlatBytes));
         auto held=after.buffers.buffer(object);check(held && held->pacingFieldCycles==native.kernel().field() && held->pacingFieldCycles);
         rejects([&]{after.buffers.preparePacing(&b,object,0);});rejects([&]{after.buffers.preparePacing(&b,object,native.kernel().field());});
-        constexpr uint32_t parent=object-0xc0;put(a,parent+0x15e67c,0x159af8u);put(b,parent+0x15e67c,0x159af8u);
-        auto api=y;api.pc=0x1f01a0;api.r[19].ud[0]=parent;api.r[31].ud[0]=0x2be6d8;
+        constexpr uint32_t parent=object-0xc0;put(a,parent+0x15e77c,0x159af8u);put(b,parent+0x15e77c,0x159af8u);
+        auto api=y;api.pc=0x1f01a0;api.r[18].ud[0]=parent;api.r[31].ud[0]=0x2be5b0;
         rejects([&]{vp2s::nativeMediaLibrary(&api,&b,0x1f01a0);});check(!held->initialized);
-        api.r[31].ud[0]=0x2be5bc;auto expected=api;expected.r[2].sd[0]=1;expected.pc=0x2be5bc;
+        api.r[31].ud[0]=0x2be5b4;auto expected=api;expected.r[2].sd[0]=1;expected.pc=0x2be5b4;
         check(vp2s::nativeMediaLibrary(&api,&b,0x1f01a0) && held->initialized);
         check(!std::memcmp(&api,&expected,sizeof(api)) && !std::memcmp(a.memory.flat(),b.memory.flat(),bozo::kFlatBytes));
         api.pc=0x1f01a0;rejects([&]{vp2s::nativeMediaLibrary(&api,&b,0x1f01a0);});
@@ -186,7 +186,7 @@ int main(int argc,char **argv){try{
                 rejects([&]{vp2s::nativeMediaLibrary(&invalid,&b,0x1f0410);});check(!std::memcmp(a.memory.flat(),b.memory.flat(),bozo::kFlatBytes));
             }
             std::memcpy(a.memory.flat()+0x313e00,constants.data(),constants.size());std::memcpy(b.memory.flat()+0x313e00,constants.data(),constants.size());
-            constexpr uint32_t streamFunctions[3]={0x2b8fa0,0x2bd9c0,0x2bd8b0},callers[3]={0x2be618,0x2be63c,0x2be660};
+            constexpr uint32_t streamFunctions[3]={0x2b8fa0,0x2bd9c0,0x2bd8b0},callers[3]={0x2be610,0x2be634,0x2be658};
             for(unsigned pass=0;pass<2;++pass)for(unsigned slot=0;slot<3;++slot){
                 auto x=converted;x.pc=0x1f4890;x.r[4].ud[0]=held->mp;x.r[5].ud[0]=slot?4:0;x.r[6].ud[0]=slot?slot-1:0;
                 x.r[7].ud[0]=streamFunctions[slot];x.r[8].ud[0]=object+(slot?0x15e680:0);

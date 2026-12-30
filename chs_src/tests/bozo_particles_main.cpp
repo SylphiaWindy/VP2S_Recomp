@@ -76,7 +76,7 @@ struct Host:bozo::ee::Host,bozo::port::Host,vp2s::ParticleOwner,vp2s::AssetOwner
             }
             emitted+=count;c->r[2].ud[0]=count;
         }
-        else if(pc==0x171f80){}
+        else if(pc==0x172080){}
         else if(pc==0x172090)++finished;
         else if(pc==0x1720a0)c->f[0]=.125f;
         else throw std::runtime_error("unsupported particle software callback");
@@ -98,7 +98,7 @@ void initialize(Runtime &rt,unsigned index,uint32_t cls=0x154080){
     write(rt,0x3636d8,1.f);write(rt,0x3636e8,.25f);write(rt,0x3635c8,uint32_t(0x1b0000));
     write(rt,table+0xf0,uint32_t(0x172000));write(rt,table+0x2c,uint32_t(0x172020));write(rt,table+0x38,uint32_t(0x172030));
     write(rt,table+0xc,uint32_t(0x172040));write(rt,table+0x10,uint32_t(0x172050));write(rt,table+0x14,uint32_t(0x172060));
-    write(rt,table+0x18,uint32_t(0x172070));write(rt,table+0xfc,uint32_t(0x171f80));write(rt,table+0x28,uint32_t(0x172090));
+    write(rt,table+0x18,uint32_t(0x172070));write(rt,table+0xfc,uint32_t(0x172080));write(rt,table+0x28,uint32_t(0x172090));
     write(rt,table+0x48,uint32_t(0x1720a0));
     write(rt,0x3633c0,std::array<uint32_t,4>{0x7f800000,0x7f800000,0x7f800000,0x7fa01234});
     write(rt,0x3633e0,std::array<uint32_t,4>{0xff800000,0xff800000,0xff800000,0x3f000000});
@@ -904,7 +904,7 @@ int main(){try{
                 {0x292790,0x4bc4deeb},{0x2927c8,0xd8810000},{0x2927d8,0x48a21800},{0x2927dc,0x4be40b3c},{0x2927f8,0xd8420000},{0x2927fc,0x4be111ac},
                 {0x292800,0x4be1133c},{0x292804,0x4bc022bc},{0x292808,0x4bc33108},{0x29280c,0xf8440000},{0x292810,0x4bc4d6af},{0x292814,0x4bc4deeb},
             };
-            for(const auto &[pc,w]:words){write(y,pc,w);write(x,pc,w);const uint32_t copy=pc<0x2921a8?pc+0x28ff10u:pc+0x28ff20u;write(y,copy,w);write(x,copy,w);}
+            for(const auto &[pc,w]:words){write(y,pc,w);write(x,pc,w);const uint32_t copy=pc<0x2921a8?pc+0x295410u:pc+0x295420u;write(y,copy,w);write(x,copy,w);}
             constexpr uint32_t kindStores[5][5]={{0x292360,0x292364,0x292368,0x29236c,0x292370},{0x2923d8,0x2923dc,0x2923e0,0x2923e4,0x2923e8},
                 {0x292464,0x29246c,0x292470,0x292474,0x292478},{0x2925a0,0x2925a4,0x2925a8,0x2925ac,0x2925b0},{0x292640,0x292644,0x292648,0x29264c,0x292650}};
             constexpr uint32_t kind5Stores[5]={0x29251c,0x292520,0x292524,0x292528,0x29252c};
@@ -913,7 +913,7 @@ int main(){try{
             for(unsigned seed=0;seed<120;++seed){
                 // Odd seeds run mod037's copy 5220f0 (the same words 290010 / 290020 higher, from the particle loads on; its records
                 // are 0xb0 apart, the plain ones 0x80).
-                const auto go=[&](uint32_t pc){run(seed&1?(pc<0x2921a8?pc+0x28ff10u:pc+0x28ff20u):pc);};
+                const auto go=[&](uint32_t pc){run(seed&1?(pc<0x2921a8?pc+0x295410u:pc+0x295420u):pc);};
                 uint32_t state=seed*2246822519u+31;const auto rnd=[&](){state=state*1664525u+1013904223u;return state>>8;};
                 const auto value=[&](unsigned lo=105,unsigned span=40){return (rnd()&0x807fffffu)|((lo+rnd()%span)<<23);};
                 const auto vec=[&](uint32_t at){for(unsigned i=0;i<4;++i)both(at+4*i,value());};

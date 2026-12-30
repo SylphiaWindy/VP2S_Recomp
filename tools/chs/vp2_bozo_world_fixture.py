@@ -27,4 +27,4 @@ for row in rows:
         word=int.from_bytes(data[s[1]+pc-s[2]:s[1]+pc-s[2]+4],'little')
         if word>>26 in (0x12,0x36,0x3e):sites.append(f'native 0x{pc:x}\n')
 a.out.mkdir(parents=True,exist_ok=True);(a.out/'fixture.elf').write_bytes(fixture)
-(a.out/'externals.txt').write_text(''.join(sites)+'stub 0x170100\nstub 0x12e1d8\nstub 0x12e2d8\nstub 0x12e050\nstub 0x2138f0\nstub 0x170200\nstub 0x170210\nstub 0x248450\n')
+(a.out/'externals.txt').write_text(''.join(sites)+'stub 0x170100\nstub 0x12e0c8\nstub 0x12e1c8\nstub 0x12df40\nstub 0x2137f0\nstub 0x170200\nstub 0x170210\nstub 0x248350\n')

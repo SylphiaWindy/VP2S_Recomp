@@ -1,34 +1,23 @@
 """Compile the original scalar window builder; native observation never reads its packets."""
 import argparse,hashlib,struct
 from pathlib import Path
-p=argparse.ArgumentParser(description=__doc__)
-p.add_argument('source',type=Path);p.add_argument('out',type=Path);p.add_argument('--build',type=Path,required=True)
-p.add_argument('--kernel-dir',type=Path,default=Path(__file__).resolve().parent)
-p.add_argument('--variant',choices=['original','adapted'],required=True);a=p.parse_args()
-import sys;sys.path.insert(0,str(a.kernel_dir))
 from vp2_bozo_prepare import prepare,elf_parts
 from vp2_bozo_kernel import overlay_adaptations
-import json
-_addr_map={int(k,16):v for k,v in json.loads((a.kernel_dir.resolve().parent/'usa_to_chs_map.json').read_text()).items()} \
-    if a.kernel_dir.resolve().name=='chs_src' else {}
-_addr_keys=sorted(_addr_map)
-def A(usa):
-    if usa in _addr_map:
-        return _addr_map[usa]
-    import bisect
-    i=bisect.bisect_right(_addr_keys,usa)-1
-    return _addr_map[_addr_keys[i]]+(usa-_addr_keys[i]) if i>=0 else usa
+p=argparse.ArgumentParser(description=__doc__)
+p.add_argument('source',type=Path);p.add_argument('out',type=Path);p.add_argument('--build',type=Path,required=True)
+p.add_argument('--variant',choices=['original','adapted'],required=True);a=p.parse_args()
 if not a.out.resolve().is_relative_to(a.build.resolve()):raise ValueError('private build directory required')
 data=a.source.read_bytes();overlay_adaptations('mod001',data);_,segments,_=elf_parts(data)
-fixture,_=prepare(data,[dict(Name='window_builder',Start=hex(A(0x2e9640)),End=hex(A(0x2e9720))),
-                      dict(Name='border_builder',Start=hex(A(0x2e9ce0)),End=hex(A(0x2e9e8c))),
-                      dict(Name='background_builder',Start=hex(A(0x2e9e90)),End=hex(A(0x2ea348))),
-                      dict(Name='quad_list',Start=hex(A(0x2ead10)),End=hex(A(0x2eb3a0))),
-                      dict(Name='selection_builder',Start=hex(A(0x30ee00)),End=hex(A(0x30f0b8))),
-                      dict(Name='image_list_builder',Start=hex(A(0x30c5a0)),End=hex(A(0x30c668))),
-                      dict(Name='scissor_builder',Start=hex(A(0x2ef5b0)),End=hex(A(0x2ef790)))],{})
+fixture,_=prepare(data,[dict(Name='window_builder',Start='0x2e9640',End='0x2e9720'),
+                      dict(Name='border_builder',Start='0x2e9ce0',End='0x2e9e8c'),
+                      dict(Name='background_builder',Start='0x2e9e90',End='0x2ea348'),
+                      dict(Name='quad_list',Start='0x2ead10',End='0x2eb3a0'),
+                      dict(Name='selection_builder',Start='0x30ee00',End='0x30f0b8'),
+                      dict(Name='image_list_builder',Start='0x30c5a0',End='0x30c668'),
+                      dict(Name='scissor_builder',Start='0x2ef5b0',End='0x2ef790')],{})
 a.out.mkdir(parents=True,exist_ok=True);(a.out/'fixture.elf').write_bytes(fixture)
-sites=(A(0x2e9640), A(0x2e970c), A(0x2e9e90), A(0x2ea154), A(0x2ea338), A(0x2ead10), A(0x2eae90), A(0x2eb07c), A(0x2eb284), A(0x2eb2ec), A(0x2eb300), A(0x2eb320), A(0x2eb340), A(0x2eb378), A(0x30ee00), A(0x30ef20), A(0x30ef2c), A(0x30ef44), A(0x30ef78), A(0x30efb8), A(0x30eff4), A(0x30f028), A(0x30f070), A(0x2ef780)) if a.variant=='adapted' else ()
+sites=(0x2e9640,0x2e970c,0x2e9e90,0x2ea154,0x2ea338,0x2ead10,0x2eae90,0x2eb07c,0x2eb284,0x2eb2ec,0x2eb300,0x2eb320,0x2eb340,0x2eb378,
+       0x30ee00,0x30ef20,0x30ef2c,0x30ef44,0x30ef78,0x30efb8,0x30eff4,0x30f028,0x30f070,0x2ef780) if a.variant=='adapted' else ()
 (a.out/'externals.txt').write_text('stub 0x2e9720\nstub 0x125090\n'+''.join(f'native 0x{pc:x}\n' for pc in sites))
 s=next(s for s in segments if s[0]==1 and s[2]<=0x357900<0x3579c0<=s[2]+s[4]);at=s[1]+0x357900-s[2]
 (a.out/'topology.bin').write_bytes(data[at:at+0xc0])

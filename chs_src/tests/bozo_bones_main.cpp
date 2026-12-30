@@ -366,11 +366,11 @@ int main(){try{
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
         std::memset(p.vu0_vf,0xd3,sizeof(p.vu0_vf));p.vu0_status=0x1245;p.r[17].ud[0]=list;p.r[20].ud[0]=owner;
-        p.r[19].ud[0]=(output+0x40+selector*count*64)|0x30000000;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;auto q=p;
+        p.r[19].ud[0]=(output+0x40+selector*count*64)|0x30000000;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x2370dc)(x.memory.flat(),&p,&x);const auto expected=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x2370dc)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expected|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));
         check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));++cases;
     }
     auto &r=b.runtime();constexpr uint32_t owner=0x180000,list=0x190000,output=0x1b0000;
@@ -399,11 +399,11 @@ int main(){try{
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
         std::memset(p.vu0_vf,0x91,sizeof(p.vu0_vf));p.vu0_status=0x9876;
-        p.r[4].ud[0]=destination;p.r[5].ud[0]=first;p.r[6].ud[0]=index;p.r[8].ud[0]=item;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;auto q=p;
+        p.r[4].ud[0]=destination;p.r[5].ud[0]=first;p.r[6].ud[0]=index;p.r[8].ud[0]=item;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x1fecc0)(x.memory.flat(),&p,&x);const auto expected=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x1fecc0)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expected|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));
         check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));++distances;
     }
     unsigned scales=0;
@@ -416,11 +416,11 @@ int main(){try{
         if(seed%8==2){for(unsigned i=0;i<16;++i)values[i]=0x00800000u|(i&1?0x80000000u:0);for(unsigned i=16;i<20;++i)values[i]=0x3f000000;}
         std::memcpy(x.memory.hostPointer(source,64),values,64);std::memcpy(x.memory.hostPointer(coefficient,16),values+16,16);std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x81,sizeof(p.vu0_vf));p.vu0_status=0x9843;p.r[21].ud[0]=object;p.r[30].ud[0]=coefficient;p.r[31].ud[0]=0x16ff00;auto q=p;
+        std::memset(p.vu0_vf,0x81,sizeof(p.vu0_vf));p.vu0_status=0x9843;p.r[21].ud[0]=object;p.r[30].ud[0]=coefficient;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);const auto entry=branch?0x20f180:0x20f140;
         h.reference=true;x.functions.generated(entry)(x.memory.flat(),&p,&x);const auto expected=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(entry)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expected|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));++scales;
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));++scales;
     }
     {auto &r=b.runtime();constexpr uint32_t object=0x180000;R5900Context c{};c.r[21].ud[0]=object;c.r[4].ud[0]=object+0x150;c.r[3].ud[0]=object+0x1d0;c.r[30].ud[0]=0x190000;
         uint32_t one=0x3f800000;for(unsigned i=0;i<16;++i)put(r,object+0x150+i*4,one);for(unsigned i=0;i<4;++i)put(r,0x190000+i*4,one);
@@ -446,11 +446,11 @@ int main(){try{
         const uint32_t stack=seed%4==0?global+0x310-0x50:seed%4==1?coefficient-0x50:seed%4==2?model+0x7e0-0x50:seed&4?0x70003e00:0x1fff000;
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x61,sizeof(p.vu0_vf));p.vu0_status=0x1254;p.r[18].ud[0]=global;p.r[19].ud[0]=model;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;auto q=p;
+        std::memset(p.vu0_vf,0x61,sizeof(p.vu0_vf));p.vu0_status=0x1254;p.r[18].ud[0]=global;p.r[19].ud[0]=model;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x23c140)(x.memory.flat(),&p,&x);const auto expected=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x23c140)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expected|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));++parameters;
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));++parameters;
     }
     {auto &r=b.runtime();constexpr uint32_t global=0x180000,model=0x190000;R5900Context c{};
         c.r[18].ud[0]=global;c.r[19].ud[0]=model;c.r[29].ud[0]=0x1fff000;c.r[6].ud[0]=global+0x3c0;c.r[5].ud[0]=model+0x7e0;c.r[3].ud[0]=global+0x310;c.r[4].ud[0]=0x1fff050;
@@ -487,12 +487,12 @@ int main(){try{
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         const auto fourth=word(x,stack-4);R5900Context p{};
         for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x83,sizeof(p.vu0_vf));p.vu0_status=0x1245;p.r[4].ud[0]=object;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;auto q=p;
+        std::memset(p.vu0_vf,0x83,sizeof(p.vu0_vf));p.vu0_status=0x1245;p.r[4].ud[0]=object;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;h.selectedInverse=0;x.functions.generated(0x248460)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr(),selected=h.selectedInverse;_mm_setcsr(control);
         h.reference=false;h.selectedInverse=0;y.functions.generated(0x248460)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f) && h.selectedInverse==selected);_mm_setcsr(saved);
         check(selected==0x216bb0 || selected==0x216e50);rigid+=selected==0x216bb0;general+=selected==0x216e50;
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         check(word(y,stack-4)==fourth && *y.memory.hostPointer(object+0x20e,1)==uint8_t(seed*17|0x20));++selectors;
     }
     check(rigid && general);
@@ -517,11 +517,11 @@ int main(){try{
         for(unsigned i=0;i<4;++i)values[i*4+3]=payloads[(seed+i)%6];
         std::memcpy(x.memory.hostPointer(source,64),values,64);std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x92,sizeof(p.vu0_vf));p.vu0_status=0x5634;p.r[4].ud[0]=source;p.r[5].ud[0]=destination;p.r[31].ud[0]=0x16ff00;auto q=p;
+        std::memset(p.vu0_vf,0x92,sizeof(p.vu0_vf));p.vu0_status=0x5634;p.r[4].ud[0]=source;p.r[5].ud[0]=destination;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x216bb0)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr(),expectedW=h.translationW;_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x216bb0)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         check(word(y,destination+0x3c)==expectedW);++columns;
     }
     {auto &r=b.runtime();constexpr uint32_t source=0x180000,destination=0x190000;R5900Context c{};c.r[4].ud[0]=source;c.r[5].ud[0]=destination;
@@ -566,11 +566,11 @@ int main(){try{
         if(seed%8==0){h.callbackData.fill(0);for(unsigned i=0;i<4;++i)h.callbackData[i*5]=0x3f800000;}
         h.callbackData[23]=0x7fc01234;std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x82,sizeof(p.vu0_vf));p.vu0_status=0x4512;p.r[4].ud[0]=object;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;auto q=p;
+        std::memset(p.vu0_vf,0x82,sizeof(p.vu0_vf));p.vu0_status=0x4512;p.r[4].ud[0]=object;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;h.callbacks=0;x.functions.generated(0x1fb5a0)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();check(h.callbacks==1);_mm_setcsr(control);
         h.reference=false;h.callbacks=0;y.functions.generated(0x1fb5a0)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f) && h.callbacks==1);_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         if(h.callbackFlags&8){++cached;check(*y.memory.hostPointer(object+0x20e,1)==h.callbackFlags);}
         else {++calculated;check(*y.memory.hostPointer(object+0x20e,1)==uint8_t((h.callbackFlags&~0x10)|8));}
         ++pairedCallers;
@@ -601,11 +601,11 @@ int main(){try{
         std::memcpy(x.memory.hostPointer(matrix,64),values,64);std::memcpy(x.memory.hostPointer(vector,16),values+16,16);std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
         std::memset(p.vu0_vf,0x83,sizeof(p.vu0_vf));p.vu0_status=0x1234;
-        p.r[entry==0x1fbccc?3:5].ud[0]=matrix;p.r[entry==0x1fbccc?5:4].ud[0]=vector;p.r[entry==0x1fbccc?2:3].ud[0]=destination;p.r[31].ud[0]=0x16ff00;auto q=p;
+        p.r[entry==0x1fbccc?3:5].ud[0]=matrix;p.r[entry==0x1fbccc?5:4].ud[0]=vector;p.r[entry==0x1fbccc?2:3].ud[0]=destination;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(entry)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(entry)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         if(seed%16==0)check(word(y,destination+12)==(linear?0x41000000u:0x41900000u));if(linear)++linearTransforms;else ++transforms;
     }
     {auto &r=b.runtime();constexpr uint32_t matrix=0x180000,vector=0x190000,destination=0x1a0000;R5900Context c{};c.r[5].ud[0]=matrix;c.r[4].ud[0]=vector;c.r[3].ud[0]=destination;
@@ -648,12 +648,12 @@ int main(){try{
         put(x,owner,table);put(x,table+0x34,0x1fca40u);put(x,object+4,owner);*x.memory.hostPointer(object,1)=0;*x.memory.hostPointer(object+1,1)=flags;
         put(x,object+0x28,0x3e800000u);std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x35,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[4].ud[0]=object;p.r[5].ud[0]=acceleration;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;
+        std::memset(p.vu0_vf,0x35,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[4].ud[0]=object;p.r[5].ud[0]=acceleration;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;
         p.f[12]=seed%16==0?std::bit_cast<float>(seed&16?0x80000000u:0u):std::bit_cast<float>(0x3d000000u+(seed%8)*0x100000);auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x1fc8e0)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x1fc8e0)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         check(h.motion.outstanding()==0 && h.referenceMotion.empty());++motions;++motionBranches[(flags&3)|((flags&0x40)>>4)];
     }
     for(auto count:motionBranches)check(count==16);
@@ -699,11 +699,11 @@ int main(){try{
         const bool fixed=*x.memory.hostPointer(first,1)==1 && *x.memory.hostPointer(second,1)==1;
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x37,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[4].ud[0]=first;p.r[5].ud[0]=constraint;p.r[6].ud[0]=second;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;p.f[12]=seed%16==0?1.f:seed&16?0.5f:seed&8?0.f:1.25f;auto q=p;
+        std::memset(p.vu0_vf,0x37,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[4].ud[0]=first;p.r[5].ud[0]=constraint;p.r[6].ud[0]=second;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;p.f[12]=seed%16==0?1.f:seed&16?0.5f:seed&8?0.f:1.25f;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(entry)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(entry)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         if(seed%16==0)check(word(y,first+0x30)==0x40000000 && word(y,second+0x30)==0x40c00000);
         if(fixed)++fixedPairs;else for(unsigned i=1;i<4;++i)check(word(y,stack-16+i*4)==0x61616161);
         ++positionPairs;
@@ -738,11 +738,11 @@ int main(){try{
         for(unsigned i=0;i<3;++i)put(x,object+0x220+i*4,std::bit_cast<uint32_t>(float(5+i)));
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x39,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[4].ud[0]=object;p.r[5].ud[0]=input;p.r[6].ud[0]=output;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;p.f[12]=1.f;auto q=p;
+        std::memset(p.vu0_vf,0x39,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[4].ud[0]=object;p.r[5].ud[0]=input;p.r[6].ud[0]=output;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;p.f[12]=1.f;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x1fbd60)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x1fbd60)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         if(q.r[2].ud[0])++clamped;else ++unclamped;
         if(seed%32==0)check(word(y,output)==0xc0800000 && word(y,output+8)==0x40c00000 && word(y,output+12)==0x3f800000);
         if(seed%32==16)check(q.r[2].ud[0]==0 && word(y,output+12)==0x3f800000);++boxes;
@@ -758,11 +758,11 @@ int main(){try{
         for(unsigned i=12;i<16;++i)matrix[i]=0x7f800001u+i;
         std::memcpy(x.memory.hostPointer(source,64),matrix,64);put(x,stack-4,0xff801234u);std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x41,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[4].ud[0]=source;p.r[5].ud[0]=output;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;auto q=p;
+        std::memset(p.vu0_vf,0x41,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[4].ud[0]=source;p.r[5].ud[0]=output;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x216c60)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x216c60)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         check(word(y,stack-4)==0xff801234u);
         if(seed%16==0)check(word(y,output+12)==0xc3180000 && word(y,output+28)==0xc3300000 && word(y,output+44)==0xc3480000);++transposedInverses;
     }
@@ -800,11 +800,11 @@ int main(){try{
         std::memcpy(x.memory.hostPointer(stack+0x150,64),matrix,64);std::memcpy(x.memory.hostPointer(stack+0x190,16),points[0],16);std::memcpy(x.memory.hostPointer(pointRecord+0x30,16),points[1],16);
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x43,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[16].ud[0]=child;p.r[17].ud[0]=parent;p.r[19].ud[0]=group;p.r[21].ud[0]=part;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;auto q=p;
+        std::memset(p.vu0_vf,0x43,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[16].ud[0]=child;p.r[17].ud[0]=parent;p.r[19].ud[0]=group;p.r[21].ud[0]=part;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x1fcbf8)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x1fcbf8)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         const auto cosine=word(y,stack+0x140);if(seed%64==0)check(cosine==0x3f800000);if(seed%64==16)check(cosine==0xbf800000);
         if(seed%64==32 || seed%64==48)check((cosine&0x7fffffff)==0);if(seed%16==8)check((cosine&0x7fffffff)>0x3f800000 && (cosine&0x7fffffff)<0x7f800000);
         if(q.r[2].uw[0]==stack+0x130){++angularRotations;check(std::bit_cast<float>(cosine)<std::bit_cast<float>(0x3f7ffffeu));}
@@ -881,13 +881,13 @@ int main(){try{
         }
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x47,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[19].ud[0]=records;p.r[20].ud[0]=count;p.r[29].ud[0]=0x1fff000;p.r[31].ud[0]=0x16ff00;
+        std::memset(p.vu0_vf,0x47,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[19].ud[0]=records;p.r[20].ud[0]=count;p.r[29].ud[0]=0x1fff000;p.r[31].ud[0]=0x170000;
         p.f[20]=float(seed%17+1)/8;if(seed&32)p.f[20]=-p.f[20];if(seed%16==1 || seed%16==4 || seed%16==6)p.f[20]=2;
         if(seed%16==3)p.f[20]=0;if(seed%16==5)p.f[20]=0.5f;if(!count)p.f[20]=std::bit_cast<float>(0x7f801234u);auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x1fe7a8)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x1fe7a8)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         for(unsigned i=0;i<count;++i){const auto entry=records+i*0xa0;check(word(y,entry+0x5c)==0x7f801234u+i);
             if(i%3==0)check(!std::memcmp(y.memory.hostPointer(entry+0x50,16),y.memory.hostPointer(entry+0x60,16),16));}
         if(count && (seed%16==1 || seed%16==4 || seed%16==6)){const uint32_t expected=seed%16==1?0x41000000:seed%16==4?0x40800000:0xc0800000;
@@ -923,11 +923,11 @@ int main(){try{
         std::memcpy(x.memory.hostPointer(other+0x30,16),first,16);std::memcpy(x.memory.hostPointer(current+0x30,16),second,16);
         std::memcpy(y.memory.flat(),x.memory.flat(),bozo::kFlatBytes);
         R5900Context p{};for(unsigned i=1;i<32;++i){p.r[i].ud[0]=seed*32+i;p.r[i].ud[1]=~p.r[i].ud[0];}
-        std::memset(p.vu0_vf,0x47,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[17].ud[0]=part;p.r[18].ud[0]=current;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x16ff00;auto q=p;
+        std::memset(p.vu0_vf,0x47,sizeof(p.vu0_vf));p.vu0_status=0x1234;p.r[17].ud[0]=part;p.r[18].ud[0]=current;p.r[29].ud[0]=stack;p.r[31].ud[0]=0x170000;auto q=p;
         const auto saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x1fdd10)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;try{y.functions.generated(0x1fdd10)(y.memory.flat(),&q,&y);}catch(const std::exception &e){std::fprintf(stderr,"collision query mode=%u seed=%u: %s\n",mode,seed,e.what());throw;}check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(p.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+        p.cycleLimit=q.cycleLimit;check(p.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
         check(word(y,origin+12)==0xffc05678u && word(y,direction+12)==0x7f805678u);
         check(!std::memcmp(y.memory.hostPointer(direction,16),y.memory.hostPointer(origin+16,16),16));
         if(seed%16==0)for(unsigned i=0;i<3;++i)check(word(y,direction+i*4)==0xc0800000);++collisionQueries;
@@ -1011,7 +1011,7 @@ int main(){try{
         if(q.r[2].uw[0] && !(seed&1)){
             _mm_setcsr(control);h.reference=true;x.functions.generated(0x1fdf08)(x.memory.flat(),&p,&x);const auto expected=_mm_getcsr();_mm_setcsr(control);
             h.reference=false;y.functions.generated(0x1fdf08)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expected|0x3f));_mm_setcsr(saved);
-            p.cycleLimit=q.cycleLimit;check(q.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
+            p.cycleLimit=q.cycleLimit;check(q.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));
             check(word(y,body+0x3c)==0x7f801234u && word(y,otherBody+0x3c)==0xffc01234u);++responseContinuations;
         }++collisionCallers;
     }
@@ -1104,7 +1104,7 @@ int main(){try{
         const auto beforeEvaluations=h.planeEvaluations,beforePublications=h.planePublications,saved=_mm_getcsr(),control=(saved&~_MM_ROUND_MASK)|mode;_mm_setcsr(control);
         h.reference=true;x.functions.generated(0x1fe0e0)(x.memory.flat(),&p,&x);const auto expectedFp=_mm_getcsr();_mm_setcsr(control);
         h.reference=false;y.functions.generated(0x1fe0e0)(y.memory.flat(),&q,&y);check((_mm_getcsr()|0x3f)==(expectedFp|0x3f));_mm_setcsr(saved);
-        p.cycleLimit=q.cycleLimit;check(q.pc==0x16ff00 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));check(word(y,point+0x3c)==0x7f805678u);
+        p.cycleLimit=q.cycleLimit;check(q.pc==0x170000 && !std::memcmp(&p,&q,sizeof(p)));check(!std::memcmp(x.memory.flat(),y.memory.flat(),bozo::kFlatBytes));check(word(y,point+0x3c)==0x7f805678u);
         if(skipped){check(h.planeEvaluations==beforeEvaluations && h.planePublications==beforePublications);++planeSkipped;}
         else{check(h.planeEvaluations==beforeEvaluations+2);if(h.planePublications==beforePublications+2){++planeHits;check(word(y,point+0x1c)==0x3f400000u);if(seed%4)check(*y.memory.hostPointer(flags+seed%8,1)==1);}
             else{check(h.planePublications==beforePublications);++planeMisses;check(word(y,point+0x1c)==0x3e800000u);}

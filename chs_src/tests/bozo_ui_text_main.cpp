@@ -66,7 +66,7 @@ int main(int argc,char **argv){try{
     for(unsigned seed=0;seed<64;++seed){
         auto &a=old.runtime(),&b=native.runtime();std::memset(a.memory.flat(),0,bozo::kFlatBytes);
         constexpr uint32_t object=0x190000,items=0x1a0000,font=0x1b0000,source=0x180000;
-        put(a,object,0x15a350u);put(a,0x15a478,0x170100u);put(a,0x15a47c,0x2e7d50u);put(a,0x15a480,0x2e7560u);put(a,0x15a484,0x170110u);
+        put(a,object,0x15a350u);put(a,0x15a378,0x170100u);put(a,0x15a37c,0x2e7d50u);put(a,0x15a380,0x2e7560u);put(a,0x15a384,0x170110u);
         put(a,font,source);put(a,font+0x10,source+0x80);put(a,font+0x14,2u);put(a,font+0x18,2u);put(a,font+0x20,3u);put(a,font+0x24,3u);put(a,font+0x28,2u);put(a,font+0x2c,1u);
         const int32_t count=seed&16?-1:int32_t(seed%6);unsigned expected=0;bool images=false;
         for(unsigned i=0;i<5;++i){const uint32_t item=items+i*0x30;
@@ -323,7 +323,7 @@ int main(int argc,char **argv){try{
             words(0x452770u,{0x08000000u|(0x3888a0u>>2),0x2484ffe0u});
             words(0x3888a0u,{0x27bdffe0u,0xffbf0010u,0x7fb00000u,0x0c0bb230u,0x0080802du});
             types(0x16eb80u,0x16eb9cu,0x16ec18u);layerAfter.texts.layer(&layerRam,layer);
-            put(layerRam,0x3888acu,0u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x38893cu,0x0c0bb230u);              // no base call
+            put(layerRam,0x3888acu,0u);rejects([&]{layerAfter.texts.layer(&layerRam,layer);});put(layerRam,0x3888acu,0x0c0bb230u);              // no base call
             // mod010's layer 1693d0: its own copies of the helpers (494c10, 494c60, 494d40, 494c90)
             // and thunks (495140 -> 2ec9c0, 495150 -> 2ec9a0, 495160 -> 2eca00), admitted by their code.
             {constexpr uint32_t l=0x1693d0u,o=0x1693ecu,j=0x169368u;

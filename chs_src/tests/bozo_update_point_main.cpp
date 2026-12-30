@@ -35,7 +35,7 @@ struct Host:bozo::ee::Host,bozo::port::Host {
     }
     void frameEnd(Runtime *,R5900Context *)override{throw std::runtime_error("frame");}
     bool callLibrary(Runtime *,R5900Context *,uint32_t)override{return false;}
-    void libraryCall(bozo::ee::Dispatcher &,R5900Context *c,uint32_t pc)override{if(pc==0x227d18){c->pc=c->r[31].uw[0];return;}throw std::runtime_error("call");}
+    void libraryCall(bozo::ee::Dispatcher &,R5900Context *,uint32_t)override{throw std::runtime_error("call");}
     void vu0Microprogram(bozo::ee::Dispatcher &,R5900Context *,uint32_t)override{throw std::runtime_error("VU");}
     void ioRead(bozo::ee::Dispatcher &,R5900Context *,uint32_t,uint32_t,uint64_t[2])override{throw std::runtime_error("device");}
     void ioWrite(bozo::ee::Dispatcher &,R5900Context *,uint32_t,uint32_t,const uint64_t[2])override{throw std::runtime_error("device");}
@@ -44,7 +44,7 @@ struct Host:bozo::ee::Host,bozo::port::Host {
 }
 int main(){try{
     Host old,now;old.reference=true;bozo::ee::Dispatcher a(old),b(now);a.runtime().port=&old;b.runtime().port=&now;
-    for(auto *d:{&a,&b}){d->setFunctions(update_point_function_table,update_point_function_count,update_point_resume_table,update_point_resume_count);d->bindLibrary(0x227d18);}
+    for(auto *d:{&a,&b}){d->setFunctions(update_point_function_table,update_point_function_count,update_point_resume_table,update_point_resume_count);}
     const auto saved=_mm_getcsr();unsigned callers=0,known=0;
     for(unsigned mode:{_MM_ROUND_NEAREST,_MM_ROUND_DOWN,_MM_ROUND_UP,_MM_ROUND_TOWARD_ZERO})for(unsigned seed=0;seed<128;++seed){
         auto &x=a.runtime();auto &y=b.runtime();std::memset(x.memory.flat(),0,bozo::kFlatBytes);
@@ -120,6 +120,6 @@ int main(){try{
         const bool accept=which<3;
         check(rejected!=accept && _mm_getcsr()==fp && !std::memcmp(&c,&before,sizeof(c)) && (accept || !std::memcmp(ram.data(),rt.memory.flat(),ram.size())));
     }
-    _mm_setcsr(saved);check(old.sites==now.sites && now.sites.size()==46);
-    std::printf("%u bounded point-transform branches (%u known), %u complete particle/origin sphere getters (%u known),46 sites; scalar consumers/radius copy, integer oracle, CPU/RAM/FP, opaque unused row, four modes, aliases and mutation-free guards passed\n",callers,known,spheres,knownSpheres);return 0;
+    _mm_setcsr(saved);check(old.sites==now.sites && now.sites.size()==66);
+    std::printf("%u bounded point-transform branches (%u known), %u complete particle/origin sphere getters (%u known),66 sites; scalar consumers/radius copy, integer oracle, CPU/RAM/FP, opaque unused row, four modes, aliases and mutation-free guards passed\n",callers,known,spheres,knownSpheres);return 0;
 }catch(const std::exception &e){std::fprintf(stderr,"%s\n",e.what());return 1;}}

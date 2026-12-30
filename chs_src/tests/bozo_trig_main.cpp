@@ -72,7 +72,7 @@ std::array<uint32_t,4> referenceUnit(const uint32_t *input){
 template<class T>T value(Runtime *rt,uint32_t at){T v;std::memcpy(&v,rt->memory.hostPointer(at,sizeof(v)),sizeof(v));return v;}
 vp2s::TrigCoefficients read(Runtime *rt){
     vp2s::TrigCoefficients c;c.pi=value<float>(rt,0x363270);c.inversePi=value<float>(rt,0x363274);c.halfPi=value<float>(rt,0x363298);
-    c.sine={value<float>(rt,0x3632a4),value<float>(rt,0x3632a0),value<float>(rt,0x35da84),value<float>(rt,0x363280),value<float>(rt,0x35da7c),value<float>(rt,0x35da78)};return c;
+    c.sine={value<float>(rt,0x3632a4),value<float>(rt,0x3632a0),value<float>(rt,0x363284),value<float>(rt,0x363280),value<float>(rt,0x36327c),value<float>(rt,0x363278)};return c;
 }
 vp2s::InverseCosineCoefficients readInverse(Runtime *rt){
     vp2s::InverseCosineCoefficients c;std::memcpy(c.values.data(),rt->memory.hostPointer(0x363230,60),60);return c;
@@ -166,25 +166,25 @@ struct Host:bozo::ee::Host,bozo::port::Host,vp2s::SquadOwner {
             const auto table=readInverse(rt);const auto result=pc==0x214f50?referenceInverseRoot(c->f[12],table):referenceInverse(c->f[12],table);
             std::memcpy(rt->memory.hostPointer(0x36326c,4),&result,4);
         }
-        if(pc==0x213f14){const auto result=reference(c->f[12],read(rt));std::memcpy(rt->memory.hostPointer(0x35db08,8),result.quadrants.data(),8);}
+        if(pc==0x213f14){const auto result=reference(c->f[12],read(rt));std::memcpy(rt->memory.hostPointer(0x363308,8),result.quadrants.data(),8);}
         if(pc==0x213ff0){const auto result=reference(c->f[12],read(rt));std::memcpy(rt->memory.hostPointer(c->r[4].uw[0],16),result.value.data(),16);}
         // 214100: the same leaf with the short polynomial, quadrants at 35daf0.
-        if(pc==0x214040){const auto result=reference(c->f[12],read(rt),2);std::memcpy(rt->memory.hostPointer(0x35daf8,8),result.quadrants.data(),8);}
+        if(pc==0x214040){const auto result=reference(c->f[12],read(rt),2);std::memcpy(rt->memory.hostPointer(0x3632f8,8),result.quadrants.data(),8);}
         if(pc==0x214108){const auto result=reference(c->f[12],read(rt),2);std::memcpy(rt->memory.hostPointer(c->r[4].uw[0],16),result.value.data(),16);}
         // 213ea0: the same leaf, quadrants at 35db10, the result to 35da80.
         if(pc==0x213de0){const auto result=reference(c->f[12],read(rt),2);std::memcpy(rt->memory.hostPointer(0x363318,8),result.quadrants.data(),8);}
         if(pc==0x213eac){const auto result=reference(c->f[12],read(rt),2);std::memcpy(rt->memory.hostPointer(0x363280,16),result.value.data(),16);}
         if(pc==0x214238 || pc==0x2142c4){auto table=read(rt);table.halfPi=value<float>(rt,0x36329c);const auto result=referenceShort(c->f[12],table);
-            if(pc==0x214238)std::memcpy(rt->memory.hostPointer(0x35dadc,4),&result.quadrant,4);
+            if(pc==0x214238)std::memcpy(rt->memory.hostPointer(0x3632dc,4),&result.quadrant,4);
             else std::memcpy(rt->memory.hostPointer(0x36328c,4),&result.value,4);}
         if(pc==0x2143f0 || pc==0x21447c){const auto result=referenceShort(c->f[12],read(rt),true);
-            if(pc==0x2143f0)std::memcpy(rt->memory.hostPointer(0x35dabc,4),&result.quadrant,4);
+            if(pc==0x2143f0)std::memcpy(rt->memory.hostPointer(0x3632bc,4),&result.quadrant,4);
             else std::memcpy(rt->memory.hostPointer(0x36328c,4),&result.value,4);}
         if(pc==0x214314 || pc==0x2143ac){const auto result=referenceShort(c->f[12],read(rt),true,true);
-            if(pc==0x214314)std::memcpy(rt->memory.hostPointer(0x35dacc,4),&result.quadrant,4);
+            if(pc==0x214314)std::memcpy(rt->memory.hostPointer(0x3632cc,4),&result.quadrant,4);
             else std::memcpy(rt->memory.hostPointer(0x36328c,4),&result.value,4);}
         if(pc==0x21414c || pc==0x2141e4){auto table=read(rt);table.halfPi=value<float>(rt,0x36329c);const auto result=referenceShort(c->f[12],table,false,true);
-            if(pc==0x21414c)std::memcpy(rt->memory.hostPointer(0x35daec,4),&result.quadrant,4);
+            if(pc==0x21414c)std::memcpy(rt->memory.hostPointer(0x3632ec,4),&result.quadrant,4);
             else std::memcpy(rt->memory.hostPointer(0x36328c,4),&result.value,4);}
         return true;
     }
@@ -228,7 +228,7 @@ int main(){try{
             try{b.runtime().functions.generated(0x213ed0)(y,&q,&b.runtime());}
             catch(const std::exception &e){std::fprintf(stderr,"trig fixture seed=%u mode=%x angle=%08x: %s\n",seed,mode,std::bit_cast<uint32_t>(angle),e.what());throw;}
             check(_mm_getcsr()==expectedControl);check(!std::memcmp(&p,&q,sizeof(p)) && !std::memcmp(x,y,bozo::kFlatBytes));
-            if(to!=0x363300){check(value<uint32_t>(&b.runtime(),0x363300)==0x65656565 && value<uint32_t>(&b.runtime(),0x35db04)==0x65656565);}
+            if(to!=0x363300){check(value<uint32_t>(&b.runtime(),0x363300)==0x65656565 && value<uint32_t>(&b.runtime(),0x363304)==0x65656565);}
             ++cases;
         }
         // Many arithmetic cases without repeatedly scanning whole RAM; this
@@ -264,7 +264,7 @@ int main(){try{
             try{b.runtime().functions.generated(0x214000)(y,&q,&b.runtime());}
             catch(const std::exception &e){std::fprintf(stderr,"short pair seed=%u mode=%x angle=%08x: %s\n",seed,mode,std::bit_cast<uint32_t>(angle),e.what());throw;}
             check(_mm_getcsr()==expectedControl);check(!std::memcmp(&p,&q,sizeof(p)) && !std::memcmp(x,y,bozo::kFlatBytes));
-            if(to!=0x3632f0){check(value<uint32_t>(&b.runtime(),0x3632f0)==0x65656565 && value<uint32_t>(&b.runtime(),0x35daf4)==0x65656565);}
+            if(to!=0x3632f0){check(value<uint32_t>(&b.runtime(),0x3632f0)==0x65656565 && value<uint32_t>(&b.runtime(),0x3632f4)==0x65656565);}
             ++pairCases;
         }
         for(unsigned i=0;i<16384;++i){random=random*1664525u+1013904223u;const float angle=float(int32_t(random)%1000000)/8192;
@@ -439,7 +439,7 @@ int main(){try{
     {auto bad=inverseTable;bad.values[13]=0.25f;bool rejected=false;try{vp2s::inverseCosine(0.25f,bad);}catch(const std::runtime_error &){rejected=true;}check(rejected);
         bad=inverseTable;bad.values[8]=std::numeric_limits<float>::infinity();rejected=false;try{vp2s::inverseCosine(0.25f,bad);}catch(const std::runtime_error &){rejected=true;}check(rejected);
         bad=inverseTable;for(unsigned i=9;i<13;++i)bad.values[i]=0;bad.values[9]=-4;rejected=false;try{vp2s::inverseCosine(0.5f,bad);}catch(const std::runtime_error &){rejected=true;}check(rejected);
-        R5900Context c{};c.pc=0x214d40;c.r[29].uw[0]=0x35da40;const auto before=c;std::vector<uint8_t> ram(b.runtime().memory.flat(),b.runtime().memory.flat()+bozo::kFlatBytes);
+        R5900Context c{};c.pc=0x214d40;c.r[29].uw[0]=0x363240;const auto before=c;std::vector<uint8_t> ram(b.runtime().memory.flat(),b.runtime().memory.flat()+bozo::kFlatBytes);
         rejected=false;try{vp2s::nativeTrigInstruction(b.runtime().memory.flat(),&c,&b.runtime(),0x214da8);}catch(const std::runtime_error &){rejected=true;}
         check(rejected && !std::memcmp(&before,&c,sizeof(c)) && !std::memcmp(ram.data(),b.runtime().memory.flat(),ram.size()));
     }
