@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **A state loaded while a movie plays** (every disc), such as the opening one after the title: the movie's last picture
+  stayed behind the game and showed through the light, the walls and the ground until the next movie, and no state
+  could be saved ("a movie is playing").
+- **No input after loading a state** (every disc), now and then: a state loaded at the moment a controller sample was on its
+  way left the game without input, in every state loaded after it too, until it was started again.
+
 ## [0.1.23-chs.1] - 2026-12-30
 
 Also upstream's 0.1.22 and 0.1.23 and what it made after them (BozoEngine 0.7.120), for every disc.

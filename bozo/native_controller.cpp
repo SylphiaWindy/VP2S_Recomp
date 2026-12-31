@@ -39,7 +39,7 @@ void ControllerBridge::bind(bozo::native::irx::CompiledLibraries &host){
         const auto caller=e.cpu.gpr[31];
         e.cpu.gpr[4]=e.r32(0x22770);e.cpu.gpr[31]=0x202f4;
         if(!e.call(0x22288,0x202f4))throw std::runtime_error("native controller send completion yielded");
-        sending=false;e.cpu.pc=caller;
+        sending=false;unsure=0;e.cpu.pc=caller;
     });
 }
 void ControllerBridge::initialize(Env &e){
@@ -71,6 +71,7 @@ void ControllerBridge::sample(Env &e){
     // Co-op battle (bozo/native_coop.h): the guests' characters answer the guests' pads, through pad 0.
     if(port==0 && libraries.pad.input)coop::composeHostPad(input,[this](int player,bozo::libs::PadInputState &out){
         libraries.pad.input->read(libraries.framesEnded,player,out);},libraries.framesEnded);
+    if(input.connected && sending && unsure && --unsure==0)sending=false;   // a state load: nothing was open
     if(input.connected && sending){
         // The other port's send is still open: come back once its completion has run (well inside the frame).
         c.gpr[4]=200;c.gpr[31]=0x26208;

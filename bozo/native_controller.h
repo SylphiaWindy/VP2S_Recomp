@@ -12,12 +12,16 @@ class ControllerBridge {
     bozo::libs::Libraries &libraries;
     uint64_t samples=0;
     bool sending=false;   // a DBC send queued its copy and its completion (the semaphore signal) has not run yet
+    unsigned unsure=0;    // after a state load: how often a sample still waits for a completion that may never come
     void initialize(bozo::native::irx::Env &);
     void sample(bozo::native::irx::Env &);
 public:
     explicit ControllerBridge(bozo::libs::Libraries &source):libraries(source){}
     void bind(bozo::native::irx::CompiledLibraries &);
-    void reset(){samples=0;sending=false;}
+    void reset(){samples=0;sending=false;unsure=0;}
+    // The state holds the queued completion, not `sending`: one left on by the run before waited for a completion that was
+    // gone, and no input reached the game again, in any state loaded after it.
+    void stateLoaded(){sending=true;unsure=5;}
     uint64_t sampleCount()const{return samples;}
 };
 }
