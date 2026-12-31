@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- A state loaded while a movie played, such as the opening one after the title: the movie's last picture stayed behind the
+  game and showed through the light, the walls and the ground until the next movie, and no state could be saved ("a movie
+  is playing").
+- Now and then, no input after loading a state: one loaded at the moment a controller sample was on its way left the game
+  without input, in every state loaded after it too, until it was started again.
+
 ## [0.1.24] - 2026-12-31
 
 ### Added
