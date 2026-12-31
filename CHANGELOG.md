@@ -5,6 +5,26 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Near Cloud Shadows** (F2 > Game, every disc; off by default): at the Serdberg Mountain Ruins, cloud shadows also drift
+  slowly over the ground and, weaker, the buildings near you, Faint or Medium. The PS2 shows them on the far hills only.
+
+### Fixed
+- **Cloud shadows** (every disc), as at the Serdberg Mountain Ruins: they lie on the far hills only, as on the PS2. The port
+  repeated the shadow over the whole map, so dark red-brown patches moved over the walls and the grass nearby.
+- **Drifting clouds and other fogged sprites** (every disc) take on the distance's fog, as on the PS2: at the Serdberg
+  Mountain Ruins a cloud passing in the sky looked greenish and grainy.
+- **The game could stop during a Soul Crush** with "native particle kinds lack allocation provenance" (every disc). The
+  game frees an effect's data when a Soul Crush starts and ends; when a particle was still drawn from it a moment later,
+  the port stopped. It is drawn as on the PS2 now, and left out if the memory is already used for something else.
+- **Widescreen: the camp menu's pointer stands at the row it points at** (16:9 and 21:9, every disc). In the item lists, the
+  skill and normal attack choices and the status page's lists it moved to the side with the window next to them.
+- **Widescreen: battle screens** (every disc). The command menu (Items, Magic, Change Weapon) stands over its character's
+  plate for the first and fourth character too; on the result page the money's unit stands beside the amount and the title
+  no longer jumps as it comes in; on the Pause page the attack buttons, L1 and L2 stand beside their text; the words over a
+  character ("Target", "Stun") stay there near the screen's side too.
+- **Widescreen: the money's unit at the foot of the camp menu** stands beside the amount in the Chinese version too.
+
 ## [0.1.23-chs.1] - 2026-12-30
 
 Also upstream's 0.1.22 and 0.1.23 and what it made after them (BozoEngine 0.7.120), for every disc.

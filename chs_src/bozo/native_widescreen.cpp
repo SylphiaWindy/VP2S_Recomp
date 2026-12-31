@@ -38,6 +38,18 @@ float wideFactor(){return shownFactor.load(std::memory_order_relaxed);}
 float widePictureAspect(){return 4.f/3.f*std::ceil(640.f*wideFactor()/2)*2/640.f;}
 void requestWidescreen(bool on){requested.store(on,std::memory_order_relaxed);}
 bool widescreenStretched(){return stretched.load(std::memory_order_relaxed);}
+std::atomic<int> nearShadows{[]{const char *v=std::getenv("VP2S_NEAR_CLOUD_SHADOWS");return v?std::clamp(std::atoi(v),0,2):0;}()};
+int nearCloudShadows(){return nearShadows.load(std::memory_order_relaxed);}
+void setNearCloudShadows(int c){nearShadows.store(std::clamp(c,0,2),std::memory_order_relaxed);saveDisplaySettings();}
+NearCloudShadowStrength nearCloudShadowStrength(){
+    static constexpr NearCloudShadowStrength kStrength[]={{0,0},{.5f,.35f},{.8f,.55f}};return kStrength[nearCloudShadows()];
+}
+static std::atomic<uint64_t> shadowFrame{0};
+double nearCloudShadowDrift(){return double(shadowFrame.load(std::memory_order_relaxed))*70/60;}   // 70 units a second
+std::array<float,2> nearCloudShadowUv(const std::array<float,3> &p,double drift){
+    constexpr double kWidth=1800,kHeight=1800;   // one picture; the drift is taken whole pictures short, so it stays exact
+    return {float((p[0]+.7*p[1])/kWidth-std::fmod(drift*.9/kWidth,1.)),float((p[2]+.9*p[1])/kHeight-std::fmod(drift*.45/kHeight,1.))};
+}
 void loadDisplaySettings(const std::filesystem::path &file){
     std::lock_guard l(displayLock);displayFile=file;
     if(std::getenv("VP2S_WIDESCREEN_STYLE"))return;   // a test's own choice
@@ -49,6 +61,7 @@ void loadDisplaySettings(const std::filesystem::path &file){
         if(key=="wide_aspect"){if(!std::getenv("VP2S_WIDE_ASPECT"))ultra.store(value=="21:9",std::memory_order_relaxed);}
         else if(key=="widescreen_style")stretched.store(value=="stretched",std::memory_order_relaxed);
         else if(key=="button_icons")loadButtonIconsChoice(value=="playstation"?1:value=="xbox"?2:0);
+        else if(key=="near_cloud_shadows"){if(!std::getenv("VP2S_NEAR_CLOUD_SHADOWS"))nearShadows.store(value=="faint"?1:value=="medium"?2:0,std::memory_order_relaxed);}
         else if(key=="game_rate")setGameRate(value=="120"?120:60);
         else if(key=="stick_dead_zone")setStickDeadZone(value=="game"?kStickDeadZoneGame:std::atoi(value.c_str()));
         else if(key=="stick_range")setStickRange(value.empty()?100:std::atoi(value.c_str()));
@@ -65,6 +78,8 @@ void saveDisplaySettings(){
          "wide_aspect = "<<(ultrawide()?"21:9":"16:9")<<"\n"
          "# button_icons: auto (as the controller in use: an Xbox pad shows Xbox buttons), playstation or xbox.\n"
          "button_icons = "<<(icons==1?"playstation":icons==2?"xbox":"auto")<<"\n"
+         "# near_cloud_shadows: off (as the PS2: cloud shadows on the far ground only), faint or medium.\n"
+         "near_cloud_shadows = "<<(nearCloudShadows()==1?"faint":nearCloudShadows()==2?"medium":"off")<<"\n"
          "# game_rate: the game's own updates a second, 60 (the PS2's) or 120.\n"
          "game_rate = "<<gameRate()<<"\n"
          "# stick_dead_zone: how far a stick moves before it counts, game (the PS2's 25%) or a percent, 0 to 20.\n"
@@ -167,6 +182,7 @@ constexpr float kWideAnswerZoom=0.814815f;   // 379844..37984c: the zoom of the 
 static uint32_t wideSceneCamera=0;           // the field camera while it holds kWideSceneZoom
 static uint32_t sceneZoomReads=0;            // the zoom's site: does the field still run its camera?
 void updateWideFactor(uint64_t frame,bool session){
+    shadowFrame.store(frame,std::memory_order_relaxed);
     static uint32_t seen=0;static uint64_t last=0;
     if(seen!=sceneZoomReads || frame<last){seen=sceneZoomReads;last=frame;}
     const bool scene=wideSceneCamera && frame-last<30;

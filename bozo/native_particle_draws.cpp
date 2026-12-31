@@ -7,7 +7,9 @@
 #include "bozo/runtime_api.h"
 #include "../port/vp2s_music_math.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <format>
 #include <fstream>
@@ -97,9 +99,21 @@ NativeModelSubmission NativeParticleDraws::capture(Runtime *rt,NativeAssets &ass
         mat.blendA=alpha&3;mat.blendB=(alpha>>2)&3;mat.blendC=(alpha>>4)&3;mat.blendD=(alpha>>6)&3;mat.blendFix=(alpha>>32)&0xff;
         mat.depthTest=true;mat.depthWrite=false;mat.alphaTest=false;
     }else{
-    const auto kinds=value<uint32_t>(owner,0x628);const auto origin=assets.origin(kinds);if(!origin)throw std::runtime_error("native particle kinds lack allocation provenance");
+    const auto kinds=value<uint32_t>(owner,0x628);if(!kinds)throw std::runtime_error(std::format("native particle draw has no kind template (object {:x})",object));
+    // A Soul Crush frees the attacks' effect pack when it starts and its own when it ends, both while their last particles
+    // can still be drawn (as event 507's model, native_models.cpp): a template in freed memory keeps its identity while its
+    // bytes are still those it held at the free. Once the memory is used again the template is gone: nothing is drawn.
+    auto origin=assets.origin(kinds);const bool freed=!origin;
+    if(freed)origin=assets.retiredOrigin(kinds,0x10,record(rt,kinds,0x10));
+    if(freed && (origin || assets.wasFreed(kinds))){
+        static std::atomic<unsigned> told{0};
+        if(told.fetch_add(1)<8)std::fprintf(stderr,"[vp2s:particles] object %x draws the freed template %x: %s\n",object,kinds,origin?"still intact":"overwritten, not drawn");
+        if(!origin)return submission;
+    }
+    if(!origin)throw std::runtime_error(std::format("native particle kinds lack allocation provenance (object {:x}, kinds {:x}: {})",object,kinds,assets.describe(kinds)));
     m=material(*origin);kindData=record(rt,kinds,m.extent);
-    if(assets.origin(kinds,m.extent)!=origin)throw std::runtime_error("native particle kinds extend beyond their converted template");
+    if(freed && assets.retiredOrigin(kinds,m.extent,kindData)!=origin)return submission;   // partly used again
+    if(!freed && assets.origin(kinds,m.extent)!=origin)throw std::runtime_error("native particle kinds extend beyond their converted template");
     // +210 is not a draw input: 22fa50 turns it into draw bucket +60 = 2, and the
     // bucket lists (21ea80) only order the 22f140 calls; this draw never reads it.
     if(unsigned(kindData[0])*kindData[1]!=m.kinds || value<uint16_t>(owner,0x634)!=0)
@@ -107,10 +121,13 @@ NativeModelSubmission NativeParticleDraws::capture(Runtime *rt,NativeAssets &ass
             kindData[0],kindData[1],m.kinds,value<uint16_t>(owner,0x634),object,kinds));
     const auto fis=value<uint32_t>(owner,0x658);auto *descriptor=record(rt,fis,16);const TextureKey key{value<uint32_t>(descriptor,4),value<uint32_t>(descriptor,8)};
     const auto manager=word(rt,0x35de38);const auto slot=int16_t(word(rt,manager+0x2670)&0xffff);
-    if(slot<0 || slot>=256 || word(rt,manager+0x1008+16*slot)!=key.tag || word(rt,manager+8+16*slot)!=key.index)throw std::runtime_error("native particle FIS identity differs from selected game texture");
+    if(slot<0 || slot>=256 || word(rt,manager+0x1008+16*slot)!=key.tag || word(rt,manager+8+16*slot)!=key.index){
+        if(freed)return submission;   // its texture descriptor's memory is used again
+        throw std::runtime_error("native particle FIS identity differs from selected game texture");}
     // A key whose disc copies differ resolves by the origin of the texture header the info
     // block names (info + *(info+c), as the offline index locates it).
-    const auto header=fis+value<uint32_t>(descriptor,0xc);const auto headerOrigin=assets.origin(header,0x10);
+    const auto header=fis+value<uint32_t>(descriptor,0xc);auto headerOrigin=assets.origin(header,0x10);
+    if(!headerOrigin)headerOrigin=assets.retiredOrigin(header,0x10,rt->memory.hostPointer(header,0x10));   // freed with the template
     const auto resolvedKey=headerOrigin?textures.resolve(key,*headerOrigin):key;
     const auto texture=textures.load(resolvedKey);const auto palette=texture->format==0x14?kindData[2]:0;
     // The draw uploads this copy to the slot's TEX0 blocks, and other draws name it there: battle 0x2f's model f1b800
@@ -220,6 +237,21 @@ NativeModelSubmission NativeParticleDraws::capture(Runtime *rt,NativeAssets &ass
     };
     const auto outsideGuard=[&](const bozo::render::Vertex &v){const auto clip=transform(camera->guard,{v.x,v.y,v.z,1});
         return std::abs(clip[0])>std::abs(clip[3]) || std::abs(clip[1])>std::abs(clip[3]) || std::abs(clip[2])>std::abs(clip[3]);};
+    // The fog variants' F of a vertex, as Vertex::fog.
+    const auto fogOf=[&](const bozo::render::Vertex &v){
+        // w as the program forms it (row 52..55's w lane by MULAx, MADDAy, MADDAz, MADDw).
+        namespace V=bozo::vu0;uint32_t flags=0;const auto bits=[](float f){return std::bit_cast<uint32_t>(f);};
+        const auto &sc=camera->screen;
+        const auto w=V::addf(V::addf(V::addf(V::mulf(bits(sc[12]),bits(v.x),flags),V::mulf(bits(sc[13]),bits(v.y),flags),flags),
+            V::mulf(bits(sc[14]),bits(v.z),flags),flags),bits(sc[15]),flags);
+        const auto q=bozo::ps2f::div(0x3f800000u,w,flags);
+        auto f=std::bit_cast<float>(V::addf(bits(camera->fog[0]),V::mulf(bits(camera->fog[1]),q,flags),flags));
+        if(!(f<=255.f))f=255.f;if(!(f>=0.f))f=0.f;return std::floor(f)/255.f;};
+    // Images 6 and 9 have the fog variant too (row 15.w, image 6's 0e50..13f0, image 9's 0f60..): the same quads, F as the ribbons'
+    // (MULAz.w, MADDq.w, MINIi 255, MAXx, FTOI4). Image 6 takes it from the first corner for all four, image 9 from each corner.
+    // The GS fogs only with the tag's FGE (map 99's drifting cloud: F 92..94 of 255 towards grey 114).
+    if(!ribbon && value<uint32_t>(owner,0x32c) && ((value<uint32_t>(record(rt,value<uint32_t>(owner,0x624),0x100),0x74)>>20)&1)){
+        fogged=true;mat.fog=true;mat.fogColour=camera->fogColour;for(float f:camera->fog)number(f);}
     if(ribbon){
         // Mode 4 selects VU1 image 7 (table 3141a0 entry 7, mod001 325240): ribbons. The
         // owner's VU rows are owner +230 + 16 row (the +220 REF opens with UNPACK 0x2f
@@ -385,14 +417,7 @@ NativeModelSubmission NativeParticleDraws::capture(Runtime *rt,NativeAssets &ass
                         const float w=((camera->fog[0]+camera->guard[13]*b.y)+camera->guard[14]*b.z)+camera->guard[15];
                         outside[2*i+1]=std::abs(clip[0])>std::abs(w) || std::abs(clip[1])>std::abs(w) || std::abs(clip[2])>std::abs(w);}
                     if(fogged)for(auto *v:{&a,&b}){
-                        // w as the program forms it (row 52..55's w lane by MULAx, MADDAy, MADDAz, MADDw).
-                        namespace V=bozo::vu0;uint32_t flags=0;const auto bits=[](float f){return std::bit_cast<uint32_t>(f);};
-                        const auto &sc=camera->screen;
-                        const auto w=V::addf(V::addf(V::addf(V::mulf(bits(sc[12]),bits(v->x),flags),V::mulf(bits(sc[13]),bits(v->y),flags),flags),
-                            V::mulf(bits(sc[14]),bits(v->z),flags),flags),bits(sc[15]),flags);
-                        const auto q=bozo::ps2f::div(0x3f800000u,w,flags);
-                        auto f=std::bit_cast<float>(V::addf(bits(camera->fog[0]),V::mulf(bits(camera->fog[1]),q,flags),flags));
-                        if(!(f<=255.f))f=255.f;if(!(f>=0.f))f=0.f;v->fog=std::floor(f)/255.f;}
+                        v->fog=fogOf(*v);}
                 }
                 // The first point's two vertices always carry ADC (isw.w vi06): no triangle bridges two
                 // ribbons. Every later vertex gets ADC when FCAND 0x03ffff sees any of the last three
@@ -426,6 +451,7 @@ NativeModelSubmission NativeParticleDraws::capture(Runtime *rt,NativeAssets &ass
                 else{out.x=eye[0]+c*sx*x[i&1]+s*sy*y[i>>1];out.y=eye[1]-s*sx*x[i&1]+c*sy*y[i>>1];out.z=eye[2];}
                 out.u=u[i&1];out.v=v[i>>1];out.rgba=rgba;
                 for(float f:{out.x,out.y,out.z,out.u,out.v})if(!std::isfinite(f))throw std::runtime_error("native particle vertex overflow");
+                if(fogged)out.fog=tilted || !i?fogOf(out):corners[0].fog;
                 outside[i]=outsideGuard(out);}
             for(const auto triangle:{std::array<unsigned,3>{0,1,2},std::array<unsigned,3>{1,3,2}})if(!outside[triangle[0]] && !outside[triangle[1]] && !outside[triangle[2]])for(auto i:triangle)batch.vertices.push_back(corners[i]);
         }

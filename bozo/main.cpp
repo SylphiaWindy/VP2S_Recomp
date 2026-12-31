@@ -662,7 +662,7 @@ public:
         // shown: a piece as far as the scissor before it lets it show. A list's rows scrolled out of their panel reached
         // into the panel below and joined its texts.
         std::vector<vp2s::UiBox> boxes;boxes.reserve(layer.texts.size());vp2s::UiBox shownIn;
-        std::vector<vp2s::UiBox> shown,scissors;shown.reserve(layer.texts.size());
+        std::vector<vp2s::UiBox> shown,scissors;shown.reserve(layer.texts.size());std::vector<std::pair<size_t,vp2s::UiBox>> pointers;
         for(const auto &text:layer.texts){vp2s::UiBox box;
             if(text->window && text->window->scissor){const auto &s=*text->window->scissor;
                 box.add(originX+float(s[0]),originY+float(s[1]));box.add(originX+float(s[2]+1),originY+float(s[3]+1));shownIn=box;scissors.push_back(box);boxes.push_back(box);shown.push_back(box);continue;}
@@ -675,8 +675,14 @@ public:
             box=vp2s::uiBox(text->alphaTriangles.data(),text->alphaTriangles.size(),box);
             for(const auto &icon:text->icons){const auto v=vp2s::nativeUiSpriteVertices(icon);box=vp2s::uiBox(v.data(),v.size(),box);}
             for(const auto &icon:text->lateIcons){const auto v=vp2s::nativeUiSpriteVertices(icon);box=vp2s::uiBox(v.data(),v.size(),box);}
+            // The menus' pointer joins no cluster: it follows the window it points at.
+            if(!text->window && text->glyphs.empty() && !text->icons.empty() && std::all_of(text->icons.begin(),text->icons.end(),[](const auto &icon){return vp2s::uiPointerPicture(icon.uv);})){
+                pointers.push_back({boxes.size(),box});box={};}
+            // The battle's words over a character ("Target", "Stun") stand on the scene, as the marker below them does.
+            if(vp2s::uiSceneTextClass(text->type))box={};
             boxes.push_back(box);shown.push_back(vp2s::uiShownBox(box,shownIn));}
-        const auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth(),false,shown,scissors);
+        auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth(),false,shown,scissors);
+        for(const auto &[at,box]:pointers)shifts[at]=vp2s::uiAnchors().pointerPlace(box,frame->width,frame->displayWidth());
         for(size_t t=0;t<layer.texts.size();++t){const auto &text=layer.texts[t];
         const auto shift=vp2s::uiShift(shifts[t]);const float *identity=shift.data();
         if(text->window && text->window->scissor){const auto &s=*text->window->scissor;
@@ -815,7 +821,8 @@ public:
         const auto frame=scene.frameTarget();std::vector<vp2s::UiBox> boxes(build.sprites.size());
         for(size_t i=0;i<build.sprites.size();++i)if(build.spriteTextures.at(i)!=vp2s::NativeBattleSpriteBuild::kPreviousFrame && !build.sprites[i].overDepth){
             const auto v=vp2s::nativeUiSpriteVertices(build.sprites[i]);boxes[i]=vp2s::uiBox(v.data(),v.size());}
-        auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth(),build.scene);
+        if(build.menu && std::any_of(build.sprites.begin(),build.sprites.end(),[](const auto &s){return (s.colour>>24)!=0;}))vp2s::uiAnchors().battleMenu(boxes);
+        auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth(),build.scene || build.centred);
         // The corner shade's strips sweep over the whole frame: a backdrop, stretched. Placed as HUD pieces, each strip
         // near a side moved out on its own and the wipe tore.
         for(size_t i=0;i<build.sprites.size();++i)if(build.sprites[i].overDepth)shifts[i].scale=frame->displayWidth()/frame->width;
@@ -2795,6 +2802,9 @@ int main(int argc,char **argv) {
                                      "The sizes of the Screen Size chosen above. In a window of another shape the picture has bars.",&at,labels.data(),int(labels.size()))){
                         auto s=shared.applied;std::tie(s.width,s.height)=sizes[size_t(at)];bozo::app::video::post(s,true);}
                     ImGui::EndDisabled();}
+                static const char *const kNearShadows[]={"Off (PS2)","Faint","Medium"};
+                if(int shade=vp2s::nearCloudShadows();ui::choiceRow("Near Cloud Shadows","Cloud shadows also pass over the ground and buildings near you. "
+                                 "The PS2 shows them on the far hills only.",&shade,kNearShadows,3))vp2s::setNearCloudShadows(shade);
                 static const char *const kRates[]={"60","120"};
                 int rate=vp2s::gameRate()==120;
                 if(ui::choiceRow("Game Rate","120: the game steps 120 times a second while you walk. Battles, menus and cutscenes stay at 60. "

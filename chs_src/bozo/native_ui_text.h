@@ -21,7 +21,7 @@ struct NativeUiGlyph {
     NativeUiGlyphPlacement placement;
     bool placed=false;
 };
-struct NativeUiText {uint32_t element=0;bool inlineImages=false;std::vector<NativeUiGlyph> glyphs;std::vector<NativeUiSprite> icons;bool iconsCaptured=false;std::shared_ptr<const NativeUiWindow> window;
+struct NativeUiText {uint32_t element=0,type=0;bool inlineImages=false;std::vector<NativeUiGlyph> glyphs;std::vector<NativeUiSprite> icons;bool iconsCaptured=false;std::shared_ptr<const NativeUiWindow> window;
     std::vector<bozo::render::Vertex> additiveTriangles;  // untextured Cs*As+Cd geometry (chapter title bar)
     std::vector<bozo::render::Vertex> alphaTriangles;     // untextured (Cs-Cd)As+Cd geometry, drawn after the icons (name plate)
     std::vector<NativeUiSprite> lateIcons;};               // textured, drawn after alphaTriangles (name plate event image)

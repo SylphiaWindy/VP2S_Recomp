@@ -51,6 +51,31 @@ int main(){
                 check(near(s[0].dx,left),"the typed caption at "+std::to_string(int(x1))+" keeps the left side");}
             a.nextFrame();check(a.shifts({box(37,200,420,236)},game,shown)[0].dx==0,"a wide line at another height takes its own place");
             a.nextFrame();a.nextFrame();check(a.shifts({box(37,371,420,407)},game,shown)[0].dx==0,"after a frame without it the wide line takes its own place");}
+        // The battle's command menu stays over its character's plate, with the words a layer draws on it.
+        {vp2s::UiAnchors a;const auto menu=box(444,263,570,329),words=box(470,266,552,325);const float right=(shown-game)/2;
+            for(int k=0;k<2;++k){a.battleMenu({menu});check(a.shifts({menu},game,shown)[0].dx==0,"the command menu stays");
+                check(a.shifts({words},game,shown)[0].dx==0,"its words stay with it");a.nextFrame();}
+            a.nextFrame();check(near(a.shifts({words},game,shown)[0].dx,right),"without the menu a piece there (the target's caption) goes to its side");
+            check(vp2s::uiSceneTextClass(0x1747d0) && !vp2s::uiSceneTextClass(0),"the floating words' class");
+            check(vp2s::uiBattleMenuClass(0x171bf0) && vp2s::uiBattleResultClass(0x170eb0) && !vp2s::uiBattleResultClass(0x171bf0),"the menu's and the result page's classes");}
+        // The Pause page's four buttons stay beside what they do; a line of its own at the left still goes to its side.
+        {vp2s::UiAnchors a;const std::vector<vp2s::UiBox> b{box(27,194,135,220),box(144,197,248,218),box(35,400,121,420)};const auto s=a.shifts(b,game,shown,false,b);
+            check(s[0].dx==0 && s[1].dx==0,"the buttons stay with their text");check(near(s[2].dx,-(shown-game)/2),"the place's name keeps the left side");}
+        // So does a text that ends near the right side with the button before it; one alone there goes to its side.
+        {vp2s::UiAnchors a;const std::vector<vp2s::UiBox> b{box(345,197,377,215),box(387,197,520,218),box(440,400,540,420)};const auto s=a.shifts(b,game,shown,false,b);
+            check(s[0].dx==0 && s[1].dx==0,"the text stays with its button");check(near(s[2].dx,(shown-game)/2),"a text alone keeps the right side");}
+        // The camp menu's pointer goes with the window at its tip, not with the one its body lies over, whichever is drawn first.
+        {constexpr float wide=640,wideShown=wide*scale,left=-(wideShown-wide)/2;const auto at=[](float x0,float y0,float x1,float y1){vp2s::UiBox b;b.add(2048.f-320.f+x0,y0);b.add(2048.f-320.f+x1,y1);return b;};
+            const auto ring=at(-8,41,200,332),items=at(152,37,478,352),skills=at(12,131,348,353),choices=at(289,131,630,352);
+            {vp2s::UiAnchors a;a.shifts({ring},wide,wideShown);a.shifts({items},wide,wideShown);
+                check(a.pointerPlace(at(138,80,178,118),wide,wideShown).dx==0,"the pointer stays with the Items list in the middle");
+                check(near(a.pointerPlace(at(-6,150,34,188),wide,wideShown).dx,left),"the pointer moves with the ring's entries");}
+            {vp2s::UiAnchors a;a.shifts({skills},wide,wideShown);a.shifts({choices},wide,wideShown);
+                check(near(a.pointerPlace(at(281,178,321,216),wide,wideShown).dx,-left),"the pointer moves with the skill window at the right");
+                check(near(a.pointerPlace(at(-4,178,36,216),wide,wideShown).dx,left),"the pointer moves with the skill list at the left");
+                a.nextFrame();check(near(a.pointerPlace(at(281,178,321,216),wide,wideShown).dx,-left),"drawn before the windows, it takes the place they had");
+                check(a.pointerPlace(at(281,178,321,216),wide,wide).dx==0,"in 4:3 the pointer stays");}
+            check(vp2s::uiPointerPicture({0.5f/256,176.5f/256,39.5f/256,215.5f/256}) && !vp2s::uiPointerPicture({153.5f/256,69.5f/256,205.5f/256,101.5f/256}),"only the feather is the pointer");}
         // The equipment page's top panel (12..628 of 640): stretched, and what it holds keeps together ("38/" near the left
         // side, "153" further in, the portrait, the numbers). A line alone in such a panel still keeps its side, and so
         // does a title in a bar that reaches both edges.

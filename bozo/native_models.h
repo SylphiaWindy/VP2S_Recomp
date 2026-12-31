@@ -96,6 +96,12 @@ std::vector<std::vector<NativeShellVertex>> nativeShells(int routine,const std::
 // Mesh routine 46 (table B 21e0) per vertex, object space: q = ((c3 + c0 x) + c1 y) + c2 z (the projector rows 43..46),
 // S, T, Q = FTOI12(q.xyz); off (alpha 0) when q.z < 0 or the z-lane MAC flags (Z 0x02, S 0x20) of ((t.z + t.y) + t.x),
 // t = (origin - p) * n, meet the mask (row 40.z).
+// CLAMP_1 of a model object's draws. The game's packet builder writes it once per object, ahead of its meshes, so every
+// pass of every mesh samples with it: 0xffffffff0 repeats, 0xffffffff5 clamps, and model +54 bit 0 selects a region clamp to
+// the screen's size. mode = object +7c6, flags = object +7c7, modelFlags = model +54.
+enum class ModelWrap {Repeat,Clamp,Screen};
+ModelWrap modelWrap(uint8_t mode,uint8_t flags,uint16_t modelFlags);
+std::shared_ptr<const bozo::render::Texture> nearCloudTexture();   // the near cloud shadows' picture
 struct ProjectedTexture {std::array<int32_t,3> stq{};bool off=false;};
 ProjectedTexture projectedTexture(const std::array<float,3> &p,const std::array<float,3> &n,const std::array<float,4> &origin,
                                   const std::array<float,4> (&cols)[4],uint32_t mask);

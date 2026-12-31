@@ -6,6 +6,7 @@
 #include "native_env.h"
 #include "native_language.h"
 #include "native_models.h"
+#include "native_widescreen.h"
 #include "native_math.h"
 #include "native_short_lock.h"
 #include "bozo/ee/dispatcher.h"
@@ -420,6 +421,28 @@ void nativeShadowPrisms(const std::vector<std::array<float,3>> &positions,const 
         first+=length;
     }
 }
+std::shared_ptr<const bozo::render::Texture> nearCloudTexture(){
+    // Rounded clouds with clear gaps that repeat without a seam: three layers of smoothed noise, cut at a level with a soft
+    // edge. The game's own picture (vp04/0x69) is thin wisps, which looked like smoke this near. Its brown is kept.
+    static const auto picture=[]{
+        constexpr uint32_t kSize=256;auto t=std::make_shared<bozo::render::Texture>();t->width=t->height=kSize;t->key=0x4e454152434c4f55ull;t->version=1;
+        const auto lattice=[](uint32_t x,uint32_t y,uint32_t layer){uint32_t h=x*374761393u+y*668265263u+layer*2246822519u+977u;h=(h^h>>13)*1274126177u;return float((h^h>>16)&0xffff)/65535;};
+        const auto ease=[](float f){return f*f*f*(f*(f*6-15)+10);};
+        const auto noise=[&](float x,float y,uint32_t cells,uint32_t layer){
+            const float u=x*cells,v=y*cells;const auto i=uint32_t(u),j=uint32_t(v);const float a=ease(u-i),b=ease(v-j);
+            const auto at=[&](uint32_t p,uint32_t q){return lattice(p%cells,q%cells,layer);};
+            return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;};
+        t->rgba.resize(size_t(kSize)*kSize);
+        for(uint32_t y=0;y<kSize;++y)for(uint32_t x=0;x<kSize;++x){const float u=float(x)/kSize,v=float(y)/kSize;
+            const float n=.62f*noise(u,v,4,0)+.26f*noise(u,v,8,1)+.12f*noise(u,v,16,2),s=std::clamp((n-.51f)/.14f,0.f,1.f);
+            t->rgba[size_t(y)*kSize+x]=uint32_t(80*s*s*(3-2*s)+.5f)<<24|0x02091bu;}
+        return t;}();
+    return picture;
+}
+ModelWrap modelWrap(uint8_t mode,uint8_t flags,uint16_t modelFlags){
+    if(mode==2 || (!mode && !(flags&0x20) && !(modelFlags&1)))return ModelWrap::Repeat;
+    return modelFlags&1?ModelWrap::Screen:ModelWrap::Clamp;
+}
 ProjectedTexture projectedTexture(const std::array<float,3> &p,const std::array<float,3> &n,const std::array<float,4> &origin,
                                   const std::array<float,4> (&cols)[4],uint32_t mask){
     std::array<float,3> q{};for(unsigned c=0;c<3;++c)q[c]=((cols[3][c]*1.0f+cols[0][c]*p[0])+cols[1][c]*p[1])+cols[2][c]*p[2];
@@ -756,6 +779,11 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         return boneMatrices[index];};
     const auto manager=word(0x363638);uint32_t cursor=model+0x60,block=0;
     std::array<uint32_t,11> material{0,1,1,0,0,0,0,0,1,0,1};
+    // The object's CLAMP_1 (modelWrap), for the classes whose packets (vtable +fc) 23a850 or 2b6540 builds; 2b6540 has no screen
+    // region: it clamps there. The others keep the repeat drawn so far.
+    const bool clampObject=[&]{const auto builder=cls>=0x100000?word(cls+0xfc):0u;if(builder!=0x23a850 && builder!=0x2b6540)return false;
+        const auto wrap=modelWrap(byte(object+0x7c6),byte(object+0x7c7),value<uint16_t>(rt,model+0x54));
+        return wrap==ModelWrap::Clamp || (wrap==ModelWrap::Screen && builder==0x2b6540);}();
     // The meshes. A serial pass (the original loop head) finds each one, its material block and source, and the material it
     // inherits from the meshes before it; the work on each (meshBody) then runs on the mesh workers for a model with many
     // meshes (user 2026-12-03: the cutscene leaving Solde dropped to 25-45 game frames a second; ~30% of its heavy frames
@@ -978,7 +1006,7 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         // row's .w = 0 when q.z < 0 (vf14's S z) or when the MAC flags of f = ((t.z + t.y) + t.x), t = (r42 - p) * n, meet
         // the mask r40.z, else FTOI0(r36.w). Rows 16.x (ALPHA_1), 19.y (= r16.y, the tag's PRIM) and 17/18.xy (= r40/r41,
         // TEX0) are set, then 16's tail draws (1748). Lifted with the fork's vu1_lift (timed): the flags are this vertex's.
-        struct Projector{uint32_t alpha=0,prim=0,mask=0;float level=0;std::array<float,4> origin{},cols[4]{};std::shared_ptr<const bozo::render::Texture> texture;bool textureAlpha=false;uint32_t textureFunction=0;};
+        struct Projector{uint32_t alpha=0,prim=0,mask=0;float level=0;std::array<float,4> origin{},cols[4]{};std::shared_ptr<const bozo::render::Texture> texture;bool textureAlpha=false;uint32_t textureFunction=0;bool cloud=false;};
         std::optional<Projector> projector;int projectorSlot=-1,passSlot=-1;
         for(unsigned a=0;a<4;++a){if(m.algorithms[a]==46 && projectorSlot<0)projectorSlot=int(a);if(passRoutine && m.algorithms[a]==passRoutine && passSlot<0)passSlot=int(a);}
         const auto rw=[&](unsigned r,unsigned c){return word(object+0x230+16*r+4*c);};
@@ -1010,6 +1038,7 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
                 const auto meshPart=origin && origin->kind==AssetOrigin::Kind::Part?std::optional(std::pair{origin->disc,origin->part}):std::nullopt;
                 pr.texture=modelImage(key,tex0,meshPart)->picture((hi>>24)&0xf);   // CSA
                 pr.textureAlpha=(hi>>2)&1;pr.textureFunction=(hi>>3)&3;   // TCC, TFX
+                pr.cloud=key.tag==0x34307076 && key.index==0x69;   // 'vp04': the cloud shadow (map 99)
                 projector=pr;}}
         // 12 and 14 (table B 1488 and 1590, lifted with vu1_lift): shell redraws. Each step, over the vertices in order:
         // colour = FTOI0(min(max(ITOF0(colour) + data row 1, 0), 255)); position = position + normal * data0.x; and in 14's part
@@ -1029,7 +1058,7 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         if(m.hasMaterial)material=m.material;
         else if(origin && block>=0x40 && block-0x40!=mesh){const auto owner=assets.origin(block-0x40);if(owner && owner->disc==origin->disc && owner->part==origin->part){
             const auto other=pack->find(owner->offset);if(other!=pack->end() && other->second->hasMaterial)material=other->second->material;}}
-        NativeModelBatch batch;batch.vertices=std::move(job.storage);batch.vertices.clear();batch.matrix=matrix;auto &mat=batch.material;bool feedbackTexture=false;
+        NativeModelBatch batch;batch.vertices=std::move(job.storage);batch.vertices.clear();batch.matrix=matrix;auto &mat=batch.material;bool feedbackTexture=false;mat.clampU=mat.clampV=clampObject;
         mat.alphaBlend=material[0];mat.blend=mat.alphaBlend?bozo::render::Material::Blend::Alpha:bozo::render::Material::Blend::Opaque;
         if(mat.alphaBlend){mat.gsBlend=true;mat.blendA=material[7];mat.blendB=material[8];mat.blendC=material[9];mat.blendD=material[10];mat.blendFix=0x80;}
         // Without ABE the GS still writes As (texel x vertex alpha) into the frame: a later Cs x Ad pass reads it (event
@@ -1148,12 +1177,12 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         thread_local std::vector<std::array<float,2>> passUvHere,projectedUvHere;thread_local std::vector<uint32_t> emittedHere,projectedRgbaHere,passRgbaHere;
         thread_local std::vector<std::array<float,3>> shellPHere,shellNHere;thread_local std::vector<std::array<float,4>> shellFactorHere;thread_local std::vector<float> nearSideHere;
         auto &vertices=verticesHere;auto &projected=projectedHere;auto &outside=outsideHere;auto &passUv=passUvHere;auto &projectedUv=projectedUvHere;
-        auto &emitted=emittedHere;auto &projectedRgba=projectedRgbaHere;auto &passRgba=passRgbaHere;auto &shellP=shellPHere;auto &shellN=shellNHere;
+        auto &emitted=emittedHere;thread_local std::vector<float> projectedLevelHere;auto &projectedLevel=projectedLevelHere;auto &projectedRgba=projectedRgbaHere;auto &passRgba=passRgbaHere;auto &shellP=shellPHere;auto &shellN=shellNHere;
         auto &shellFactor=shellFactorHere;auto &nearSide=nearSideHere;
         vertices.assign(m.vertices.size(),bozo::render::Vertex{});emitted.clear();
         if(secondPass){passUv.assign(m.vertices.size(),{});passRgba.assign(m.vertices.size(),0);}
         if(shellRoutine){shellP.assign(m.vertices.size(),{});shellN.assign(m.vertices.size(),{});shellFactor.assign(m.vertices.size(),{});}
-        if(projector){projectedUv.assign(m.vertices.size(),{});projectedRgba.assign(m.vertices.size(),0);}projected.clear();projected.reserve(m.vertices.size());outside.clear();outside.reserve(m.vertices.size());
+        if(projector){projectedUv.assign(m.vertices.size(),{});projectedRgba.assign(m.vertices.size(),0);projectedLevel.assign(m.vertices.size(),0);}projected.clear();projected.reserve(m.vertices.size());outside.clear();outside.reserve(m.vertices.size());
         nearSide.clear();nearSide.reserve(m.vertices.size());   // guard z + w
         // The vertex loop's lighting factor at position p, normal n (its own e = eye - p): the shell redraws (12 / 14) light
         // their moved vertices the same way, as the VU's redraw (08b8) runs the lighting again.
@@ -1420,7 +1449,10 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
                 const auto t=projectedTexture(p,n,pr.origin,pr.cols,pr.mask);const int32_t S=t.stq[0],T=t.stq[1],Q=t.stq[2];
                 projectedUv[k]={Q?float(S)/float(Q):.5f,Q?float(T)/float(Q):.5f};for(auto x:projectedUv[k])finite(x);
                 const auto lit=uint32_t(std::clamp((t.off?0.0f:pr.level)*factor[3],0.0f,limit[3]>0?std::min(limit[3],255.0f):255.0f));
-                projectedRgba[k]=(vout.rgba&0xffffffu)|lit<<24;}
+                projectedRgba[k]=(vout.rgba&0xffffffu)|lit<<24;
+                // Which way the surface faces in the world (1: up, 0: a wall, -1: down; y grows downward), for the near cloud shadows.
+                const float up=rotation[1][0]*n[0]+rotation[1][1]*n[1]+rotation[1][2]*n[2],length=std::sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
+                projectedLevel[k]=length>0?std::clamp(-up/length,-1.f,1.f):1.f;}
         }
         if(shadowClass){
             std::vector<std::array<float,3>> positions(vertices.size());for(size_t k=0;k<vertices.size();++k)positions[k]={vertices[k].x,vertices[k].y,vertices[k].z};
@@ -1454,7 +1486,7 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
             const float d=mix(nearSide[a],nearSide[b]);
             vertices.push_back(v);projected.push_back(pc);outside.push_back(0);nearSide.push_back(d);
             if(secondPass){const std::array<float,2> uv{mix(passUv[a][0],passUv[b][0]),mix(passUv[a][1],passUv[b][1])};const auto rgba=mixRgba(passRgba[a],passRgba[b]);passUv.push_back(uv);passRgba.push_back(rgba);}
-            if(projector){const std::array<float,2> uv{mix(projectedUv[a][0],projectedUv[b][0]),mix(projectedUv[a][1],projectedUv[b][1])};const auto rgba=mixRgba(projectedRgba[a],projectedRgba[b]);projectedUv.push_back(uv);projectedRgba.push_back(rgba);}
+            if(projector){const std::array<float,2> uv{mix(projectedUv[a][0],projectedUv[b][0]),mix(projectedUv[a][1],projectedUv[b][1])};const auto rgba=mixRgba(projectedRgba[a],projectedRgba[b]);projectedUv.push_back(uv);projectedRgba.push_back(rgba);projectedLevel.push_back(mix(projectedLevel[a],projectedLevel[b]));}
             if(!embossUv.empty()){const std::array<float,2> uv{mix(embossUv[a][0],embossUv[b][0]),mix(embossUv[a][1],embossUv[b][1])};embossUv.push_back(uv);}
             return vertices.size()-1;};
         const auto emit=[&](size_t k){batch.vertices.push_back(vertices[k]);if(secondPass || projector || embossRoutine)emitted.push_back(uint32_t(k));};
@@ -1558,18 +1590,31 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
             ma.depthWrite=false;extra.push_back({embossSlot,std::move(again)});}
         if(projector && !batch.vertices.empty()){
             // Routine 46's pass: the same triangles with the projected S/T and alpha, the projector's texture, blended with r16's
-            // ALPHA. Repeating: Logun's meshes span S, T over several units (-5..5) and each object's r46 offsets the
-            // projection so the pattern stays continuous in world space (the CLAMP register it draws with is not in these rows).
+            // ALPHA. It samples with the object's CLAMP_1, as pass 1 (PCSX2, map 99: 1975 of 1975 cloud shadow draws clamp, so the
+            // shadow lies once on the far hill; repeated, it covered the walls and the grass near the camera).
             auto third=batch;if(emitted.size()!=third.vertices.size())throw std::runtime_error("native projected texture lost its vertex order");
             for(size_t e=0;e<emitted.size();++e){auto &v=third.vertices[e];v.u=projectedUv[emitted[e]][0];v.v=projectedUv[emitted[e]][1];v.rgba=projectedRgba[emitted[e]];}
             auto &m3=third.material;const auto &pr=*projector;m3.alphaBlend=true;m3.blend=bozo::render::Material::Blend::Alpha;m3.gsBlend=true;
             m3.blendA=pr.alpha&3;m3.blendB=(pr.alpha>>2)&3;m3.blendC=(pr.alpha>>4)&3;m3.blendD=(pr.alpha>>6)&3;m3.blendFix=0x80;
             third.texture=pr.texture;m3.textured=true;m3.directColour=false;m3.fromFrame=0;m3.textureAlpha=pr.textureAlpha;
-            m3.textureFunction=static_cast<bozo::render::Material::TextureFunction>(pr.textureFunction);m3.clampU=m3.clampV=false;
+            m3.textureFunction=static_cast<bozo::render::Material::TextureFunction>(pr.textureFunction);m3.clampU=m3.clampV=clampObject;
             m3.fog=(pr.prim&32) && camera->fog[1]!=0;m3.depthWrite=false;m3.lines=false;
             if(traceModels){unsigned lit=0;float u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;for(const auto &v:third.vertices){lit+=(v.rgba>>24)!=0;u0=std::min(u0,v.u);u1=std::max(u1,v.u);v0=std::min(v0,v.v);v1=std::max(v1,v.v);}
                 std::fprintf(stderr,"[vp2s:projected] object=%x mesh=%x vertices=%zu lit=%u u=%.3f..%.3f v=%.3f..%.3f level=%.0f texture=%ux%u\n",object,mesh,third.vertices.size(),lit,u0,u1,v0,v1,pr.level,
                     pr.texture?pr.texture->width:0,pr.texture?pr.texture->height:0);}
+            if(const auto faint=nearCloudShadowStrength();faint.ground>0 && clampObject && pr.cloud && batch.material.depthWrite){
+                // The player's near cloud shadows (not the PS2's): a cloud picture of the port's own laid over the world, fainter on
+                // walls, at one size and drifting slowly; not on see-through surfaces (light shafts), which hold no shadow. The game's own projection cannot be repeated for it: in each round it
+                // shrinks to under a quarter and crosses its width in under a second, which gave fast, dense stripes.
+                auto near46=third;near46.texture=nearCloudTexture();auto &mn=near46.material;mn.clampU=mn.clampV=false;
+                mn.colourMask=7;   // the frame's alpha stays: the characters' shadows are drawn by it (they vanished under a cloud's)
+                const auto drift=nearCloudShadowDrift();
+                for(size_t e=0;e<emitted.size();++e){auto &v=near46.vertices[e];
+                    const auto at=[&](unsigned r){return world[4*r]*v.x+world[4*r+1]*v.y+world[4*r+2]*v.z+world[4*r+3];};
+                    const auto uv=nearCloudShadowUv({at(0),at(1),at(2)},drift);v.u=uv[0];v.v=uv[1];
+                    const float level=projectedLevel[emitted[e]],share=level<0?faint.wall*(1+level):faint.wall+(faint.ground-faint.wall)*level;
+                    v.rgba=(v.rgba&0xffffffu)|uint32_t(std::clamp(pr.level*share+.5f,0.f,255.f))<<24;}
+                extra.push_back({projectorSlot,std::move(near46)});}
             extra.push_back({projectorSlot,std::move(third)});}
         if(shellRoutine && int32_t(shellData[1])>0 && !batch.vertices.empty()){
             const auto shellMaterial=batch.material;const auto shellTexture=batch.texture;const auto shellMatrix=batch.matrix;

@@ -73,6 +73,17 @@ int main(){try{
     vp2s::setUltrawide(false);check(factor(false)==vp2s::kWideFactor);
     {std::ofstream out(file);out<<"wide_aspect = 21:9\n";}
     vp2s::loadDisplaySettings(file);check(vp2s::ultrawide());
+    // Near cloud shadows: off by default, kept in display.ini.
+    check(vp2s::nearCloudShadows()==0 && vp2s::nearCloudShadowStrength().ground==0);vp2s::setNearCloudShadows(1);
+    {std::ifstream in(file);const std::string kept{std::istreambuf_iterator<char>(in),{}};check(kept.find("\nnear_cloud_shadows = faint")!=std::string::npos);}
+    {std::ofstream out(file);out<<"near_cloud_shadows = medium\n";}vp2s::loadDisplaySettings(file);check(vp2s::nearCloudShadows()==2);
+    {const auto s=vp2s::nearCloudShadowStrength();check(s.ground<1 && s.wall<s.ground && s.wall>0);}
+    vp2s::setNearCloudShadows(0);
+    // They keep one size and drift slowly: the same place an hour later differs by whole pictures at most, never faster.
+    {const auto uv=[](float px,double drift){return vp2s::nearCloudShadowUv({px,-100,700},drift);};
+     check(std::abs(uv(1900,0)[0]-uv(100,0)[0]-1)<1.e-5f && std::abs(uv(1900,252000)[0]-uv(100,252000)[0]-1)<1.e-5f);
+     vp2s::updateWideFactor(1000,false);const double a=vp2s::nearCloudShadowDrift();vp2s::updateWideFactor(1060,false);const double b=vp2s::nearCloudShadowDrift();
+     check(std::abs(b-a-70)<1.e-6);check(std::abs(uv(100,a)[0]-uv(100,b)[0])<.05f);}
     std::filesystem::remove(file);std::filesystem::remove(file.parent_path());
     std::puts("widescreen cameras: ok");return 0;
 }catch(const std::exception &e){std::fprintf(stderr,"%s\n",e.what());return 1;}}

@@ -70,7 +70,7 @@ void NativeUiTexts::enter(Runtime *rt,uint32_t stack,uint32_t element,uint32_t i
     type(rt,element);
     if(count>8192 || builds.contains(stack))throw std::runtime_error("native UI text count/stack outside admitted lifetime");
     if(count>0)record(rt,items,uint32_t(count)*0x30);
-    builds.emplace(stack,Build{NativeUiText{.element=element},items,count});
+    builds.emplace(stack,Build{NativeUiText{.element=element,.type=value<uint32_t>(rt,element)},items,count});
 }
 void NativeUiTexts::activate(uint32_t stack,uint32_t element,uint32_t items,int32_t count){
     auto &build=builds.at(stack);

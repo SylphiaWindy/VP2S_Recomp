@@ -140,6 +140,9 @@ inline constexpr PanelZhText kPanelZh[]={
     {"120: the game steps 120 times a second while you walk. Battles, menus and cutscenes stay at 60. Set Frame Rate to 120 "
      "or more to see every step.",
      "120：移动时游戏每秒运算 120 次；战斗、菜单和过场保持 60。把帧率设为 120 或更高才能看到效果。"},
+    {"Near Cloud Shadows","近处云影"},{"Off (PS2)","关（PS2 原样）"},{"Faint","淡"},{"Medium","中等"},
+    {"Cloud shadows also pass over the ground and buildings near you. The PS2 shows them on the far hills only.",
+     "云的影子也会掠过你附近的地面和建筑。PS2 原版只在远处山坡上显示。"},
     {"Stick Dead Zone","摇杆死区"},{"Game (25%)","游戏默认（25%）"},
     {"How far a stick moves before it counts. Game ignores the first quarter, as on the PS2; less answers sooner (Off: a "
      "drifting stick moves the camera).",

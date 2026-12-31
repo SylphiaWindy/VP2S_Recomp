@@ -94,6 +94,14 @@ int main(int argc,char **argv){try{
          // An untextured mesh (event 537): row 0 and a V3-32 row per vertex past the UVs' rows, no UV row written: no UVs.
          {std::vector<uint32_t> bare={0x6c010000u,0,8,0,0,0x01000104u,0x68040008u};for(unsigned k=0;k<12;++k)bare.push_back(0x3f800000u);
           check(vp2s::nativeMeshUvSources(reinterpret_cast<const uint8_t *>(bare.data()),uint32_t(4*bare.size()),4).empty());}}
+        // The object's CLAMP_1 reaches its batches, for a class one of the two packet builders serves only.
+        {const auto wraps=[&](uint32_t builder,uint8_t mode,uint16_t flags){put(rt,0x1e8000+0xfc,builder);put(rt,object+0x7c6,mode);put(rt,model+0x54,flags);
+             const auto drawn=models.capture(&rt,assets,textures,scene,object);check(!drawn.batches.empty());
+             const auto &m=drawn.batches.front().material;check(m.clampU==m.clampV);return m.clampU;};
+         put(rt,object,uint32_t(0x1e8000));
+         check(wraps(0x23a950,1,0) && !wraps(0x23a950,0,0) && !wraps(0x23a950,2,0) && !wraps(0x23a950,1,1));
+         check(wraps(0x2b6640,1,0) && wraps(0x2b6640,0,1) && !wraps(0x2b6640,0,0));check(!wraps(0x1234560,1,0));
+         put(rt,object,0u);put(rt,object+0x7c6,uint8_t(0));put(rt,model+0x54,uint16_t(0));}
         std::shared_ptr<const bozo::render::Texture> unused;
         for(unsigned seed=0;seed<128;++seed){
             const float alpha=float(seed)/128;put(rt,object+0x30c,alpha);put(rt,object+0x230+16*38,std::array<float,4>{0,0,.125f,.25f});
@@ -414,6 +422,12 @@ int main(int argc,char **argv){try{
          other[10]={0x21300000,0x4007b786,6,0};other[11]={0x213137e0,0x0007b786,6,0};other[14]={1,1,4,0};
          {const auto p3=vp2s::nativeSecondPass(other);check(p3 && !p3->blended && p3->tex0==0x213137e0u && p3->slot==4 && p3->part==0 && p3->on && pass->blended);}
          other[13][1]=0x302ec000;check(!vp2s::nativeSecondPass(other));shadowCases+=2;}
+        // An object's CLAMP_1: repeats unless +7c6 (not 2), +7c7 bit 5 or the model's +54 bit 0 asks for a clamp; the model's bit
+        // selects the screen region.
+        {using W=vp2s::ModelWrap;const auto w=vp2s::modelWrap;
+         check(w(0,0,0)==W::Repeat && w(0,0xdf,0xfffe)==W::Repeat && w(2,0x20,1)==W::Repeat);
+         check(w(1,0,0)==W::Clamp && w(0,0x20,0)==W::Clamp && w(3,0,0)==W::Clamp);
+         check(w(1,0,1)==W::Screen && w(0,0,1)==W::Screen);shadowCases+=3;}
         // Routine 46's projection, Logun's projector rows (object d23280): S = trunc(4096 (-1.7 + -0.0028573 x)), Q = 1;
         // the mask 0x20 turns a vertex facing away from the origin (dot((origin - p), n) < 0) off, and q.z < 0 too.
         {const std::array<float,4> cols[4]{{std::bit_cast<float>(0xbb3b3ee7u),0,0,0},{0,std::bit_cast<float>(0x3aced65cu),0,std::bit_cast<float>(0x3f55691eu)},
