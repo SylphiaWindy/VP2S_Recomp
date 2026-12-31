@@ -13729,3 +13729,9 @@ number, how far a slope of 1 throws the image. The ray is a level water's, at th
 picture draws the mesh itself and moves each point's image by the slope there, taken from a texture of the grid's heights through
 a cubic B-spline (the triangles' own slopes would show their edges). That throw is kept small, and finer ripples ride on it: the game's
 broad waves alone, thrown far (260 instead of 15) and at full strength, made the pool look like jelly. The lava (132, 133) has the same class and is not listed.
+
+**The other waters** (2026-12-31): `VP2S_REFLECTION_SURVEY` also prints what is level and blended (`[vp2s:water]`, w<identity>.png). All 552
+maps from their entries: the only water added is the pond on 323 (strength 0.9, spread 0.1; blurred more, the reeds only turn the blue water grey). Its texture is also
+the mine's stream (62, 63, 76), which on 63 has the game's own reflection and is left alone. Tried and left out: the swamp (81) and the harbour
+(4) lose the glints that make them look like water and show little for it. No water: the grids of 457 and 458 are grass in the wind; 452 is a white
+picture before a battle. Seen from the entry only: water further inside a map can be missing from this list.

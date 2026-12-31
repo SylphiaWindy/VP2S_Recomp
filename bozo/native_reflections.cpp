@@ -21,6 +21,7 @@ using bozo::render::Material;using bozo::render::Renderer;using bozo::render::Sc
 namespace gl=bozo::render::gl;
 // Diagnostic: VP2S_REFLECTION_SURVEY=<folder> prints each texture of the picture's largest level plane once, with its share of
 // the picture (all its meshes together), and writes it there as <identity>.png: how native_reflection_floors.h is made.
+// Waters, and all else that is level and blended, each on its own: the share in its plane and, for a surface with waves, in all.
 const bool kTraced=std::getenv("VP2S_REFLECTION_TRACE")!=nullptr;   // prints whether a water has the game's own reflection
 const char *surveyFolder(){static const char *const v=std::getenv("VP2S_REFLECTION_SURVEY");return v && *v?v:nullptr;}
 float dot(const float *a,const float *b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
@@ -39,7 +40,8 @@ bool reflective(const Renderer::Batch &b){return sceneDraw(b) && (surveyFolder()
 bool blendedDraw(const Renderer::Batch &b){   // water: over the bed, no depth of its own
     const auto &m=b.material;return !m.target && m.depthTest && !m.depthWrite && m.textured && !m.fromFrame && !m.lines && b.count>=3;
 }
-bool water(const Renderer::Batch &b){return blendedDraw(b) && reflectiveWater(identityOf(b));}
+uint64_t surveyed=0;   // the survey of waters: the only texture that counts now
+bool water(const Renderer::Batch &b){return blendedDraw(b) && (surveyed?identityOf(b)==surveyed:reflectiveWater(identityOf(b))!=nullptr);}
 }
 static std::vector<ReflectiveFloor> &added(bool waters){
     const auto listed=[](const char *name){
@@ -132,6 +134,14 @@ std::optional<ReflectionPlane> reflectionPlane(const Renderer::Frame &frame,size
     const float l=std::sqrt(dot(n,n));if(!(l>0))return std::nullopt;
     for(int c=0;c<3;++c)out.n[c]=n[c]/l;
     for(const auto &t:levels)if(in(t,best))d+=dot(out.n,t.at)*t.area;
+    if(surveyed && waters){
+        float all=0;for(const auto &t:levels)all+=t.area;
+        const auto &b=frame.batches[levels[0].batch];const auto &t=*b.texture;auto px=t.rgba;for(auto &c:px)c|=0xff000000u;
+        static std::set<uint64_t> seen;const float share=100/(4*hx*hy);
+        if(all*share>.5f && seen.insert(surveyed).second){
+            std::fprintf(stderr,"[vp2s:water] %016llx %ux%u %.1f%% of %.1f%%, %zu triangles\n",(unsigned long long)surveyed,t.width,t.height,most*share,all*share,levels.size());
+            bozo::render::writePng(std::format("{}/w{:016x}.png",surveyFolder(),surveyed),reinterpret_cast<const uint8_t *>(px.data()),t.width,t.height);}
+    }
     if(const char *folder=surveyFolder();folder && !waters){
         static std::set<uint64_t> seen;std::unordered_map<uint64_t,std::pair<float,size_t>> shares;
         for(const auto &t:levels)if(in(t,best)){auto &share=shares[identityOf(frame.batches[t.batch])];share.first+=t.area/(4*hx*hy);share.second=t.batch;}
@@ -142,7 +152,16 @@ std::optional<ReflectionPlane> reflectionPlane(const Renderer::Frame &frame,size
     }
     out.d=d/most;return out;
 }
+static void surveyWaters(const Renderer::Frame &frame){
+    static unsigned frames=0;if(++frames%16)return;
+    std::optional<ReflectionView> view;std::set<uint64_t> ids;
+    for(const auto &b:frame.batches){if(!view && sceneDraw(b))view=reflectionView(b.matrix,frame.screen);if(blendedDraw(b))ids.insert(identityOf(b));}
+    ids.erase(0);
+    if(view)for(const auto id:ids){surveyed=id;reflectionPlane(frame,frame.batches.size(),*view,[&](size_t i){return frame.batches[i].matrix;},nullptr,true);}
+    surveyed=0;
+}
 ReflectionPoints reflectionPoints(const Renderer::Frame &frame){
+    if(surveyFolder())surveyWaters(frame);
     ReflectionPoints points;if(!floorReflections() && !surveyFolder())return points;
     bool any=false;size_t end=0,scene=0,run=0,longRun=0,wet=0;
     for(;end<frame.batches.size();++end){

@@ -36,5 +36,6 @@ inline constexpr ReflectiveFloor kReflectiveFloors[]={
 inline constexpr ReflectiveFloor kReflectiveWaters[]={
     {0x472016681a46f1c2ull,.4f,.1f,15},   // the golden forest's pools
     {0x7ff7339bcec4338cull,1,.3f},   // the stone city on the water
+    {0x9eab8dd6ce9700bfull,.9f,.1f},   // the pond among reeds on map 323
 };
 }
