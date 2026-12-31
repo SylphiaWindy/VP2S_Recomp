@@ -2530,7 +2530,7 @@ int main(int argc,char **argv) {
         // The player's name (F2 > Online co-op, user 2026-12-16), shown to the others over their characters.
         if(!hiddenWindow && !bozo::app::userDirectory().empty()){const auto u8=(bozo::app::userDirectory()/"netplay_name.txt").u8string();netOptions.nameFile.assign(u8.begin(),u8.end());}
 #endif
-        netOptions.hold=net.hold;
+        netOptions.hold=net.hold;vp2s::holdBattleForSession(net.hold);
         // The port's own state the game depends on that lives outside EE RAM (the native jitter's seed and draws, the
         // procedural random stream, an armed debug battle, the session's settings): compared at every hash with EE RAM
         // (engine portDigest), so a difference shows at once, not when it first reaches the game (the seed's took 60

@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- BozoEngine 0.7.125 (from 0.7.120).
+
+### Fixed
+- The title screen starts on LOAD GAME when the memory card holds a save, as on the PS2.
+- Sound: after a stall or a loading, the sound no longer stays close to running dry (short cuts) for several seconds.
+- Game Rate above 60: the scenery no longer flickers between the game's own frames.
+
 ## [0.1.24] - 2026-12-31
 
 ### Added
