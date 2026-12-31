@@ -18,6 +18,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   is playing").
 - Now and then, no input after loading a state: one loaded at the moment a controller sample was on its way left the game
   without input, in every state loaded after it too, until it was started again.
+- Widescreen: a sealstone's effects ("Party Effect", "Area Effect", on entering a place or when a stone is moved): the
+  titles' bars stood further in than the lines under them, and the right one ended short of the screen's side.
 
 ## [0.1.24] - 2026-12-31
 

@@ -667,6 +667,7 @@ public:
             // The battle's words over a character ("Target", "Stun") stand on the scene, as the marker below them does.
             if(vp2s::uiSceneTextClass(text->type))box={};
             boxes.push_back(box);shown.push_back(vp2s::uiShownBox(box,shownIn));}
+        if(vp2s::uiSideBarLayer(layer.type)){for(auto &b:boxes)b=vp2s::uiInFrame(b,float(frame->width));for(auto &b:shown)b=vp2s::uiInFrame(b,float(frame->width));}
         auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth(),false,shown,scissors);
         for(const auto &[at,box]:pointers)shifts[at]=vp2s::uiAnchors().pointerPlace(box,frame->width,frame->displayWidth());
         for(size_t t=0;t<layer.texts.size();++t){const auto &text=layer.texts[t];
