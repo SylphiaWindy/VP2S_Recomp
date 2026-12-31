@@ -10,6 +10,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   English. A few more places now follow the text language in French, German, Italian and Spanish, among them the opening of
   chapter 4.
 - Japanese text: battles stopped the game while loading, and so did three scenes later in the story.
+- The game could stop during a Soul Crush with "native particle kinds lack allocation provenance". The game frees an
+  effect's data when a Soul Crush starts and ends, and a particle could still be drawn from it a moment later. It is now
+  drawn as on the PS2, and left out if the memory is already used for something else.
 
 ## [0.1.24] - 2026-12-31
 
