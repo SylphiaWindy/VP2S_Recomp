@@ -140,6 +140,10 @@ inline constexpr PanelZhText kPanelZh[]={
     {"120: the game steps 120 times a second while you walk. Battles, menus and cutscenes stay at 60. Set Frame Rate to 120 "
      "or more to see every step.",
      "120：移动时游戏每秒运算 120 次；战斗、菜单和过场保持 60。把帧率设为 120 或更高才能看到效果。"},
+    {"Floor Reflections","地面反射"},
+    {"Smooth stone and wooden floors, and some waters, mirror what stands on them. Not on the PS2. Only on the floors and "
+     "waters chosen for it so far.",
+     "光滑的石地面、木地板和部分水面会映出上面的人物和景物。PS2 上没有这个效果；目前只对已选定的地面和水面生效。"},
     {"Stick Dead Zone","摇杆死区"},{"Game (25%)","游戏默认（25%）"},
     {"How far a stick moves before it counts. Game ignores the first quarter, as on the PS2; less answers sooner (Off: a "
      "drifting stick moves the camera).",

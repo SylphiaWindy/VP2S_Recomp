@@ -11,6 +11,7 @@ If you see one of these and want the picture exactly as the PlayStation 2 showed
 | Where | What you see | Why | Status |
 |---|---|---|---|
 | Sunset cutscene skies (e.g. the scene with "Huh, looks like there's something left.") | Lighter slanted areas at the left and right of the sky, with straight edges | The game's haze leaves anything farther than a fixed depth untouched (treated as background). This sky lies right at that depth, so part of it gets the haze and part does not. In 4:3 the line only cuts the bottom-left corner; 16:9 shows more of the sky's far side. Measured 2026-12-06: the sky's depth runs from 28k to 89k against the cut at 32k (0x8000). | The game's own haze rule, shown more by the wider view (not yet compared with PCSX2 in this scene); no fix planned |
+| Battle in the snow after meeting an enemy on map 468 (the snowy gorge) | While the camera turns, a slanted piece of the sky at the left or right edge goes black for a few frames and comes back | Pieces of the backdrop at the sides are left out although the wider view still shows their place, probably by the game's own visibility test (not traced yet). Measured 2026-12-31, the same battle and frames: 21:9 16 times (61 of 461 pictures), 16:9 9 times (11 of 382), 4:3 and the stretched 16:9 style never (459 pictures each). Floor reflections and near cloud shadows make no difference. | Not in the original picture: only the port's wider view shows it. Open; not yet compared with PCSX2 or the USA disc, other battle stages not checked |
 
 ## By design
 

@@ -2,6 +2,7 @@
 // and is marked changed; a freed one, whose memory now holds something else, is left alone (battle 0xa7: the mark landed
 // in an effect script and the game jumped to 0).
 #include "native_widescreen.h"
+#include "native_reflections.h"
 #include "bozo/ee/dispatcher.h"
 #include "bozo/port.h"
 #include <cstdio>
@@ -73,6 +74,11 @@ int main(){try{
     vp2s::setUltrawide(false);check(factor(false)==vp2s::kWideFactor);
     {std::ofstream out(file);out<<"wide_aspect = 21:9\n";}
     vp2s::loadDisplaySettings(file);check(vp2s::ultrawide());
+    // Floor reflections: kept there too, off by default.
+    check(!vp2s::floorReflections());vp2s::setFloorReflections(true);vp2s::saveDisplaySettings();vp2s::setFloorReflections(false);
+    vp2s::loadDisplaySettings(file);check(vp2s::floorReflections());
+    vp2s::setFloorReflections(false);vp2s::saveDisplaySettings();vp2s::setFloorReflections(true);
+    vp2s::loadDisplaySettings(file);check(!vp2s::floorReflections());
     std::filesystem::remove(file);std::filesystem::remove(file.parent_path());
     std::puts("widescreen cameras: ok");return 0;
 }catch(const std::exception &e){std::fprintf(stderr,"%s\n",e.what());return 1;}}

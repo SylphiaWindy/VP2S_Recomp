@@ -2942,6 +2942,14 @@ over it at vertex alpha 7..9) was twice as strong as on the GS, and the mid sky 
   keep 1.0.
 - **ctest:** 100/100.
 
+**Open: pale frames when the game skips one** (2026-12-31, map 468; upstream issue 44, TheBozos/VP2S_Recomp). The trees
+and the distance flicker pale while walking below 60 fps, or for half a second after Pause and resume.
+- **Cause:** `filterRunning` accepts only the same `framesEnded` or the next. After a skipped frame the gap is 2, the
+  alpha is not mirrored, and the filter runs at 1.0 (`VP2S_BOZO_TRACE_QUEUES`: `alpha=1.0`).
+- **Not only CHS:** the USA disc does the same (31.7% of the background's pixels change by more than 12). PCSX2 does not.
+- **Tried, not kept:** a gap of up to 4 took the jumps after a pause from 6 to 0 (one run each). Not checked: save
+  states, scenes where the filter ends. Left unfixed on purpose for now.
+
 **The horizon crease: the frame's own clear** (same day, user: "Yes, the crease"). Ours showed a grey V-shaped crease
 along the horizon (rows 270..282: about 213 grey, PCSX2 cyan 225/247/242).
 - **Where it came from:** the floor (model 9a5c90's batches) is constant grey 0x80 with only vertex alpha ramping 0 ..
@@ -6712,14 +6720,6 @@ right, as in PCSX2; median darkening x0.544 there (GS formula x0.508).
 Tests: `bozo_models_main` (faces kept/skipped by the light, strip parity,
 closed prisms' signed areas cancel, w <= 0 and strip mismatch reject; the
 pass's materials, order and quad; shadow-class capture and `deferUntil`).
-Diagnostic: `VP2S_BOZO_TRACE_MODELS_AT` also prints each shadow's light,
-matrices and face counts.
-
-**Route:** all 38500 frames (rc 0, capture serial 26545), cutscenes, town, pause and house unchanged apart from the shadow; all 89 suites pass.
-
-### Alicia's hair: shadow volumes drawn as colour; effect rotations and particles (2026-11-16)
-
-**Hair (user report).** In the field, Alicia's hair was near-black from the
 **The guard** (2026-12-31, user report on map 364). The program judges all ten strip vertices with CLIPW (the caster's by rows 85..88,
 the flattened copies by rows 1..4) and FCAND 0x3fffff: a face with a vertex outside, or one behind a vertex outside in x or y, keeps
 its ADC and is not drawn. The port dropped only w <= 0. On 364 the ground plane is 500 units below the feet (as on PCSX2), the low
@@ -6728,6 +6728,14 @@ PCSX2 shows none. `nativeShadowPrisms` now takes both guard matrices. 14 other m
 **Not as on the PS2** (the user's wish): with no shadow at all the disc looked odd. Most maps put the ground plane 10 below the
 ground at the character's feet, 360 and 364 510 below. `raiseShadowGround` takes those 500 off, so the shadow lies on the disc and ends at its edge.
 
+Diagnostic: `VP2S_BOZO_TRACE_MODELS_AT` also prints each shadow's light,
+matrices and face counts.
+
+**Route:** all 38500 frames (rc 0, capture serial 26545), cutscenes, town, pause and house unchanged apart from the shadow; all 89 suites pass.
+
+### Alicia's hair: shadow volumes drawn as colour; effect rotations and particles (2026-11-16)
+
+**Hair (user report).** In the field, Alicia's hair was near-black from the
 front. PCSX2 (slot 1 Logun state, Waiting Area) shows it light blonde.
 - `VP2S_BOZO_TRACE_MODELS_AT=<frame>` (diagnostic, new) prints every model
   batch of one frame: object, mesh, texture key and palette part, mean texel
@@ -13690,3 +13698,34 @@ and logs player 1's furthest push. With 62% of travel, 90% and less run; with 50
 Ruled out on the way: the player's cheats (positions equal), a slow PC (12 to 25 frames a second), Game Rate 120's speed
 factor, all 16 status bits, the stick limits field and battle set (11fb20: a0, 51), and 20 maps (59 to 78) of random play
 with battles and clean left/right probes after them. A frozen enemy being pushed looks alike and is the game's own.
+
+### Floor reflections (2026-12-31)
+
+`native_reflections.cpp` adds a screen-space reflection to the native frame (F2 > Game > Floor Reflections; display.ini
+`floor_reflections`, off by default). It is drawn after the last long run of models, before the effects and the HUD. The
+engine has no hook there (`setBeforeOverlay` comes after the battle HUD), so `cmake/bozo_reflections.cmake` compiles a copy
+of its present_gl.cpp with one call added, and stops the configuration when a new engine's file has not the two lines it
+looks for. The engine folder is not changed.
+
+The game has no material data: `native_reflection_floors.h` lists the floors that reflect by texture content, each with its
+strength and how fast its image blurs with the distance; `VP2S_REFLECTION_FLOORS=<identity>[:strength[:spread]],...` tries
+others without a build. To find more,
+run with `VP2S_REFLECTION_SURVEY=<folder>` (`--warp`, `--battle`): it prints each texture of the largest level plane and its share of
+the picture and writes it there as a PNG. Carpets lying on a listed floor are taken out by a second pass over the scene.
+One level a frame reflects, the one most is seen of (a coarse grid keeps the nearest level surface in each cell, so a larger
+storey hidden below does not count); only what the picture shows can be mirrored.
+`VP2S_FLOOR_REFLECTIONS=0/1` goes before the setting.
+
+**Level water** (the stone city, maps 111-118) has the same switch and a list of its own (`kReflectiveWaters`,
+`VP2S_REFLECTION_WATERS`). It is blended over its bed and writes no depth, so its reflection is drawn right after its last batch,
+its place comes from its plane, small waves fixed to the water bend it (their time is the frame's: they stand still in a pause)
+and it hides the bed as much as it shows. Many lakes (119, 264-266, 270) have the game's own reflection, the shore drawn upside
+down below the water: `mirroredBelow` finds whole meshes there that are the image of one above (660 to 2200 points of them, at most
+48 in water without; the threshold is 250) and leaves such water alone. It looks once a second on its own thread and
+nothing is drawn before the first answer; `VP2S_REFLECTION_TRACE=1` prints it.
+
+**Water with waves** (364, 360: class 163e30, a square grid of 62.5 units whose heights the game simulates) is listed with a third
+number, how far a slope of 1 throws the image. The ray is a level water's, at the mean height; the pass that puts it on the
+picture draws the mesh itself and moves each point's image by the slope there, taken from a texture of the grid's heights through
+a cubic B-spline (the triangles' own slopes would show their edges). That throw is kept small, and finer ripples ride on it: the game's
+broad waves alone, thrown far (260 instead of 15) and at full strength, made the pool look like jelly. The lava (132, 133) has the same class and is not listed.

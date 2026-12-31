@@ -1,5 +1,6 @@
 #include "native_widescreen.h"
 #include "native_ui_anchor.h"
+#include "native_reflections.h"
 #include "native_sticks.h"
 #include "native_pad_icons.h"
 #include "native_frame.h"
@@ -50,6 +51,7 @@ void loadDisplaySettings(const std::filesystem::path &file){
         else if(key=="widescreen_style")stretched.store(value=="stretched",std::memory_order_relaxed);
         else if(key=="button_icons")loadButtonIconsChoice(value=="playstation"?1:value=="xbox"?2:0);
         else if(key=="game_rate")setGameRate(value=="120"?120:60);
+        else if(key=="floor_reflections")setFloorReflections(value=="on");
         else if(key=="stick_dead_zone")setStickDeadZone(value=="game"?kStickDeadZoneGame:std::atoi(value.c_str()));
         else if(key=="stick_range")setStickRange(value.empty()?100:std::atoi(value.c_str()));
     }
@@ -67,6 +69,8 @@ void saveDisplaySettings(){
          "button_icons = "<<(icons==1?"playstation":icons==2?"xbox":"auto")<<"\n"
          "# game_rate: the game's own updates a second, 60 (the PS2's) or 120.\n"
          "game_rate = "<<gameRate()<<"\n"
+         "# floor_reflections: on (smooth stone and wooden floors and some waters mirror what stands on them) or off (as on the PS2).\n"
+         "floor_reflections = "<<(floorReflections()?"on":"off")<<"\n"
          "# stick_dead_zone: how far a stick moves before it counts, game (the PS2's 25%) or a percent, 0 to 20.\n"
          "stick_dead_zone = "<<(stickDeadZone()==kStickDeadZoneGame?std::string("game"):std::to_string(stickDeadZone()))<<"\n"
          "# stick_range: the percent of its travel at which a stick counts as pushed all the way, 50 to 100.\n"

@@ -41,6 +41,7 @@ namespace vp2s { const char *buildId(); }   // the build's identity, generated (
 #include "vp2_csi_image.h"
 #include "native_controller.h"
 #include "native_frame.h"
+#include "native_reflections.h"
 #include "native_sticks.h"
 #include "native_conditional_sites.h"
 #include "native_retired_sites.h"
@@ -2822,6 +2823,11 @@ int main(int argc,char **argv) {
                 if(ui::choiceRow("Game Rate","120: the game steps 120 times a second while you walk. Battles, menus and cutscenes stay at 60. "
                                  "Set Frame Rate to 120 or more to see every step.",&rate,kRates,2)){
                     vp2s::setGameRate(rate?120:60);vp2s::saveDisplaySettings();}
+                // Mirror images on smooth floors (native_reflections.h).
+                bool reflections=vp2s::floorReflections();
+                if(ui::toggleRow("Floor Reflections","Smooth stone and wooden floors, and some waters, mirror what stands on them. Not on the PS2. "
+                                 "Only on the floors and waters chosen for it so far.",&reflections)){
+                    vp2s::setFloorReflections(reflections);vp2s::saveDisplaySettings();}
                 // The sticks' dead zone (native_sticks.h): both sticks, every player.
                 static const char *const kZones[]={"Game (25%)","15%","10%","5%","Off"};static constexpr int kPercent[]={-1,15,10,5,0};
                 int zone=0;for(int k=0;k<5;++k)if(kPercent[k]==vp2s::stickDeadZone())zone=k;

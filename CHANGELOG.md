@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Floor Reflections (F2 > Game, off by default): smooth floors (marble, cut and carved stone, wooden floors indoors) mirror the characters and the room, and so do
+  the water in the stone city and the golden forest's pools. Not on the PS2. In the field and in battle; earth, grass, carpets, rough stone and other waters stay as they are.
+
 ### Fixed
 - **A state loaded while a movie plays** (every disc), such as the opening one after the title: the movie's last picture
   stayed behind the game and showed through the light, the walls and the ground until the next movie, and no state
