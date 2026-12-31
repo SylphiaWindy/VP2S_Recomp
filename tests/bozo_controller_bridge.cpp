@@ -38,6 +38,9 @@ int main(int argc,char **){try{
     host.startImage("controller-inspection");
     host.advanceTo(0);host.advanceTo(10000000);host.advanceTo(10000000);
     if(controller.sampleCount()<4)throw std::runtime_error("native input tasks did not resume");
+    // A state loaded while a send was open: its completion never comes in the state, and the input must go on, at both ports (20 samples each).
+    const auto before=controller.sampleCount();controller.stateLoaded();for(unsigned i=1;i<=100;++i)host.advanceTo((10+i)*1000000);
+    if(controller.sampleCount()<before+30)throw std::runtime_error("no input after a state load");
     host.reset();controller.reset();host.startImage("Dbc_Manager.irx;1");host.startImage("ds2o_d.irx;1");
     if(controller.sampleCount()!=2)throw std::runtime_error("native controller reset mismatch");
     host.startImage("controller-inspection");
