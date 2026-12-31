@@ -39,6 +39,8 @@ Also upstream's 0.1.24 and what it made after it (BozoEngine 0.7.125), for every
   plate for the first and fourth character too; on the result page the money's unit stands beside the amount and the title
   no longer jumps as it comes in; on the Pause page the attack buttons, L1 and L2 stand beside their text; the words over a
   character ("Target", "Stun") stay there near the screen's side too.
+- **Widescreen: a sealstone's effects** ("Party Effects", "Area Effects", on entering a place or when a stone is moved; every
+  disc): the titles' bars stand at the screen's sides with the lines under them. They stayed further in, and the right one ended short of the side.
 - **Widescreen: the money's unit at the foot of the camp menu** stands beside the amount in the Chinese version too.
 - **Widescreen: on the Free Soul page** the equipment stood apart from the rest of the page.
 - In the scene after the battle with Odin the game stopped with "unqualified native DOF block mode" when Alicia's ring falls

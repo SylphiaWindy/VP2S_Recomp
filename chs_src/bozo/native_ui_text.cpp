@@ -4,6 +4,7 @@
 #include "native_port_text.h"
 #include "native_widescreen.h"
 #include "native_ui_windows.h"
+#include "native_ui_anchor.h"
 #include "bozo/ee/dispatcher.h"
 #include "bozo/ops_fpu.h"
 #include <algorithm>
@@ -401,7 +402,7 @@ NativeUiLayer NativeUiTexts::layer(Runtime *rt,uint32_t layer)const{
     const auto current=value<uint32_t>(rt,0x3635f8),object=layer+0x20;
     if(value<uint8_t>(rt,object+0x65)!=1 || value<uint32_t>(rt,current+0x40ac)!=object || value<uint8_t>(rt,current+0x40dd)!=1)
         throw std::runtime_error("native UI layer escaped its pending scene object");
-    NativeUiLayer result{layer,object};std::set<uint32_t> seen;
+    NativeUiLayer result{layer,object};result.type=layerType;std::set<uint32_t> seen;
     for(uint32_t element=value<uint32_t>(rt,layer+8);element!=layer;element=value<uint32_t>(rt,element+8)){
         if(!seen.insert(element).second || seen.size()>4096)throw std::runtime_error("native UI layer has an invalid child cycle");
         record(rt,element,0x40);

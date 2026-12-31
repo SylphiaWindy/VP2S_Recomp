@@ -26,7 +26,7 @@ struct NativeUiText {uint32_t element=0,type=0;bool inlineImages=false;std::vect
     std::vector<bozo::render::Vertex> alphaTriangles;     // untextured (Cs-Cd)As+Cd geometry, drawn after the icons (name plate)
     std::vector<NativeUiSprite> lateIcons;};               // textured, drawn after alphaTriangles (name plate event image)
 std::vector<bozo::render::Vertex> nativeChapterBar(Runtime *,uint32_t element);
-struct NativeUiLayer {uint32_t layer=0,object=0;std::vector<std::shared_ptr<const NativeUiText>> texts;};
+struct NativeUiLayer {uint32_t layer=0,object=0;std::vector<std::shared_ptr<const NativeUiText>> texts;uint32_t type=0;};
 // The emitter-built text classes the native UI admits (15a450 and its subclasses, 15a350).
 bool nativeUiTextClass(uint32_t type);
 class NativeUiTexts {
