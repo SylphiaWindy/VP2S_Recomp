@@ -1,6 +1,8 @@
 // Floor reflections (F2 > Game, off by default; display.ini floor_reflections): smooth stone and wooden floors, and some waters, mirror
 // what stands on them, a screen-space reflection added to the native frame. The PS2 draws none. Only floors drawn with a
 // texture named in native_reflection_floors.h take part: the game has no material data, and grass or earth must not shine.
+// Ambient occlusion (F2 > Game, off by default; display.ini ambient_occlusion) is drawn at the same place, before them: corners, and
+// what is under or behind things, a little darker. In every 3D frame, on what is dark enough to show it.
 // cmake/bozo_reflections.cmake puts the calls to the last two functions in a copy of the engine's present_gl.cpp.
 #pragma once
 #include "bozo/render/renderer.h"
@@ -18,6 +20,12 @@ inline bool floorReflections(){   // VP2S_FLOOR_REFLECTIONS=0/1 (tests) goes bef
     return forced>=0?forced==1:floorReflectionsSetting.load(std::memory_order_relaxed);
 }
 inline void setFloorReflections(bool on){floorReflectionsSetting.store(on,std::memory_order_relaxed);}
+inline std::atomic<bool> ambientOcclusionSetting{false};
+inline bool ambientOcclusion(){   // VP2S_AMBIENT_OCCLUSION=0/1 (tests) goes before the setting
+    static const int forced=[]{const char *v=std::getenv("VP2S_AMBIENT_OCCLUSION");return v && *v?(*v!='0'?1:0):-1;}();
+    return forced>=0?forced==1:ambientOcclusionSetting.load(std::memory_order_relaxed);
+}
+inline void setAmbientOcclusion(bool on){ambientOcclusionSetting.store(on,std::memory_order_relaxed);}
 struct ReflectiveFloor;
 const ReflectiveFloor *reflectiveFloor(uint64_t textureIdentity);   // null: this texture does not reflect
 // Tests, before the table's. VP2S_REFLECTION_FLOORS=<identity>[:strength[:spread]],... does the same in a running game.

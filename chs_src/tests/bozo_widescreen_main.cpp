@@ -79,6 +79,10 @@ int main(){try{
     vp2s::loadDisplaySettings(file);check(vp2s::floorReflections());
     vp2s::setFloorReflections(false);vp2s::saveDisplaySettings();vp2s::setFloorReflections(true);
     vp2s::loadDisplaySettings(file);check(!vp2s::floorReflections());
+    check(!vp2s::ambientOcclusion());vp2s::setAmbientOcclusion(true);vp2s::saveDisplaySettings();vp2s::setAmbientOcclusion(false);
+    vp2s::loadDisplaySettings(file);check(vp2s::ambientOcclusion() && !vp2s::floorReflections());
+    vp2s::setAmbientOcclusion(false);vp2s::saveDisplaySettings();vp2s::setAmbientOcclusion(true);
+    vp2s::loadDisplaySettings(file);check(!vp2s::ambientOcclusion());
     std::filesystem::remove(file);std::filesystem::remove(file.parent_path());
     std::puts("widescreen cameras: ok");return 0;
 }catch(const std::exception &e){std::fprintf(stderr,"%s\n",e.what());return 1;}}

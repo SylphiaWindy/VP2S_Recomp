@@ -52,6 +52,7 @@ void loadDisplaySettings(const std::filesystem::path &file){
         else if(key=="button_icons")loadButtonIconsChoice(value=="playstation"?1:value=="xbox"?2:0);
         else if(key=="game_rate")setGameRate(value=="120"?120:60);
         else if(key=="floor_reflections")setFloorReflections(value=="on");
+        else if(key=="ambient_occlusion")setAmbientOcclusion(value=="on");
         else if(key=="stick_dead_zone")setStickDeadZone(value=="game"?kStickDeadZoneGame:std::atoi(value.c_str()));
         else if(key=="stick_range")setStickRange(value.empty()?100:std::atoi(value.c_str()));
     }
@@ -71,6 +72,8 @@ void saveDisplaySettings(){
          "game_rate = "<<gameRate()<<"\n"
          "# floor_reflections: on (smooth stone and wooden floors and some waters mirror what stands on them) or off (as on the PS2).\n"
          "floor_reflections = "<<(floorReflections()?"on":"off")<<"\n"
+         "# ambient_occlusion: on (corners, and what is under or behind things, are a little darker) or off (as on the PS2).\n"
+         "ambient_occlusion = "<<(ambientOcclusion()?"on":"off")<<"\n"
          "# stick_dead_zone: how far a stick moves before it counts, game (the PS2's 25%) or a percent, 0 to 20.\n"
          "stick_dead_zone = "<<(stickDeadZone()==kStickDeadZoneGame?std::string("game"):std::to_string(stickDeadZone()))<<"\n"
          "# stick_range: the percent of its travel at which a stick counts as pushed all the way, 50 to 100.\n"

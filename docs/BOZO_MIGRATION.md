@@ -13735,3 +13735,18 @@ maps from their entries: the only water added is the pond on 323 (strength 0.9, 
 the mine's stream (62, 63, 76), which on 63 has the game's own reflection and is left alone. Tried and left out: the swamp (81) and the harbour
 (4) lose the glints that make them look like water and show little for it. No water: the grids of 457 and 458 are grass in the wind; 452 is a white
 picture before a battle. Seen from the entry only: water further inside a map can be missing from this list.
+
+### Ambient occlusion (2026-12-31)
+
+F2 > Game > Ambient Occlusion (display.ini `ambient_occlusion`, off by default; `VP2S_AMBIENT_OCCLUSION=0/1` goes before it) is drawn by
+`native_reflections.cpp` at the floor reflections' place and before them, in every 3D frame: after the last long run of models, under the
+effects and the HUD. From the depth it takes each point's normal and looks at 14 points within 60 units, at half the picture's size; two
+passes blur it along surfaces only, and the last one multiplies the frame by it.
+
+- The camera is the one most points are drawn with, among batches whose matrix is a turn and one scale: the sky often has a camera of its own,
+  and an unevenly scaled object's matrix gives wrong focal lengths.
+- The game brightens the finished 3D picture afterwards (levels, glow): to look at the occlusion alone, draw it well below white.
+- Light surfaces (snow, fog, lamps) take little of it, and beyond 6000 units there is none: the fog is over it there.
+- Sample the depth in the middle of its pixels. On the edge between two, rounding chose one or the other: stripes on walls and floors,
+  whose place depended on the resolution.
+- At 3440 x 1440, render scale 2, 8x: 117 goes from 58 to 56 presents a second, 34 (the tavern) from 231 to 199.

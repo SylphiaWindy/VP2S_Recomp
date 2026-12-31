@@ -78,6 +78,19 @@ int main(){
         const float gk=100.f/150.f;const size_t green=at(-250*gk,-100,900*gk);
         check(std::abs(int(with[green+1])-int(on[green+1]))<=2,"an effect without depth is not mirrored as if it were on the wall");
     }
+    // Ambient occlusion: the floor is darker right before the box than away from it, whatever the reflections do.
+    for(int samples:{0,4}){
+        const auto off=picture(false,samples,false),mirrors=picture(true,samples,false);vp2s::setAmbientOcclusion(true);
+        const auto on=picture(false,samples,false),both=picture(true,samples,false);vp2s::setAmbientOcclusion(false);
+        const auto sum=[&](const std::vector<uint8_t> &px,size_t i){return int(px[i])+px[i+1]+px[i+2];};
+        const size_t foot=at(80,-100,488),open=at(80,-100,330),wall=at(-250,300,1500);
+        check(sum(on,foot)<sum(off,foot)*.9f,"the floor at the foot of the box is darker");
+        check(sum(on,open)>=sum(off,open)-3 && sum(on,wall)>=sum(off,wall)-3,"the open floor and the wall are not");
+        check(std::equal(&on[hud],&on[hud]+3,&off[hud]),"nor the HUD");
+        bool lighter=false;for(size_t i=0;i<on.size();++i)lighter=lighter || on[i]>off[i]+1;check(!lighter,"nothing is lighter");
+        check(both[mirror]>both[mirror+1]+25,"the box is still mirrored with it");
+        check(picture(false,samples,false)==off && picture(true,samples,false)==mirrors,"off again: the picture without it");
+    }
     // A second reflective floor in the same plane, half as strong: each keeps its own strength.
     vp2s::addReflectiveFloor(textureIdentity(*grass),.5f);
     {const auto off=picture(false,0,false),on=picture(true,0,false);const int full=on[mirror]-off[mirror],half=on[other]-off[other];

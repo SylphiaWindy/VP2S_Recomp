@@ -2828,6 +2828,10 @@ int main(int argc,char **argv) {
                 if(ui::toggleRow("Floor Reflections","Smooth stone and wooden floors, and some waters, mirror what stands on them. Not on the PS2. "
                                  "Only on the floors and waters chosen for it so far.",&reflections)){
                     vp2s::setFloorReflections(reflections);vp2s::saveDisplaySettings();}
+                bool occlusion=vp2s::ambientOcclusion();
+                if(ui::toggleRow("Ambient Occlusion","Corners, and what is under or behind things, are a little darker. Not on the PS2. "
+                                 "Shows most indoors.",&occlusion)){
+                    vp2s::setAmbientOcclusion(occlusion);vp2s::saveDisplaySettings();}
                 // The sticks' dead zone (native_sticks.h): both sticks, every player.
                 static const char *const kZones[]={"Game (25%)","15%","10%","5%","Off"};static constexpr int kPercent[]={-1,15,10,5,0};
                 int zone=0;for(int k=0;k<5;++k)if(kPercent[k]==vp2s::stickDeadZone())zone=k;

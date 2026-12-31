@@ -140,6 +140,9 @@ inline constexpr PanelZhText kPanelZh[]={
     {"120: the game steps 120 times a second while you walk. Battles, menus and cutscenes stay at 60. Set Frame Rate to 120 "
      "or more to see every step.",
      "120：移动时游戏每秒运算 120 次；战斗、菜单和过场保持 60。把帧率设为 120 或更高才能看到效果。"},
+    {"Ambient Occlusion","环境光遮蔽"},
+    {"Corners, and what is under or behind things, are a little darker. Not on the PS2. Shows most indoors.",
+     "墙角、物体的底下和背后会稍暗一些，更有层次。PS2 上没有这个效果；室内最明显。"},
     {"Floor Reflections","地面反射"},
     {"Smooth stone and wooden floors, and some waters, mirror what stands on them. Not on the PS2. Only on the floors and "
      "waters chosen for it so far.",

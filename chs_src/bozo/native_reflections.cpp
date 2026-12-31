@@ -162,8 +162,8 @@ static void surveyWaters(const Renderer::Frame &frame){
 }
 ReflectionPoints reflectionPoints(const Renderer::Frame &frame){
     if(surveyFolder())surveyWaters(frame);
-    ReflectionPoints points;if(!floorReflections() && !surveyFolder())return points;
-    bool any=false;size_t end=0,scene=0,run=0,longRun=0,wet=0;
+    ReflectionPoints points;const bool shaded=ambientOcclusion();if(!floorReflections() && !surveyFolder() && !shaded)return points;
+    bool any=shaded;size_t end=0,scene=0,run=0,longRun=0,wet=0;
     for(;end<frame.batches.size();++end){
         const auto &b=frame.batches[end];const auto &m=b.material;
         if(m.fromFrame && m.target && scene)break;   // the frame's own image passes begin: the 3D is done
@@ -174,7 +174,7 @@ ReflectionPoints reflectionPoints(const Renderer::Frame &frame){
     // in it. A few models come after them, so the scene ends with its last long run of models.
     const size_t point=longRun?longRun:scene;
     if(any && point<frame.batches.size())points.floor=point;
-    if(wet && wet<frame.batches.size())points.water=wet;   // over the water, under what is drawn after it
+    if(wet && wet<frame.batches.size() && (floorReflections() || surveyFolder()))points.water=wet;   // over the water, under what is drawn after it
     return points;
 }
 // Many lakes have their reflection already: the PS2 draws the shore a second time, upside down below the water. Another one over
@@ -418,7 +418,85 @@ static bool waveGrid(const Renderer::Frame &frame,size_t point,WaveGrid &grid){
     each([&](const bozo::render::Vertex &v,uint32_t){grid.heights[size_t(std::lround((v.z-z0)/step))*grid.w+size_t(std::lround((v.x-x0)/step))]=-v.y;});
     return true;
 }
+// Ambient occlusion: how much of the room around it a point sees, from the picture's depth, at half its size. Units: the game's (a
+// character is about 170 high). Beyond kAmbientFar nothing, and from a third of it on less and less: the fog is over it there.
+constexpr float kAmbientRadius=60,kAmbientFar=6000;
+constexpr const char *kAmbient=R"(uniform vec4 uAmbient; out vec4 o;   // radius, far; o: the light left, the distance
+void main(){
+    // The middle of a depth pixel: on the edge between two, rounding would take one or the other, in stripes.
+    vec2 p=1.0/vec2(textureSize(uDepth,0)),uv=(floor(gl_FragCoord.xy)*2.0+0.5)*p; vec3 c=seen(uv); o=vec4(1.0,min(c.z,6e4),0.0,1.0);
+    if(c.z>uAmbient.y)return;
+    vec3 l=c-seen(uv-vec2(p.x,0.0)),r=seen(uv+vec2(p.x,0.0))-c,d=c-seen(uv-vec2(0.0,p.y)),u=seen(uv+vec2(0.0,p.y))-c;
+    vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(u.z)?d:u)); if(dot(n,c)>0.0)n=-n;
+    vec2 reach=uAmbient.x*uView.xy/(c.z*uSize.xy); reach*=min(1.0,0.12/reach.y); float R=uAmbient.x;
+    ivec2 at=ivec2(gl_FragCoord.xy)&3; int k=((at.x^at.y)&1)*8+(at.y&1)*4+(((at.x^at.y)>>1)&1)*2+((at.y>>1)&1);
+    float turn=float(k)*0.3926991,sum=0.0; const int N=14;
+    for(int i=0;i<N;++i){
+        float t=(float(i)+0.25+float(k)/32.0)/float(N),a=float(i)*2.3999632+turn; vec3 v=seen(uv+vec2(cos(a),sin(a))*t*reach)-c; float q=dot(v,v);
+        sum+=max(0.0,dot(n,v)/sqrt(q+1e-3)-0.32)*max(0.0,1.0-q/(R*R)); }
+    o.r=pow(max(0.0,1.0-sum*3.4/float(N)),1.6); }
+)";
+constexpr const char *kAmbientBlur=R"(uniform vec4 uAmbient; in vec2 uv; out vec4 o;
+void main(){
+    // 1/z is even across a flat surface on the screen, however steeply it is seen: what leaves that line is another surface.
+    vec2 e=uTexel.zw*uTexel.xy; vec4 c=textureLod(uReflection,uv,0.0); float z=1.0/c.g,l=z-1.0/textureLod(uReflection,uv-e,0.0).g,r=1.0/textureLod(uReflection,uv+e,0.0).g-z,step=abs(l)<abs(r)?l:r,s=0.0,w=0.0;
+    for(int i=-3;i<=3;++i){ vec4 t=textureLod(uReflection,uv+e*float(i),0.0); float k=exp(-abs(1.0/t.g-z-step*float(i))*c.g*c.g/(uAmbient.x*0.12+c.g*0.002)-float(i*i)*0.05); s+=t.r*k; w+=k; }
+    o=vec4(s/w,c.g,0.0,1.0); }
+)";
+constexpr const char *kAmbientApply=R"(uniform vec4 uAmbient; in vec2 uv; out vec4 o;
+void main(){
+    float z=viewW(uv); if(z>uAmbient.y)discard;
+    vec2 q=uv/uTexel.xy-0.5,f=fract(q),b=(floor(q)+0.5)*uTexel.xy; float s=0.0,w=0.0;
+    for(int i=0;i<4;++i){ vec2 e=vec2(float(i&1),float(i>>1)); vec4 t=textureLod(uReflection,b+e*uTexel.xy,0.0);
+        float k=(mix(1.0-f.x,f.x,e.x)*mix(1.0-f.y,f.y,e.y)+0.01)*exp(-abs(t.g-z)/(uAmbient.x*0.1+z*0.004))+1e-5; s+=t.r*k; w+=k; }
+    float a=mix(1.0,s/w,(1.0-smoothstep(uAmbient.y*0.35,uAmbient.y,z))*(1.0-0.92*smoothstep(0.15,0.36,luma(uv))));   // light surfaces, and fog, light each other
+    o=vec4(vec3(a),1.0); }
+)";
+// Whether a batch's own matrix is a turn and one scale: only then does it tell the camera's focal lengths.
+static bool turnOnly(const float *m,const ReflectionView &v){
+    float x[3],y[3],w[3];for(int i=0;i<3;++i){w[i]=m[i*4+3];x[i]=(m[i*4]-v.cx*w[i])/v.fx;y[i]=(m[i*4+1]-v.cy*w[i])/v.fy;}
+    float c[3]={};for(int i=0;i<3;++i)c[i]=x[i]*x[i]+y[i]*y[i]+w[i]*w[i];   // the axes' own scales
+    const float most=std::max({c[0],c[1],c[2]});return std::min({c[0],c[1],c[2]})>.99f*most && std::fabs(dot(x,y))+std::fabs(dot(x,w))+std::fabs(dot(y,w))<.01f*most;
+}
+static void drawAmbient(const Renderer::Frame &frame,size_t point,const BatchMatrix &matrixOf,unsigned source,unsigned target,int w,int h){
+    struct {gl::GLuint shade=0,blur=0,apply=0,vao=0,depth=0,colour=0,depthFbo=0,image[2]={},fbo[2]={};int w=0,h=0;bool failed=false;} static p;
+    if(p.failed || w<16 || h<16)return;
+    // The camera most of the scene is drawn with: the sky's is often one of its own, and comes first.
+    struct Seen {ReflectionView view;size_t points;};std::vector<Seen> cameras;
+    for(size_t i=0;i<point;++i)if(const auto &b=frame.batches[i];sceneDraw(b)){const float *m=matrixOf(i);const auto v=reflectionView(m,frame.screen);if(!v || !turnOnly(m,*v))continue;
+        const auto same=[&](const Seen &c){return std::fabs(c.view.fx-v->fx)<.01f*v->fx && std::fabs(c.view.a-v->a)<.01f*v->a;};
+        const auto at=std::find_if(cameras.begin(),cameras.end(),same);
+        if(at!=cameras.end())at->points+=b.count;else cameras.push_back({*v,b.count});}
+    if(cameras.empty())return;
+    const ReflectionView *view=&std::max_element(cameras.begin(),cameras.end(),[](const Seen &x,const Seen &y){return x.points<y.points;})->view;
+    const auto &g=gl::api();SavedState saved;const int by=h>1600?2:1,dw=w/by,dh=h/by,aw=dw/2,ah=dh/2;
+    if(!p.shade){
+        p.shade=shaderProgram(kFullScreen,std::string(kCommon)+kAmbient);p.blur=shaderProgram(kFullScreen,std::string(kCommon)+kAmbientBlur);p.apply=shaderProgram(kFullScreen,std::string(kCommon)+kAmbientApply);
+        g.GenVertexArrays(1,&p.vao);g.GenFramebuffers(1,&p.depthFbo);g.GenFramebuffers(2,p.fbo);p.failed=!p.shade || !p.blur || !p.apply;}
+    if(!p.failed && (p.w!=dw || p.h!=dh)){
+        p.w=dw;p.h=dh;const auto complete=[&]{if(g.CheckFramebufferStatus(gl::kFramebuffer)!=gl::kFramebufferComplete)p.failed=true;};
+        image(p.colour,dw,dh,gl::kRgba8,gl::kRgba,gl::kUnsignedByte,gl::kLinear);image(p.depth,dw,dh,gl::kDepth24Stencil8,gl::kDepthStencil,gl::kUnsignedInt248,gl::kNearest);
+        g.BindFramebuffer(gl::kFramebuffer,p.depthFbo);g.FramebufferTexture2D(gl::kFramebuffer,gl::kColorAttachment0,gl::kTexture2D,p.colour,0);
+        g.FramebufferTexture2D(gl::kFramebuffer,gl::kDepthStencilAttachment,gl::kTexture2D,p.depth,0);complete();
+        for(int i=0;i<2;++i){image(p.image[i],aw,ah,0x881A /* RGBA16F */,gl::kRgba,gl::kFloat,gl::kNearest);
+            g.BindFramebuffer(gl::kFramebuffer,p.fbo[i]);g.FramebufferTexture2D(gl::kFramebuffer,gl::kColorAttachment0,gl::kTexture2D,p.image[i],0);complete();}
+    }
+    if(p.failed){std::fprintf(stderr,"[vp2s:ambient] not drawn on this GPU\n");g.BindFramebuffer(gl::kFramebuffer,target);return;}
+    g.DepthMask(gl::kTrue);g.BindFramebuffer(gl::kReadFramebuffer,source);g.BindFramebuffer(gl::kDrawFramebuffer,p.depthFbo);
+    g.BlitFramebuffer(0,0,w,h,0,0,dw,dh,gl::kColorBufferBit,gl::kLinear);g.BlitFramebuffer(0,0,w,h,0,0,dw,dh,gl::kDepthBufferBit,gl::kNearest);g.DepthMask(gl::kFalse);g.BindVertexArray(p.vao);
+    const auto pass=[&](gl::GLuint program,gl::GLuint to,int width,int height,gl::GLuint from,float dx,float dy){
+        g.BindFramebuffer(gl::kFramebuffer,to);g.Viewport(0,0,width,height);g.UseProgram(program);
+        g.ActiveTexture(gl::kTexture0);g.BindTexture(gl::kTexture2D,p.colour);g.ActiveTexture(gl::kTexture0+1);g.BindTexture(gl::kTexture2D,p.depth);g.ActiveTexture(gl::kTexture0+2);g.BindTexture(gl::kTexture2D,from);
+        const auto at=[&](const char *name){return g.GetUniformLocation(program,name);};g.Uniform1i(at("uColour"),0);g.Uniform1i(at("uDepth"),1);g.Uniform1i(at("uReflection"),2);
+        const float v[4]={view->fx,view->fy,view->a,view->b},s[4]={frame.screen.width,frame.screen.height,frame.screen.depthMax,1},t[4]={1.f/aw,1.f/ah,dx,dy},a[4]={kAmbientRadius,kAmbientFar,0,0};
+        g.Uniform4fv(at("uView"),1,v);g.Uniform4fv(at("uSize"),1,s);g.Uniform4fv(at("uTexel"),1,t);g.Uniform4fv(at("uAmbient"),1,a);g.DrawArrays(gl::kTriangles,0,3);};
+    pass(p.shade,p.fbo[0],aw,ah,0,0,0);pass(p.blur,p.fbo[1],aw,ah,p.image[0],1,0);pass(p.blur,p.fbo[0],aw,ah,p.image[1],0,1);
+    g.Enable(gl::kBlend);g.BlendEquation(gl::kFuncAdd);g.BlendFuncSeparate(gl::kZero,0x0300 /* source colour */,gl::kZero,gl::kOne);
+    pass(p.apply,target,w,h,p.image[0],0,0);
+}
 void drawReflections(const Renderer::Frame &frame,size_t point,const BatchMatrix &matrixOf,unsigned source,unsigned target,int w,int h,bool waters){
+    if(!waters && ambientOcclusion())drawAmbient(frame,point,matrixOf,source,target,w,h);
+    if(!floorReflections() && !surveyFolder())return;
     static Passes p;if(p.failed || w<8 || h<8)return;
     std::optional<ReflectionView> view;const float *own=nullptr;const ReflectiveFloor *kind=nullptr;
     for(size_t i=0;i<point && !view;++i)if(waters?water(frame.batches[i]):reflective(frame.batches[i])){own=matrixOf(i);view=reflectionView(own,frame.screen);if(waters)kind=reflectiveWater(identityOf(frame.batches[i]));}
