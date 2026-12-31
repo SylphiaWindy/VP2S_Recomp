@@ -5,10 +5,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
-- With the Portuguese text, opening Language in the game's own Settings stopped the game with "native glyph index/palette
-  part outside converted font" (#46).
-
 ## [0.1.24] - 2026-12-31
 
 ### Added
@@ -43,6 +39,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - The game stopped with "nonfinite native model input/result" (#32), in the Palace of the Venerated Dragon among others: a
   moving part of a model, such as cloth, can fly infinitely far away for a moment. It is then not drawn, as on the console.
 - On a snowy field the trees and the distance flickered pale when the game skipped a picture, for example after a pause (#44).
+- With the Portuguese text, opening Language in the game's own Settings stopped the game with "native glyph index/palette
+  part outside converted font" (#46).
 - The title screen starts on LOAD GAME when the memory card holds a save, as on the PS2.
 - Sound: after a stall or a loading, the sound no longer stays close to running dry (short cuts) for several seconds.
 - Game Rate above 60: the scenery no longer flickers between the game's own frames.
