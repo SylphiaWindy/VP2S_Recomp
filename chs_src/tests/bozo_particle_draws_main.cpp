@@ -183,6 +183,18 @@ int main(int argc,char **argv){try{
      check(one.batches.size()==1 && two.batches.size()==1 && one.batches[0].vertices.size()==two.batches[0].vertices.size());
      for(size_t i=0;i<one.batches[0].vertices.size();++i){const auto &a=one.batches[0].vertices[i],&b=two.batches[0].vertices[i];check(a.x==b.x && a.y==b.y && a.z==b.z && a.u==b.u && a.v==b.v && a.rgba==b.rgba);}
      put(rt,object+0xaff,uint8_t(6));bool refused=false;try{draws.capture(&rt,assets,textures,scene,particles,object);}catch(const std::runtime_error &){refused=true;}check(refused);}
+    // The fog variant (+32c, the tag's FGE at row block +74 bit 20) of modes 3 and 6: F = clamp(fog.z + fog.w / w, 0, 255), floored;
+    // mode 3 takes the first corner's, mode 6 each corner's (here w = 1 + z / 2). Without the FGE or +32c there is no fog.
+    for(unsigned mode:{3u,6u}){
+        const auto prepare=[&](uint32_t variant,uint32_t fge){initialize(rt,scene,assets,1);particles=vp2s::NativeParticles{};put(rt,object+0xaff,uint8_t(mode));
+            put(rt,kinds+0xc0+8,.1f);put(rt,kinds+0xc0+24,.3f);put(rt,camera+0x330+4*14,.5f);put(rt,camera+0x330+4*15,1.f);
+            put(rt,camera+0x5a8,std::array<float,2>{20,100});put(rt,object+0x32c,variant);put(rt,0x1d8000+0x74,fge<<20);scene.selectCamera(&rt,camera);
+            return draws.capture(&rt,assets,textures,scene,particles,object);};
+        const auto fogged=prepare(1,1);check(fogged.batches.size()==1 && fogged.batches[0].material.fog && fogged.batches[0].vertices.size()==6);
+        for(const auto &v:fogged.batches[0].vertices)check(std::abs(v.fog*255-std::floor(20+100/(1+.5f*v.z)))<1.e-3f && v.fog<1);
+        if(mode==6)check(fogged.batches[0].vertices[0].fog!=fogged.batches[0].vertices[4].fog);
+        for(const auto &[variant,fge]:{std::pair{1u,0u},{0u,1u}}){const auto clear=prepare(variant,fge);
+            check(clear.batches.size()==1 && !clear.batches[0].material.fog);for(const auto &v:clear.batches[0].vertices)check(v.fog==1);}}
     // Image 6's ambient step (1830): with row 97.y set, row 13.xyz = (r5..r8) * row 100.y + r19 = r19 here (rows 5..8
     // zero) = (2, .5, 1), w kept (.5): the point (16, 16, 64, 128) draws (32, 8, 64, 64). Lighting applies even with +310 set.
     {initialize(rt,scene,assets,1);put(rt,0x1d8000+0x24,uint32_t(1));put(rt,object+0x230+16*19,std::array<float,4>{2,.5f,1,7});put(rt,object+0x310,uint32_t(1));
@@ -242,6 +254,18 @@ int main(int argc,char **argv){try{
      put(rt,0x20ff00u+0x20+32+44,uint32_t(1));bool rejected=false;
      try{passes.capture(&rt,assets,twoTextures,scene,particles,object);}catch(const std::runtime_error &){rejected=true;}check(rejected);
     }
+    {   // The template's part is freed while its points are still drawn (a Soul Crush's effect pack): the same picture while
+        // the memory stands, nothing once it is used again; a template never tracked still rejects.
+        initialize(rt,scene,assets,1);const auto live=draws.capture(&rt,assets,textures,scene,particles,object);check(live.batches.size()==1);
+        assets.release(kinds-0x20,0x130,rt.memory.hostPointer(kinds-0x20,0x130));check(!assets.origin(kinds));
+        const auto freed=draws.capture(&rt,assets,textures,scene,particles,object);
+        check(freed.batches.size()==1 && freed.batches[0].vertices.size()==live.batches[0].vertices.size());
+        for(size_t i=0;i<freed.batches[0].vertices.size();++i){const auto &a=freed.batches[0].vertices[i],&b=live.batches[0].vertices[i];
+            check(a.x==b.x && a.y==b.y && a.z==b.z && a.u==b.u && a.v==b.v && a.rgba==b.rgba);}
+        put(rt,kinds+0xf0,uint32_t(0x12345678));check(draws.capture(&rt,assets,textures,scene,particles,object).batches.empty());
+        put(rt,kinds+4,uint32_t(0x12345678));check(draws.capture(&rt,assets,textures,scene,particles,object).batches.empty());
+        assets=vp2s::NativeAssets{};bool rejected=false;
+        try{draws.capture(&rt,assets,textures,scene,particles,object);}catch(const std::runtime_error &){rejected=true;}check(rejected);}
     // Two kinds per pass (header z = 10 qwords, as aea42754/0+d20's z = 25 is five): a
     // 2x2 grid where pass 1 draws kind + 2; a point of kind 2 then runs past the template and rejects.
     {const auto wide=dir/"wide";files(wide);

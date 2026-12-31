@@ -1,5 +1,6 @@
 #pragma once
 #include "bozo/runtime.h"
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -28,6 +29,16 @@ bool widescreenStretched();
 void setWidescreenStretched(bool on);              // saved to the file loadDisplaySettings named
 void loadDisplaySettings(const std::filesystem::path &file);   // also the button icons' choice (native_pad_icons.h)
 void saveDisplaySettings();
+// Cloud shadows near the camera (F2 > Game, display.ini's near_cloud_shadows, VP2S_NEAR_CLOUD_SHADOWS over it): 0 off, as the
+// PS2, whose shadow lies on the far ground only; 1 faint; 2 medium. Strengths are shares of the far shadow's.
+int nearCloudShadows();
+void setNearCloudShadows(int);                      // saved
+struct NearCloudShadowStrength {float ground=0,wall=0;};
+NearCloudShadowStrength nearCloudShadowStrength();
+// How far they have drifted, in game units (the last frame given to updateWideFactor), and a world place's texture
+// coordinates: one size everywhere, sheared by height so walls get a pattern too.
+double nearCloudShadowDrift();
+std::array<float,2> nearCloudShadowUv(const std::array<float,3> &world,double drift);
 // The game's answer to "Select screen size" (the general record [1d3690] +03, bit 0x10 = 16:9), or nothing before the
 // record exists. Its hash (+18) covers +24..+d5 only.
 std::optional<bool> gameWidescreenFlag(Runtime *);

@@ -10,6 +10,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   the water in the stone city, the golden forest's pools and a pond among reeds (map 323). Not on the PS2. In the field and in battle; earth, grass, carpets, rough stone and other waters stay as they are.
 - Ambient Occlusion (F2 > Game, off by default): corners, and what is under or behind things, are a little darker, which gives rooms more depth. Not on the PS2. Shows most
   indoors; light surfaces, snow and what is far away stay as they are.
+- **Near Cloud Shadows** (F2 > Game, every disc; off by default): at the Serdberg Mountain Ruins, cloud shadows also drift
+  slowly over the ground and, weaker, the buildings near you, Faint or Medium. The PS2 shows them on the far hills only.
 
 ### Fixed
 - **A state loaded while a movie plays** (every disc), such as the opening one after the title: the movie's last picture
@@ -20,6 +22,20 @@ and versions follow [Semantic Versioning](https://semver.org/).
   There the characters now cast a long shadow on the disc itself, which the PS2 does not show.
 - **No input after loading a state** (every disc), now and then: a state loaded at the moment a controller sample was on its
   way left the game without input, in every state loaded after it too, until it was started again.
+- **Cloud shadows** (every disc), as at the Serdberg Mountain Ruins: they lie on the far hills only, as on the PS2. The port
+  repeated the shadow over the whole map, so dark red-brown patches moved over the walls and the grass nearby.
+- **Drifting clouds and other fogged sprites** (every disc) take on the distance's fog, as on the PS2: at the Serdberg
+  Mountain Ruins a cloud passing in the sky looked greenish and grainy.
+- **The game could stop during a Soul Crush** with "native particle kinds lack allocation provenance" (every disc). The
+  game frees an effect's data when a Soul Crush starts and ends; when a particle was still drawn from it a moment later,
+  the port stopped. It is drawn as on the PS2 now, and left out if the memory is already used for something else.
+- **Widescreen: the camp menu's pointer stands at the row it points at** (16:9 and 21:9, every disc). In the item lists, the
+  skill and normal attack choices and the status page's lists it moved to the side with the window next to them.
+- **Widescreen: battle screens** (every disc). The command menu (Items, Magic, Change Weapon) stands over its character's
+  plate for the first and fourth character too; on the result page the money's unit stands beside the amount and the title
+  no longer jumps as it comes in; on the Pause page the attack buttons, L1 and L2 stand beside their text; the words over a
+  character ("Target", "Stun") stay there near the screen's side too.
+- **Widescreen: the money's unit at the foot of the camp menu** stands beside the amount in the Chinese version too.
 
 ## [0.1.23-chs.1] - 2026-12-30
 

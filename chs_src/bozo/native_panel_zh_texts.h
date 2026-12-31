@@ -147,6 +147,9 @@ inline constexpr PanelZhText kPanelZh[]={
     {"Smooth stone and wooden floors, and some waters, mirror what stands on them. Not on the PS2. Only on the floors and "
      "waters chosen for it so far.",
      "光滑的石地面、木地板和部分水面会映出上面的人物和景物。PS2 上没有这个效果；目前只对已选定的地面和水面生效。"},
+    {"Near Cloud Shadows","近处云影"},{"Off (PS2)","关（PS2 原样）"},{"Faint","淡"},{"Medium","中等"},
+    {"Cloud shadows also pass over the ground and buildings near you. The PS2 shows them on the far hills only.",
+     "云的影子也会掠过你附近的地面和建筑。PS2 原版只在远处山坡上显示。"},
     {"Stick Dead Zone","摇杆死区"},{"Game (25%)","游戏默认（25%）"},
     {"How far a stick moves before it counts. Game ignores the first quarter, as on the PS2; less answers sooner (Off: a "
      "drifting stick moves the camera).",

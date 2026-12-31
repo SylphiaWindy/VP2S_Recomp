@@ -7,8 +7,9 @@
 #include <cstdlib>
 namespace vp2s {
 namespace {
-constexpr float kTouch=4.f,kPoint=8.f;
+constexpr float kTouch=4.f,kPoint=8.f,kLine=16.f;
 bool overlap(const UiBox &a,const UiBox &b){return a.x0<=b.x1+kTouch && b.x0<=a.x1+kTouch && a.y0<=b.y1+kTouch && b.y0<=a.y1+kTouch;}
+bool inside(const UiBox &a,const UiBox &b){return a.x0>=b.x0-kTouch && a.x1<=b.x1+kTouch && a.y0>=b.y0-kTouch && a.y1<=b.y1+kTouch;}
 float area(const UiBox &a,const UiBox &b){
     return std::max(0.f,std::min(a.x1,b.x1)-std::max(a.x0,b.x0)+1)*std::max(0.f,std::min(a.y1,b.y1)-std::max(a.y0,b.y0)+1);}
 }
@@ -79,7 +80,9 @@ std::vector<UiPlace> UiAnchors::shifts(const std::vector<UiBox> &input,float gam
         // is drawn over a panel from 13 to 562 that stays; taking the panel's place, it slid and rested at the 4:3 edge.
         const float cx=(c.x0+c.x1)/2,cy=(c.y0+c.y1)/2;
         const bool stays=!atPoint && std::any_of(middle.begin(),middle.end(),[&](const UiBox &m){return cy>=m.y0 && cy<=m.y1;});
-        if(stays)placed=true;
+        const bool menu=std::any_of(menus.begin(),menus.end(),[&](const UiBox &m){return inside(c,m);}) ||
+                        std::any_of(menusBefore.begin(),menusBefore.end(),[&](const UiBox &m){return inside(c,m);});
+        if(stays || menu)placed=true;
         else if(!atPoint)for(const auto &[box,s]:current)if(overlap(c,box) && cx>=box.x0-kTouch && cx<=box.x1+kTouch && cy>=box.y0-kTouch && cy<=box.y1+kTouch &&
                                             c.x0>=box.x0-kTouch && c.x1<=box.x1+kTouch){
             const float a=area(c,box);if(!placed || a>best){best=a;shift=s;placed=true;}}
@@ -89,14 +92,31 @@ std::vector<UiPlace> UiAnchors::shifts(const std::vector<UiBox> &input,float gam
         if(!placed){const float x0=c.x0-origin,x1=c.x1-origin,mid=(x0+x1)/2;
             if(inPanel[r] && x0<gameWidth*0.12f)shift=-gain;
             else if(x1-x0>gameWidth*0.6f){}   // a cluster across most of the frame (a dialog, a menu's body) stays
-            else if(x0<gameWidth*0.12f && mid<gameWidth*0.4f)shift=-gain;else if(x1>gameWidth*0.88f && mid>gameWidth*0.6f)shift=gain;}
-        current.push_back({c,shift});
+            else if(x0<gameWidth*0.12f && mid<gameWidth*0.4f)shift=-gain;else if(x1>gameWidth*0.88f && mid>gameWidth*0.6f)shift=gain;
+            // The two parts of a line keep together when the other one stays in the middle (the battle's Pause: four buttons,
+            // then what they do; L1, then "Adjust camera", which ends near the right side).
+            if(shift!=0 && !shown.empty())for(size_t q=0;q<boxes.size();++q)if(q!=r && root(q)==q && !cluster[q].empty()){const auto &t=cluster[q];
+                const float gap=shift<0?t.x0-c.x1:c.x0-t.x1;const bool rests=shift<0?t.x0-origin>=gameWidth*0.12f:t.x1-origin<=gameWidth*0.88f;
+                if(gap>0 && gap<=kLine && rests && std::fabs((t.y0+t.y1)/2-cy)<=kTouch && t.y1-t.y0<=32 && c.y1-c.y0<=32){shift=0;break;}}}
+        if(!menu)current.push_back({c,shift});
         static const bool trace=VP2S_ENV("VP2S_WS_TRACE")!=nullptr;
         if(trace)for(const auto &p:panels)std::fprintf(stderr,"[ws:ui] panel %.0f,%.0f..%.0f,%.0f of %zu pieces\n",p.x0-origin,p.y0-(2048.f-224),p.x1-origin,p.y1-(2048.f-224),boxes.size());
         if(trace)std::fprintf(stderr,"[ws:ui] cluster %.0f,%.0f..%.0f,%.0f placed=%d shift=%.0f\n",c.x0-origin,c.y0-(2048.f-224),c.x1-origin,c.y1-(2048.f-224),int(placed),shift);
         for(size_t i=0;i<boxes.size();++i)if(!boxes[i].empty() && root(i)==r)out[i].dx=shift;
     }
     return out;
+}
+UiPlace UiAnchors::pointerPlace(const UiBox &pointer,float gameWidth,float displayWidth){
+    if(pointer.empty() || displayWidth-gameWidth<=1)return {};
+    // The tip is the picture's lower right corner. Of the windows around it, the one that starts last is pointed at:
+    // the pointer stands at the left end of a row. The pointer is a layer of its own and may be drawn before the window,
+    // so the frame before counts too.
+    const float x=pointer.x1-kTouch,y=pointer.y1-kTouch;const std::pair<UiBox,float> *best=nullptr;
+    for(const auto *list:{&current,&previous}){for(const auto &c:*list){const auto &b=c.first;
+            if(x>=b.x0-kPoint && x<=b.x1 && y>=b.y0-kTouch && y<=b.y1+kTouch && (!best || b.x0>best->first.x0))best=&c;}
+        if(best && list==&current && best->first.x0>=pointer.x0)break;}   // a window starting under the pointer: no other can be meant
+    UiPlace place;if(best)place.dx=best->second;else place=shifts({pointer},gameWidth,displayWidth).front();
+    return place;
 }
 UiBox uiBox(const bozo::render::Vertex *vertices,size_t count,UiBox box){
     for(size_t i=0;i<count;++i)box.add(vertices[i].x,vertices[i].y);

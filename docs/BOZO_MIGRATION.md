@@ -1839,8 +1839,26 @@ Map 142 (a forest at night, in the rain) runs mod037 particle classes. Each is n
     blob. Clamped, every pixel took the edge texel and nothing showed.
 - **Now:** a third batch after pass 1, ordered with the 16/22/50 pass by the routines' order. It uses the projected
   S/Q, T/Q, the lit alpha (r36.w times lighting's alpha factor, clamped as pass 1), and the projector's texture
-  (CSA, TCC, TFX from r41), repeating, FGE from its PRIM, and no depth write.
-- **Assumption:** the CLAMP register this pass draws with is not in these rows; repeat is read from the UV spans.
+  (CSA, TCC, TFX from r41), the object's CLAMP_1, FGE from its PRIM, and no depth write.
+- **CLAMP_1 (2026-12-31; this pass repeated before):** the packet builder (vtable +fc: 23a950, and 2b6640 for one class)
+  writes it once per object ahead of its meshes, so every pass samples with it. +7c6 = 2, or +7c6 = 0 with +7c7 bit 5 and
+  model +54 bit 0 clear: 0xffffffff0 (repeat). Else 0xffffffff5 (clamp); with the model's bit, 23a950 writes a region
+  clamp to the screen's size (205980), 2b6640 the plain clamp. `modelWrap` has the rule.
+  - Map 99 (cloud shadows, ALPHA 0x44 towards the texture's brown): all 1975 such draws in the PCSX2 register dump
+    clamp. Repeated, the shadow covered the near walls and grass, which PCSX2 never shades.
+  - The texture's border (vp04/0x69, 256 x 128) has alpha 0 all round, so the clamp shows nothing past 0..1. A replacement
+    must keep it so: a texture pack's 1024 x 512 copy had border texels up to alpha 41 and darkened whole walls and grounds
+    by up to about 15%. That is for the pack to fix (its outer 4 texels cleared), not the port.
+  - The projector is a perspective one: over each round of about 1000 frames its divisor falls from about 4000 to 900, so the
+    picture shrinks to under a quarter and moves by more than its width a second. Seen once on a far hill that is fine;
+    repeated near the camera it turned into dense stripes.
+  - Near Cloud Shadows (the player's option, `nearCloudShadows`, off by default; vp04/0x69 only) therefore draws a batch of its
+    own: a cloud picture the port makes (`nearCloudTexture`; vp04's is thin wisps, like smoke this near) over the world's x / z
+    at one size (1800 x 1800 units; sheared by height, or walls would stretch it into streaks), drifting 70 units a second, its alpha a share
+    of the far shadow's by which way the surface faces (ground 0.5 / 0.8, walls 0.35 / 0.55, none facing
+    down). See-through surfaces that write no depth (the light
+    shafts in the ruins' inner room) get none. It leaves the frame's alpha alone: the characters' shadows test it.
+  - Not ported: the screen region for a texture other than the feedback picture (it keeps repeating).
 - **Refused:** an ALPHA with a reserved field, a PRIM not textured and blended or of another type than row 13's,
   other tag bits, mask bits besides Z/S z, no manager entry for the TEX0, and the feedback picture.
 
@@ -5943,6 +5961,11 @@ corner outside into ADC on that triangle) and the 4-corner strip are the same.
   cos(ay) z. The program's row for z in y is vf00.y = 0, so y has no z term.
 - ax/ay add VU row 37 (header +260/+264): the camera angles when emitter +afb /
   +afc is set. That part is not ported; either flag refuses.
+
+**Fog variants of images 6 and 9 (2026-12-31).** Row 15.w (+32c) selects them (image 6 0e50.., image 9 0f38..): the same
+quads as XYZF2, F = clamp(row68.z + row68.w Q, 0, 255), floored. Image 6 takes Q from the first corner for all four, image 9
+from each corner. The GS fogs only with the tag's FGE. Map 99's drifting cloud (vp04/0x70, F 92..94, FOGCOL 114 grey) was
+drawn without it and showed its texture's teal.
 
 The producer admits mode 6 (same chunk path). The forest emitter class also
 needed:
