@@ -57,6 +57,11 @@ struct NativeModelSubmission {
     // first batch); the host draws them after the deferred models, as they were queued.
     bool destinationAlpha=false;
 };
+// Not as on the PS2: most maps flatten a character's shadow onto a plane 10 units below the ground at its feet, the golden forest (360,
+// 364) onto one 500 lower. The low light there throws it so far that the program's guard drops the whole shadow, or
+// pieces of it lie under water. This takes the 500 off (ground: rows 5..8, row-major; light: the world's), so that the shadow lies on
+// the stone disc and ends at its edge. False: the plane is not such a deep one.
+bool raiseShadowGround(std::array<float,16> &ground,const std::array<float,3> &light,float originY);
 // The VU1 shadow program 0x6f0 per strip triangle of the set-up vertices
 // (object space): odd triangles swap their first two vertices; a triangle
 // facing away from the light (dot(light, (b-a)x(c-a)) < 0, light in object
@@ -64,7 +69,10 @@ struct NativeModelSubmission {
 // position and the direction is a - light) is skipped; a kept one becomes the 10-vertex strip
 // a b c c' a a' b b' c' a', c' its copy through the flattened matrix. Each
 // strip triangle goes to `increment` or `decrement` by its screen winding;
-// a triangle with a vertex at w <= 0 or zero area is not drawn. top and flat
+// a triangle with a vertex at w <= 0 or zero area is not drawn. With the guard
+// matrices (rows 85..88 and 1..4: guard x the vertex's, and its flattened copy's, column-major too) a
+// triangle with a vertex outside the guard is not drawn either (CLIPW, FCAND 0x3fffff: three
+// judgements and the x and y of the one before them). top and flat
 // are column-major (m[4*c+r]) object-to-GS-screen matrices.
 // The shadow pass of one submission, as draws with the identity matrix over a
 // width x height target centred on 2048: the stencil cleared by the first
@@ -111,7 +119,8 @@ void nativeEmbossStrips(std::vector<std::array<int32_t,2>> &uv,const std::vector
 std::optional<NativeSecondPass> nativeSecondPass(const NativeMaterialRows &rows);
 void nativeShadowPrisms(const std::vector<std::array<float,3>> &positions,const std::vector<uint16_t> &strips,const std::array<float,3> &light,
                         const std::array<float,16> &top,const std::array<float,16> &flat,
-                        std::vector<bozo::render::Vertex> &increment,std::vector<bozo::render::Vertex> &decrement,bool point=false);
+                        std::vector<bozo::render::Vertex> &increment,std::vector<bozo::render::Vertex> &decrement,bool point=false,
+                        const std::array<float,16> *topGuard=nullptr,const std::array<float,16> *flatGuard=nullptr);
 // Thirty pieces that come off five of the game's enemies (the forearm of the Palace of the Venerated Dragon's giant, ...)
 // name pictures no file of the disc has. The lookup leaves their slots as they were, so the PS2 draws them with the picture
 // used last (a wall of the room); here it stopped the game (issue 34). Their texture coordinates are those of the enemy's own

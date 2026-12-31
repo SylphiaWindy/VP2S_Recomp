@@ -6720,6 +6720,14 @@ matrices and face counts.
 ### Alicia's hair: shadow volumes drawn as colour; effect rotations and particles (2026-11-16)
 
 **Hair (user report).** In the field, Alicia's hair was near-black from the
+**The guard** (2026-12-31, user report on map 364). The program judges all ten strip vertices with CLIPW (the caster's by rows 85..88,
+the flattened copies by rows 1..4) and FCAND 0x3fffff: a face with a vertex outside, or one behind a vertex outside in x or y, keeps
+its ADC and is not drawn. The port dropped only w <= 0. On 364 the ground plane is 500 units below the feet (as on PCSX2), the low
+light throws the copies far past the picture (y 57564), and pieces of a shadow lay on the stone disc and on its foot under water;
+PCSX2 shows none. `nativeShadowPrisms` now takes both guard matrices. 14 other maps and a battle on 468 are unchanged.
+**Not as on the PS2** (the user's wish): with no shadow at all the disc looked odd. Most maps put the ground plane 10 below the
+ground at the character's feet, 360 and 364 510 below. `raiseShadowGround` takes those 500 off, so the shadow lies on the disc and ends at its edge.
+
 front. PCSX2 (slot 1 Logun state, Waiting Area) shows it light blonde.
 - `VP2S_BOZO_TRACE_MODELS_AT=<frame>` (diagnostic, new) prints every model
   batch of one frame: object, mesh, texture key and palette part, mean texel

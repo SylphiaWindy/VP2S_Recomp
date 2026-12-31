@@ -440,6 +440,24 @@ int main(int argc,char **argv){try{
          const auto j=vp2s::nativeShells(14,{0,1,f(scale),seed,0,0,0,0},{v});
          const auto expect=[&](float uv,uint32_t r){return float(std::trunc((double(int32_t(std::trunc(double(uv)*4096)))/4096+(std::bit_cast<float>(r)-1.5f)*scale)*4096))/4096;};
          check(j.size()==1 && j[0][0].uv[0]==expect(0.5f,r1) && j[0][0].uv[1]==expect(0.25f,r2) && j[0][0].uv[0]!=0.5f);++shadowCases;}
+        // The guard (rows 85..88, 1..4): a face with a vertex outside it is not drawn, the others are.
+        {std::vector<V> all,allDec,inc,dec;vp2s::nativeShadowPrisms(quad,strip,{0,0,1},top,flat,all,allDec);
+            std::array<float,16> wide{};for(int i=0;i<3;++i)wide[5*i]=.01f;wide[15]=1;auto flatWide=wide;
+            vp2s::nativeShadowPrisms(quad,strip,{0,0,1},top,flat,inc,dec,false,&wide,&flatWide);check(inc.size()==all.size() && dec.size()==allDec.size());
+            // The flattened copies outside: only faces of the triangle itself could stay, and a prism has just one such face.
+            flatWide[12]=5;inc.clear();dec.clear();vp2s::nativeShadowPrisms(quad,strip,{0,0,1},top,flat,inc,dec,false,&wide,&flatWide);
+            check(inc.size()+dec.size()>=3 && inc.size()+dec.size()<=6);
+            for(const auto *list:{&inc,&dec})for(const auto &v:*list)check(v.y>=4);
+            // The triangles outside: the copies' strip has no face of three copies but the last, which a vertex of the triangle precedes.
+            auto out=wide;out[12]=5;flatWide=wide;inc.clear();dec.clear();vp2s::nativeShadowPrisms(quad,strip,{0,0,1},top,flat,inc,dec,false,&out,&flatWide);
+            check(inc.empty() && dec.empty());shadowCases+=3;}
+        // The golden forest's plane 510 below the position comes up by 500 along the light; planes of other maps stay.
+        {std::array<float,16> g{1,0,0,7, 0,0,0,-759, 0,1.595f,1,3086, 0,0,0,1};const auto deep=g;
+            check(vp2s::raiseShadowGround(g,{0,.5f,-.8f},-1354) && g[7]==-1259 && g[3]==7 && std::fabs(g[11]-(3086+800))<.01f);
+            for(int i=0;i<16;++i)if(i!=3 && i!=7 && i!=11)check(g[i]==deep[i]);
+            auto near=deep;near[7]=-1259;auto kept=near;check(!vp2s::raiseShadowGround(near,{0,.5f,-.8f},-1354) && near==kept);
+            auto point=deep;point[5]=10;kept=point;check(!vp2s::raiseShadowGround(point,{0,.5f,-.8f},-1354) && point==kept);
+            auto up=deep;check(!vp2s::raiseShadowGround(up,{0,-.5f,-.8f},-1354) && up==deep);++shadowCases;}
         // A vertex at w <= 0 drops its triangle; strips that do not cover the vertices reject.
         {auto behind=top;behind[15]=-1;std::vector<V> inc,dec;vp2s::nativeShadowPrisms(quad,strip,{0,0,1},behind,flat,inc,dec);check(inc.empty() && dec.empty());
             bool bad=false;try{vp2s::nativeShadowPrisms(quad,std::vector<uint16_t>{3},{0,0,1},top,flat,inc,dec);}catch(const std::runtime_error &){bad=true;}check(bad);shadowCases+=2;}

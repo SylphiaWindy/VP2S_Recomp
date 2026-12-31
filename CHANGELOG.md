@@ -9,6 +9,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **A state loaded while a movie plays** (every disc), such as the opening one after the title: the movie's last picture
   stayed behind the game and showed through the light, the walls and the ground until the next movie, and no state
   could be saved ("a movie is playing").
+- **Pieces of a character's shadow under the ground** (every disc), such as on the stone discs in the golden forest's pools:
+  the PS2 leaves out shadow faces that reach far past the picture; the port drew them.
+  There the characters now cast a long shadow on the disc itself, which the PS2 does not show.
 - **No input after loading a state** (every disc), now and then: a state loaded at the moment a controller sample was on its
   way left the game without input, in every state loaded after it too, until it was started again.
 

@@ -115,6 +115,7 @@ template<class T>__attribute__((always_inline)) inline T value(Runtime *rt,uint3
     T v;std::memcpy(&v,rt->memory.ram()+at,sizeof(T));return v;
 }
 using Mat=std::array<float,16>; // Row-major game matrices.
+Mat transposed(const Mat &m){Mat out;for(unsigned r=0;r<4;++r)for(unsigned c=0;c<4;++c)out[4*c+r]=m[4*r+c];return out;}
 Mat product(const Mat &a,const Mat &b){Mat out{};for(unsigned r=0;r<4;++r)for(unsigned c=0;c<4;++c)
     for(unsigned k=0;k<4;++k)out[4*r+c]+=a[4*r+k]*b[4*k+c];return out;}
 std::array<float,4> apply(const Mat &m,const std::array<float,4> &p){std::array<float,4> out{};
@@ -384,9 +385,16 @@ bool composedBy(Runtime *rt,uint32_t owner,uint32_t object){
     }
     return false;
 }
+bool raiseShadowGround(std::array<float,16> &ground,const std::array<float,3> &light,float originY){
+    // Its y row must be a level plane (a point light's is not); y grows downward.
+    if(ground[4]!=0 || ground[5]!=0 || ground[6]!=0 || !(light[1]>0) || !(ground[7]-originY>300))return false;
+    constexpr float raise=-500;
+    ground[3]+=raise*light[0]/light[1];ground[7]+=raise;ground[11]+=raise*light[2]/light[1];return true;
+}
 void nativeShadowPrisms(const std::vector<std::array<float,3>> &positions,const std::vector<uint16_t> &strips,const std::array<float,3> &light,
                         const std::array<float,16> &top,const std::array<float,16> &flat,
-                        std::vector<bozo::render::Vertex> &increment,std::vector<bozo::render::Vertex> &decrement,bool point){
+                        std::vector<bozo::render::Vertex> &increment,std::vector<bozo::render::Vertex> &decrement,bool point,
+                        const std::array<float,16> *topGuard,const std::array<float,16> *flatGuard){
     size_t total=0;for(auto length:strips)total+=length;
     if(total!=positions.size())throw std::runtime_error("native shadow strips differ from its vertices");
     using P=std::array<float,3>;
@@ -395,6 +403,10 @@ void nativeShadowPrisms(const std::vector<std::array<float,3>> &positions,const 
         float c[4];for(unsigned r=0;r<4;++r)c[r]=m[r]*p[0]+m[4+r]*p[1]+m[8+r]*p[2]+m[12+r];
         if(!(c[3]>0) || !std::isfinite(c[0]/c[3]) || !std::isfinite(c[1]/c[3]) || !std::isfinite(c[2]/c[3]))return false;
         s={c[0]/c[3],c[1]/c[3],c[2]/c[3]};return true;};
+    // CLIPW's six flags (+x -x +y -y +z -z).
+    const auto judge=[](const std::array<float,16> &m,const P &p){float c[4];for(unsigned r=0;r<4;++r)c[r]=m[r]*p[0]+m[4+r]*p[1]+m[8+r]*p[2]+m[12+r];
+        const float w=std::fabs(c[3]);uint8_t code=0;for(unsigned r=0;r<3;++r)code|=uint8_t((c[r]>w?1u:0u)<<(2*r) | (c[r]<-w?2u:0u)<<(2*r));return code;};
+    const bool guarded=topGuard && flatGuard;uint8_t before=0;   // the last judgement of the prism before
     size_t first=0;
     for(auto length:strips){
         for(unsigned k=2;k<length;++k){
@@ -405,9 +417,15 @@ void nativeShadowPrisms(const std::vector<std::array<float,3>> &positions,const 
             // triangle; any of its vertices gives the same sign.
             const P d=point?sub(a,light):light;
             if(d[0]*n[0]+d[1]*n[1]+d[2]*n[2]<0)continue;
-            P s[6];if(!project(top,a,s[0]) || !project(top,b,s[1]) || !project(top,c,s[2]) || !project(flat,a,s[3]) || !project(flat,b,s[4]) || !project(flat,c,s[5]))continue;
+            P s[6];const P *const from[3]={&a,&b,&c};bool ahead[6];uint8_t code[6]={};
+            for(unsigned i=0;i<6;++i){ahead[i]=project(i<3?top:flat,*from[i%3],s[i]);if(guarded)code[i]=judge(i<3?*topGuard:*flatGuard,*from[i%3]);}
+            if(!guarded && !(ahead[0] && ahead[1] && ahead[2] && ahead[3] && ahead[4] && ahead[5]))continue;
             const unsigned order[10]={0,1,2,5,0,3,1,4,5,3};   // a b c c' a a' b b' c' a'
+            const uint8_t previous=before;before=code[3];
             for(unsigned i=0;i<8;++i){
+                // Dropped by the guard: a low sun throws the flattened copy far past the picture (the golden forest's pools).
+                if(code[order[i]] || code[order[i+1]] || code[order[i+2]] || ((i?code[order[i-1]]:previous)&15))continue;
+                if(!(ahead[order[i]] && ahead[order[i+1]] && ahead[order[i+2]]))continue;
                 const P &p0=s[order[i]],&p1=s[order[i+1]],&p2=s[order[i+2]];
                 float area=(p1[0]-p0[0])*(p2[1]-p0[1])-(p1[1]-p0[1])*(p2[0]-p0[0]);if(i&1)area=-area;
                 if(area==0)continue;
@@ -725,7 +743,7 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
     // object-to-world matrix flattened along the light onto the ground. The VU
     // set-up projects it as it does the world matrix: P^T V F (checked against
     // 23 recorded shadow runs, relative error < 1e-7).
-    std::array<float,3> shadowLight{};Mat shadowFlat{};bool shadowPoint=false;
+    std::array<float,3> shadowLight{};Mat shadowFlat{},shadowGuard{};bool shadowPoint=false;
     if(shadowClass){
         // A point or spot light (2b82f0: the light's +2c8 & 3 set): mem[14].w = 1, its world position (w 1) in
         // mem[20] and the flattening from 2148a0 (a projection through that point) in mem[5..8]. The object set-up
@@ -735,10 +753,12 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         if(shadowPoint){const auto p=row(20);if(p[3]!=1)throw std::runtime_error("native point-light shadow position without w 1");shadowLight=rigidInverse(p);}
         else{const auto l=row(37);for(unsigned c=0;c<3;++c)shadowLight[c]=rotation[0][c]*l[0]+rotation[1][c]*l[1]+rotation[2][c]*l[2];}
         Mat ground{};for(unsigned r=0;r<4;++r){const auto line=row(5+r);for(unsigned c=0;c<4;++c)ground[4*r+c]=line[c];}
+        if(!shadowPoint){const auto l=row(37);raiseShadowGround(ground,{l[0],l[1],l[2]},world[7]);}
         const auto flat=product(camera->screen,product(camera->view,ground));
         for(unsigned c=0;c<4;++c){shadowFlat[4*c]=flat[c]*target->width/width+(1-target->width/width)*2048.f*flat[12+c];
             shadowFlat[4*c+1]=flat[4+c]*target->height/height+(1-target->height/height)*2048.f*flat[12+c];
             shadowFlat[4*c+2]=flat[8+c];shadowFlat[4*c+3]=flat[12+c];}
+        shadowGuard=transposed(product(camera->guard,product(camera->view,ground)));   // rows 1..4
     }
     // This optional working-copy probe inherited a legacy heuristic. The slot
     // also holds ordinary record data, so qualify a complete RAM header before
@@ -1424,7 +1444,8 @@ NativeModelSubmission NativeModels::capture(Runtime *rt,NativeAssets &assets,Nat
         }
         if(shadowClass){
             std::vector<std::array<float,3>> positions(vertices.size());for(size_t k=0;k<vertices.size();++k)positions[k]={vertices[k].x,vertices[k].y,vertices[k].z};
-            nativeShadowPrisms(positions,m.strips,shadowLight,matrix,shadowFlat,o.shadowIncrement,o.shadowDecrement,shadowPoint);return;}
+            const Mat topGuard=transposed(guard);
+            nativeShadowPrisms(positions,m.strips,shadowLight,matrix,shadowFlat,o.shadowIncrement,o.shadowDecrement,shadowPoint,&topGuard,&shadowGuard);return;}
         const bool cull=(block?word(block+0x90)==0:bool(material[5])) && !byte(object+0x210);size_t first=0;unsigned guarded=0,culled=0;
         // The guard volume (rows 85..88). Builder 23a950 picks the VU1 program set from object +66 and model +3f (with
         // +517 / model +57 choosing among equivalent builds): +66 with +3f (sets 1, c, f) runs the polygon clipper
