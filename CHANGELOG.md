@@ -6,6 +6,16 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Flat orange triangles on the floor and walls around glowing orbs in some battles (#32): the orbs' light
+  was drawn as solid colour over the stone.
+- The game stopped with "unported native UI text class 15a8f0" when a read from the disc image took longer than five
+  seconds (#32): it shows its "Reading disc." sign then, which was not drawn. It is now, and the game goes on.
+- Battles could stop with "procedural mesh has no screen feedback texture" (#30): a shimmer that bends the picture behind it
+  was drawn before the first copy of that picture existed.
+- Battles: party members appeared and disappeared at once when you take control of the leader; they fade, as on the PS2.
+- The same fault in cutscenes and on the field: characters who should fade stayed solid, helmet feathers were missing, light
+  covered the trees in front of it, a palace wall in shadow was lit, and snowy trees hid the branches behind them.
+- Battles in a meadow: the grass has soft edges, as on the PS2.
 - German and Spanish text: "Skip this sequence?", the pause screen's controls and chapter, and other prompts were still in
   English. A few more places now follow the text language in French, German, Italian and Spanish, among them the opening of
   chapter 4.
