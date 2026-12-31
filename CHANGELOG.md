@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- German and Spanish text: "Skip this sequence?", the pause screen's controls and chapter, and other prompts were still in
+  English. A few more places now follow the text language in French, German, Italian and Spanish, among them the opening of
+  chapter 4.
+- Japanese text: battles stopped the game while loading, and so did three scenes later in the story.
+
 ## [0.1.24] - 2026-12-31
 
 ### Added
