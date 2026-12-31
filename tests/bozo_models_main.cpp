@@ -135,6 +135,13 @@ int main(int argc,char **argv){try{
                 else check(v.u==float(k&1)+.125f && v.v==float(k>>1)+.25f);
                 check(v.rgba==((seed<<24)|0x402010));}
             check(!std::memcmp(before.data(),rt.memory.flat(),before.size()));
+            // A working copy with a corner at no number (issue 32): its triangles are lost, as at the VU's guard, the other
+            // stays; a normal that is none still draws.
+            if(morph){const uint32_t at=0x1d0060+0xc0;
+                for(const uint32_t bad:{0x7fc00000u,0xff800000u,0x7f7fffffu}){
+                    const auto saved=*reinterpret_cast<uint32_t *>(rt.memory.hostPointer(at,4));put(rt,at,bad);
+                    const auto lost=models.capture(&rt,assets,textures,scene,object);
+                    check(lost.batches.size()==1 && lost.batches[0].vertices.size()==3 && std::fabs(lost.batches[0].vertices[0].x-batch.vertices[3].x)<1e-6f);put(rt,at,saved);}}
             put(rt,object+0x30c,0.f);check(batch.vertices[0].rgba==((seed<<24)|0x402010)); // immutable captured data
             // Light table A (mem[14].w = +31c) alone keeps the factor; its point (B, +314)
             // and spot (C, +318) tables reject in this fixture's mode 2 (mode 3 below).

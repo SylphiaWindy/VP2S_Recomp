@@ -67,6 +67,11 @@ uint32_t word(Runtime *rt,uint32_t at){
 void put(Runtime *rt,uint32_t at,uint32_t v){if(auto *p=rt->memory.hostPointer(at,4))std::memcpy(p,&v,4);}
 void putHalf(Runtime *rt,uint32_t at,uint16_t v){if(auto *p=rt->memory.hostPointer(at,2))std::memcpy(p,&v,2);}
 void putByte(Runtime *rt,uint32_t at,uint8_t v){if(auto *p=rt->memory.hostPointer(at,1))*p=v;}
+// Whether this run's text is a European disc's (issue #46: with the Portuguese fan translation the menus list plain names).
+bool europeanFont(){
+    const std::string code=runningTextLanguage();
+    return code=="fr" || code=="de" || code=="it" || code=="es";
+}
 // UTF-8 text in the slot, for the port's font (native_port_text.h), in Chinese when the port's words are.
 uint32_t text(Runtime *rt,unsigned slot,std::string_view s){
     const uint32_t at=kText+0x40*slot;putPortText(rt,at,portWords(s));return at;
@@ -152,7 +157,7 @@ const char *tr(const char *english){
 }
 // A language's name as the menus list it: its own name with a European disc's font, else in English.
 std::string languageName(const LanguageDisc &d){
-    if(runningTextLanguage()=="en")return d.code=="pt"?"Portuguese":d.name;   // the USA font has no accents
+    if(!europeanFont())return d.code=="pt"?"Portuguese":d.name;
     return d.code=="fr"?"Français":d.code=="de"?"Deutsch":d.code=="it"?"Italiano":d.code=="es"?"Español":d.name;
 }
 

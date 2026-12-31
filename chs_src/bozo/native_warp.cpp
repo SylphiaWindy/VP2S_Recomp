@@ -6,6 +6,7 @@
 #include "bozo/runtime_api.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <climits>
 #include <cstdlib>
 #include <cstdio>
@@ -23,6 +24,7 @@ namespace {
 std::mutex requests;   // the F2 panel arms from the window's thread; the game's thread takes the request
 std::optional<WarpRequest> pending;
 std::optional<BattleRequest> battlePending;
+std::atomic<bool> battleHeld{false};   // holdBattleForSession
 bool nativeBattleFromCommandLine=false;   // --battle with --load-state: the state (saved without one) keeps it armed
 std::optional<int32_t> zonePending;
 std::optional<std::array<float,3>> movePending;
@@ -54,6 +56,7 @@ static bool refusedOnline(const char *what){
 void armNativeBattle(const BattleRequest &request);
 void armCommandLineBattle(const BattleRequest &request){armNativeBattle(request);nativeBattleFromCommandLine=true;}
 void armNativeBattle(const BattleRequest &request){if(refusedOnline("battle"))return;std::lock_guard lock(requests);battlePending=request;}
+void holdBattleForSession(bool hold){battleHeld.store(hold);}
 bool nativeBattlePending(){std::lock_guard lock(requests);return battlePending.has_value();}
 void serializeNativeBattle(bozo::state::Archive &a){
     std::lock_guard lock(requests);
@@ -239,7 +242,7 @@ std::optional<bool> nativeWarpInstruction(R5900Context *c,Runtime *rt,uint32_t p
             return false; // The compiled fetch and op handlers run the injected words as the game's own script.
         }
     }
-    if(battlePending){
+    if(battlePending && !(battleHeld.load() && !onlineSession())){
         const uint32_t object=c->r[16].uw[0],at=c->r[5].uw[0];
         auto *snippet=rt->memory.hostPointer(kSnippet,40);auto *fields=rt->memory.hostPointer(object,0x608);
         if(!snippet || !fields)throw std::runtime_error("native battle outside owned RAM");

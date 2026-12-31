@@ -214,8 +214,9 @@ public:
     // 0x80, colour 0, on the frame's depth. The spell-cast trail (below) uses no part of it, so both run in one frame.
     static constexpr uint8_t kFilterAlpha=13;
     uint64_t filterFrame=~0ull,filterAlphaFrame=~0ull;
-    // Equality, not "up to": a save state takes the frame count back, and a filter of the later frames is then no longer running.
-    bool filterRunning(){return filterFrame!=~0ull && (native.framesEnded()==filterFrame || native.framesEnded()==filterFrame+1);}
+    // Up to 4 frames on: the game skips drawing some when it is late, and one drawn without the mirrored alpha was pale
+    // (issue 44, map 468). A save state takes the count back: a filter of later frames is then no longer running.
+    bool filterRunning(){return filterFrame!=~0ull && native.framesEnded()>=filterFrame && native.framesEnded()-filterFrame<=4;}
     // The least alpha of a texture's texels, kept as long as the texture lives.
     struct LeastAlpha {std::weak_ptr<const bozo::render::Texture> texture;uint32_t least=0;};
     std::unordered_map<const bozo::render::Texture *,LeastAlpha> leastAlphas;
@@ -2567,7 +2568,7 @@ int main(int argc,char **argv) {
         // The player's name (F2 > Online co-op, user 2026-12-16), shown to the others over their characters.
         if(!hiddenWindow && !bozo::app::userDirectory().empty()){const auto u8=(bozo::app::userDirectory()/"netplay_name.txt").u8string();netOptions.nameFile.assign(u8.begin(),u8.end());}
 #endif
-        netOptions.hold=net.hold;
+        netOptions.hold=net.hold;vp2s::holdBattleForSession(net.hold);
         // The port's own state the game depends on that lives outside EE RAM (the native jitter's seed and draws, the
         // procedural random stream, an armed debug battle, the session's settings): compared at every hash with EE RAM
         // (engine portDigest), so a difference shows at once, not when it first reaches the game (the seed's took 60

@@ -106,6 +106,12 @@ int main(){
             check(vp2s::uiShownBox(at(35,370,481,397),clip).empty(),"a row out of its scissor has no place");
             check(vp2s::uiPictureOnPlate(at(170,6,242,140),at(-4,6,512,146),wide),"a portrait on its plate keeps its shape");
             check(!vp2s::uiPictureOnPlate(at(-4,6,512,146),at(-4,6,512,146),wide),"the plate itself does not");}
+        // The Free Soul page (640 wide): the card, the list under its left, the equipment under its right side: one block.
+        {constexpr float wide=640,wideShown=wide*scale;const auto at=[](float x0,float y0,float x1,float y1){vp2s::UiBox b;b.add(2048.f-320.f+x0,y0);b.add(2048.f-320.f+x1,y1);return b;};
+            vp2s::UiAnchors a;const auto card=a.shifts({at(152,37,632,194)},wide,wideShown),list=a.shifts({at(152,188,336,442)},wide,wideShown),worn=a.shifts({at(328,188,632,442)},wide,wideShown);
+            check(card[0].dx==0 && list[0].dx==0 && worn[0].dx==0,"the equipment stays under the character's card");
+            check(near(a.shifts({at(500,210,628,240)},wide,wideShown)[0].dx,0),"a line on it stays with it");
+            vp2s::UiAnchors b;check(near(b.shifts({at(328,188,632,442)},wide,wideShown)[0].dx,(wideShown-wide)/2),"the same window alone keeps the right side");}
         // 4:3: nothing moves.
         {vp2s::UiAnchors a;std::vector<vp2s::UiBox> b;for(int k=0;k<18;++k)b.push_back(box(32.f*k,0,32.f*(k+1),416));
             for(const auto &p:a.shifts(b,game,game))check(p.scale==1 && p.dx==0,"4:3 leaves the columns");}

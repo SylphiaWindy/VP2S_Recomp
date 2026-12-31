@@ -97,7 +97,11 @@ std::vector<UiPlace> UiAnchors::shifts(const std::vector<UiBox> &input,float gam
             // then what they do; L1, then "Adjust camera", which ends near the right side).
             if(shift!=0 && !shown.empty())for(size_t q=0;q<boxes.size();++q)if(q!=r && root(q)==q && !cluster[q].empty()){const auto &t=cluster[q];
                 const float gap=shift<0?t.x0-c.x1:c.x0-t.x1;const bool rests=shift<0?t.x0-origin>=gameWidth*0.12f:t.x1-origin<=gameWidth*0.88f;
-                if(gap>0 && gap<=kLine && rests && std::fabs((t.y0+t.y1)/2-cy)<=kTouch && t.y1-t.y0<=32 && c.y1-c.y0<=32){shift=0;break;}}}
+                if(gap>0 && gap<=kLine && rests && std::fabs((t.y0+t.y1)/2-cy)<=kTouch && t.y1-t.y0<=32 && c.y1-c.y0<=32){shift=0;break;}}
+            // A window under a wide one that stays, their right sides in line, is part of the same page (Free Soul: the
+            // equipment under the character's card). Alone at the right side, it left a gap to the list beside it.
+            if(shift>0)for(const auto &[box,s]:current)if(s==0 && box.x1-box.x0>gameWidth*0.6f && box.y1-box.y0>=96 && c.y1-c.y0>=96 &&
+                std::fabs(c.x1-box.x1)<=kTouch && c.x0>=box.x0-kTouch && c.y0>box.y0 && std::fabs(c.y0-box.y1)<=kLine){shift=0;break;}}
         if(!menu)current.push_back({c,shift});
         static const bool trace=VP2S_ENV("VP2S_WS_TRACE")!=nullptr;
         if(trace)for(const auto &p:panels)std::fprintf(stderr,"[ws:ui] panel %.0f,%.0f..%.0f,%.0f of %zu pieces\n",p.x0-origin,p.y0-(2048.f-224),p.x1-origin,p.y1-(2048.f-224),boxes.size());

@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Also upstream's 0.1.24 and what it made after it (BozoEngine 0.7.125), for every disc.
+
 ### Added
 - Floor Reflections (F2 > Game, off by default): smooth floors (marble, cut and carved stone, wooden floors indoors) mirror the characters and the room, and so do
   the water in the stone city, the golden forest's pools and a pond among reeds (map 323). Not on the PS2. In the field and in battle; earth, grass, carpets, rough stone and other waters stay as they are.
@@ -36,6 +38,18 @@ and versions follow [Semantic Versioning](https://semver.org/).
   no longer jumps as it comes in; on the Pause page the attack buttons, L1 and L2 stand beside their text; the words over a
   character ("Target", "Stun") stay there near the screen's side too.
 - **Widescreen: the money's unit at the foot of the camp menu** stands beside the amount in the Chinese version too.
+- **Widescreen: on the Free Soul page** the equipment stood apart from the rest of the page.
+- In the scene after the battle with Odin the game stopped with "unqualified native DOF block mode" when Alicia's ring falls
+  (#34): the blur there can be completely transparent for a moment. The same scenes also ran at about half speed.
+- The game stopped with "unported native destination alpha test" in a scene after a boss battle (#32).
+- The game stopped with "nonfinite native model input/result" (#32), in the Palace of the Venerated Dragon among others: a
+  moving part of a model, such as cloth, can fly infinitely far away for a moment. It is then not drawn, as on the console.
+- On a snowy field the trees and the distance flickered pale when the game skipped a picture, for example after a pause (#44).
+- The title screen starts on LOAD GAME when the memory card holds a save, as on the PS2.
+- Sound: after a stall or a loading, the sound no longer stays close to running dry (short cuts) for several seconds.
+- Game Rate above 60: the scenery no longer flickers between the game's own frames.
+- With a Portuguese fan translation, opening Language in the game's own Settings stopped the game with "native glyph
+  index/palette part outside converted font" (#46).
 
 ## [0.1.23-chs.1] - 2026-12-30
 

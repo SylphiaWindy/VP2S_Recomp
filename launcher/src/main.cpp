@@ -6,7 +6,8 @@
 // The release folder it expects (its own folder, or --release <dir>):
 //   VP2S Launcher.exe
 //   source\   the VP2S_Recomp code (tools\vp2s_build.py, external\BozoEngine\...)
-//   kit\      the build kit (kit\python\python.exe, the compiler...)
+//   kit\      the build kit (kit\python\python.exe, the compiler...); on Linux the libraries' sources only, the system's
+//             python3 and compiler doing the rest, unless the release came as an AppImage (kit\toolchain\)
 //   build\    vp2s_build's work folder (made here)
 //   game\     the game folder the build stages (made here): vp2s-bozo.exe, disc.iso, data\ (the converted data)
 // The player's settings: launcher.ini in the game's user folder (%APPDATA%\VP2S_BozoEngine, or PS2X_USER_DIR), next to
@@ -555,8 +556,7 @@ struct App
 #ifdef _WIN32
         p.python = plat::str(r / L"kit" / L"python" / L"python.exe");
 #else
-        // An AppImage (tools/make_appimage.py) brings its own; else the system's.
-        p.python = plat::str(r / L"kit" / L"toolchain" / L"bin" / L"python3");
+        p.python = plat::str(r / L"kit" / L"toolchain" / L"bin" / L"python3"); // the AppImage's kit has all the build needs
         if (!exists(p.python))
             p.python = plat::findProgram("python3");
 #endif
