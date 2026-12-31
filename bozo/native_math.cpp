@@ -6958,10 +6958,11 @@ bool nativeMarkerProjection(R5900Context *c,Runtime *rt,uint32_t pc){
     const bool rows=pc>=0x491f44 && pc<=0x491f50,unused=(pc>=0x491f90 && pc<=0x491f9c) || (pc>=0x491fa8 && pc<=0x491fb8);
     const bool projection=pc==0x492380 || pc==0x49238c || pc==0x492390 || pc==0x492398;
     if(!(rows || unused || projection) || (pc&3))return false;
-    // The code is checked at the first row load and at each point load; the
-    // sites in between follow them in straight-line code.
+    // The code is checked at each row load and each point load: rows left from an
+    // earlier mod010 battle say nothing about the module here now (on the CHS and
+    // JP discs mod028 has a SUB at the second row load's address). The other sites follow in straight-line code.
     auto &state=markerRows(rt);const unsigned k=(pc-0x491f44)/4;
-    if((pc==0x491f44 || pc==0x492380) && !overlayCode(rt,markerCodeLo,markerCodeHi,markerCode))return false;
+    if((rows || pc==0x492380) && !overlayCode(rt,markerCodeLo,markerCodeHi,markerCode))return false;
     if(rows && k && !(state.loaded&(1u<<(k-1))))return false;
     if(unused && ((state.loaded&15)!=15 || !overlayCode(rt,markerCodeLo,markerCodeHi,markerCode)))return false;   // rows left from mod010, another module here
     if((pc==0x49238c || pc==0x492390 || pc==0x492398) && !state.point)return false;

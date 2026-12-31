@@ -28,6 +28,8 @@ Also upstream's 0.1.24 and what it made after it (BozoEngine 0.7.125), for every
   repeated the shadow over the whole map, so dark red-brown patches moved over the walls and the grass nearby.
 - **Drifting clouds and other fogged sprites** (every disc) take on the distance's fog, as on the PS2: at the Serdberg
   Mountain Ruins a cloud passing in the sky looked greenish and grainy.
+- **The game could stop in battle** with "native marker projection rows escaped the camera" (Chinese and Japanese discs), when a
+  battle with one set of enemy code followed a battle with another: the port took an instruction of the second for one of the first.
 - **The game could stop during a Soul Crush** with "native particle kinds lack allocation provenance" (every disc). The
   game frees an effect's data when a Soul Crush starts and ends; when a particle was still drawn from it a moment later,
   the port stopped. It is drawn as on the PS2 now, and left out if the memory is already used for something else.

@@ -2758,6 +2758,8 @@ int main(int argc,char **argv){try{
             // Another overlay's code at these addresses: nothing is claimed.
             const uint32_t changed=0x491f40+4*(seed%280);put(changed,get(changed)^0x100);y=x;
             check(!vp2s::nativeMathInstruction(r.memory.flat(),&y,&r,0x491f44));
+            // Nor the later row loads, though the rows of the calls above are still kept.
+            for(uint32_t pc=0x491f48;pc<=0x491f50;pc+=4)check(!vp2s::nativeMathInstruction(r.memory.flat(),&y,&r,pc));
         }
         // A runtime that never loaded the rows (and has no mod010 code) claims no projection site.
         auto &o=old.runtime();std::memset(o.memory.flat(),0,bozo::kFlatBytes);R5900Context z{};

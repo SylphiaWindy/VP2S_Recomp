@@ -2762,6 +2762,14 @@ int main(int argc,char **argv){try{
             // Another overlay's code at these addresses: nothing is claimed.
             const uint32_t changed=0x496fc0+4*(seed%280);put(changed,get(changed)^0x100);y=x;
             check(!vp2s::nativeMathInstruction(r.memory.flat(),&y,&r,0x496fc4));
+            // mod028 there (a battle after a mod010 one): the rows left behind claim nothing, its
+            // SUB.xyz [v1] = [s0] - [s2] is served at the second row load's address.
+            const uint32_t solver[]={0xda010000,0xda420000,0x27a30190,0x4bc2086c,0xf8610000};
+            for(unsigned i=0;i<5;++i)put(0x496fbc+4*i,solver[i]);
+            const uint32_t from=0x1e8000,less=0x1e8040;for(unsigned k=0;k<4;++k){put(from+4*k,next(120,8));put(less+4*k,next(120,8));}
+            y.r[16].ud[0]=from;y.r[18].ud[0]=less;y.r[3].ud[0]=stack+0x190;
+            for(uint32_t pc:{0x496fbcu,0x496fc0u,0x496fc8u,0x496fccu})check(vp2s::nativeMathInstruction(r.memory.flat(),&y,&r,pc));
+            for(unsigned k=0;k<4;++k)check(get(stack+0x190+4*k)==(k<3?A(get(from+4*k),get(less+4*k)^0x80000000u):get(from+4*k)));
         }
         // A runtime that never loaded the rows (and has no mod010 code) claims no projection site.
         auto &o=old.runtime();std::memset(o.memory.flat(),0,bozo::kFlatBytes);R5900Context z{};
