@@ -2222,6 +2222,10 @@ int main(int argc,char **argv) {
         if(std::filesystem::is_regular_file(kept,error))options.iso=kept.string();
     }
     if(options.iso.empty()) {std::fprintf(stderr,"user-owned USA ISO required\n");return 2;}
+    // The game keeps its lists (sleeping threads' timers, files to read) between `di` and `ei`. Taking a timer or
+    // another thread in there broke the timer list: the disc thread was put behind a timer that had just gone and
+    // never woke, so a cutscene stood still and skipping it stayed black. VP2S_INTERRUPTS_TAKEN=1: as before.
+    options.holdInterruptsOff=!VP2S_ENV("VP2S_INTERRUPTS_TAKEN");
 #ifdef VP2S_BOZO_WINDOW
     if(windowed) {
         // Play: the game on the PC's clock, until the window closes (unless --frames).

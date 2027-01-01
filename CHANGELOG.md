@@ -6,6 +6,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- After a long session a cutscene could stand still for ever, and skipping it left a black screen (seen
+  after the wyvern in the Serdberg ruins). The game keeps a list of its sleeping threads; the port could let a timer in while
+  the list was being changed, and the thread that reads the disc was then never woken.
+- With a fan translation the game could stop some seconds after an area loads, on a still picture (#30). The game checks the
+  disc's program and stops itself on purpose when it was changed; that check no longer stops it.
+- Movies inside the story, such as the king's execution: the subtitles show with the picture (#32). None showed during the
+  movie, and they all ran after it over a black screen, in every language.
 - Widescreen: the "Skip" button during a Soul Crush stays on its plate as it slides in. It jumped off and back.
 - Widescreen: on the overall map (R2), how much of the map is explored stands beside its icon again, and the place's name is at
   the screen's left side. The map's panel no longer jumps to the middle as it opens and closes.
