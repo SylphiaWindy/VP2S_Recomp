@@ -190,15 +190,18 @@ public:
         // pass, vertex alpha 0x40 over a palette of alpha 0x80), so a layer adds half what alpha 1.0 would.
         bozo::render::Material material;material.textured=false;material.depthTest=false;material.depthWrite=false;
         material.blend=bozo::render::Material::Blend::Opaque;material.alphaBlend=false;material.fromFrame=1;
-        material.target=6;material.nearest=true;renderer.setTargetSize(6,uint16_t(target->width),uint16_t(target->height));draw(material,0x80808080);
+        material.target=6;material.nearest=true;material.targetWidth=uint16_t(target->width);material.targetHeight=uint16_t(target->height);draw(material,0x80808080);
         if(filterAlphaFrame==native.framesEnded()){
             auto alpha=material;alpha.source=kFilterAlpha;alpha.blend=bozo::render::Material::Blend::AlphaOnly;draw(alpha,0x80808080);}
         material.alphaBlend=true;material.blend=bozo::render::Material::Blend::Alpha;material.gsBlend=true;
         material.blendA=0;material.blendB=2;material.blendC=2;material.blendD=2;material.blendFix=0x80;   // Cs, alpha the source's
-        for(unsigned i=0;i<filter.levels;++i){const auto side=256u>>i;renderer.setTargetSize(uint8_t(i+1),side,side);
+        // Each draw carries its size: one kept per image (setTargetSize) is read when the picture is drawn, after the whole
+        // frame is recorded, so image 5's 16 x 16 also shrank the screen copy made there earlier in the same frame, or not,
+        // as the two threads fell: the glass bridge to Valhalla (maps 210, 211) flickered between blurred and clear (#32).
+        for(unsigned i=0;i<filter.levels;++i){material.targetWidth=material.targetHeight=uint16_t(256u>>i);
             material.source=i?uint8_t(i):6;material.target=uint8_t(i+1);material.nearest=false;draw(material,0x80808080);}
         // The layers: ALPHA 0x44, (Cs - Cd) x As / 128 + Cd, As = texel alpha x vertex alpha (TFX modulate, TCC 1).
-        material.target=0;material.alphaBlend=true;material.blend=bozo::render::Material::Blend::Alpha;
+        material.target=0;material.targetWidth=material.targetHeight=0;material.alphaBlend=true;material.blend=bozo::render::Material::Blend::Alpha;
         material.gsBlend=true;material.blendA=0;material.blendB=1;material.blendC=0;material.blendD=1;
         for(const auto &layer:filter.layers){material.source=uint8_t(layer.level+1);draw(material,layer.colour);}
         // Diagnostic only: VP2S_BOZO_DEBUG_FILTER_SHOW=N shows reduction image N (1 = 256 wide, ...) over the frame.

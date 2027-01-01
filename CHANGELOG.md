@@ -15,6 +15,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   disc's program and stops itself on purpose when it was changed; that check no longer stops it.
 - Movies inside the story, such as the king's execution: the subtitles show with the picture (#32). None showed during the
   movie, and they all ran after it over a black screen, in every language.
+- The glass bridge to Valhalla (#32) is clear again, with what is behind it bent in the glass. It was drawn as blurred solid
+  blocks, and flickered between the two.
 - Widescreen: the "Skip" button during a Soul Crush stays on its plate as it slides in. It jumped off and back.
 - Widescreen: on the overall map (R2), how much of the map is explored stands beside its icon again, and the place's name is at
   the screen's left side. The map's panel no longer jumps to the middle as it opens and closes.
