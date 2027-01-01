@@ -95,7 +95,7 @@ class Client:
                 url = self.request(self.api + '/files/upload_url')
                 # The key goes along: only to VirusTotal, and encrypted.
                 at, home = urllib.parse.urlsplit(url), urllib.parse.urlsplit(self.api)
-                if at.hostname != home.hostname:
+                if at.hostname != home.hostname and not (at.hostname or '').endswith('.virustotal.com'):   # bigfiles.virustotal.com
                     raise ScanError('unexpected upload address: %s' % at.hostname)
                 url = at._replace(scheme=home.scheme).geturl()
             try:
