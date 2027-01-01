@@ -124,6 +124,15 @@ UiPlace UiAnchors::pointerPlace(const UiBox &pointer,float gameWidth,float displ
     UiPlace place;if(best)place.dx=best->second;else place=shifts({pointer},gameWidth,displayWidth).front();
     return place;
 }
+UiPlace UiAnchors::mapPanel(const UiBox &panel,float gameWidth,float displayWidth){
+    const float gain=(displayWidth-gameWidth)/2,width=(panel.x1-panel.x0)/gameWidth,left=2048.f-gameWidth/2;
+    if(panel.empty() || gain<=0.5f)return {};
+    if(width<=0.36f || panel.x0-left>=gameWidth*0.12f)return shifts({panel},gameWidth,displayWidth).front();
+    UiPlace place;place.scale=displayWidth/gameWidth;
+    if(width>=0.9f && panel.x0<=left)return place;   // a backdrop: what is drawn over it has its own place
+    place.scale=1+(place.scale-1)*(width-0.36f)/0.64f;place.dx=panel.x0-gain-2048.f-(panel.x0-2048.f)*place.scale;
+    current.push_back({panel,-gain});return place;
+}
 UiBox uiBox(const bozo::render::Vertex *vertices,size_t count,UiBox box){
     for(size_t i=0;i<count;++i)box.add(vertices[i].x,vertices[i].y);
     return box;

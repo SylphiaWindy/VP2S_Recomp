@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Widescreen: the overall map (R2)** (every disc): how much of the map is explored stands beside its icon again, at the left
+  side with the treasure chests' figure, and the place's name starts at the screen's left side.
+  The panel grows from the minimap's place to the whole picture and back; it jumped to the middle half way.
+
 ## [0.1.24-chs.2] - 2027-01-01
 
 ### Added

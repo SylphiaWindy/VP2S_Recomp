@@ -349,11 +349,10 @@ public:
         if(VP2S_ENV("VP2S_BOZO_TRACE_QUEUES"))std::fprintf(stderr,"[vp2s:haze] native object=%x vertices=%zu frame=%llu\n",haze.object,haze.vertices.size(),static_cast<unsigned long long>(native.framesEnded()));}
     void drawNativeMapPanel(const vp2s::NativeMapPanel &panel)override{flushDeferredModels();const auto frame=scene.frameTarget();
         if(!frame){vp2s::drawMapPanel(panel);return;}
-        // Widescreen: the minimap's panel moves with its corner; grown to the whole frame (R2's overall map) it is
-        // stretched to the shown width, as the scene SCISSOR across the frame is.
-        const auto box=vp2s::uiBox(panel.vertices.data(),panel.vertices.size());const float left=2048.f-float(frame->width/2);
-        const bool across=!box.empty() && box.x0<=left && box.x1>=left+float(frame->width);
-        const auto place=across?frameStretch():vp2s::uiShift(vp2s::uiAnchors().shifts({box},frame->width,frame->displayWidth())[0]);
+        // Widescreen: the minimap's panel moves with its corner; grown to the whole frame (R2's overall map) it reaches the
+        // shown width.
+        const auto box=vp2s::uiBox(panel.vertices.data(),panel.vertices.size());
+        const auto place=vp2s::uiShift(vp2s::uiAnchors().mapPanel(box,frame->width,frame->displayWidth()));
         vp2s::drawMapPanel(panel,place.data());}
     // A scene SCISSOR (class 1597e0) clips every later draw of the frame, as on the GS; earlier deferred models
     // are drawn first, and the next native frame starts unclipped.
@@ -687,6 +686,9 @@ public:
             if(vp2s::uiSceneTextClass(text->type))box={};
             boxes.push_back(box);shown.push_back(vp2s::uiShownBox(box,shownIn));}
         if(vp2s::uiSideBarLayer(layer.type)){for(auto &b:boxes)b=vp2s::uiInFrame(b,float(frame->width));for(auto &b:shown)b=vp2s::uiInFrame(b,float(frame->width));}
+        if(vp2s::uiOneLineLayer(layer.type)){vp2s::uiJoin(boxes);vp2s::uiJoin(shown);}
+        static const bool wsTrace=VP2S_ENV("VP2S_WS_TRACE")!=nullptr;
+        if(wsTrace)std::fprintf(stderr,"[ws:ui] layer class %x, %zu pieces\n",layer.type,boxes.size());
         auto shifts=vp2s::uiAnchors().shifts(boxes,frame->width,frame->displayWidth(),false,shown,scissors);
         for(const auto &[at,box]:pointers)shifts[at]=vp2s::uiAnchors().pointerPlace(box,frame->width,frame->displayWidth());
         for(size_t t=0;t<layer.texts.size();++t){const auto &text=layer.texts[t];
