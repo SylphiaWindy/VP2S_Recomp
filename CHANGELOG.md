@@ -5,6 +5,16 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.24-chs.2] - 2027-01-01
+
+### Added
+- RecompLauncher takes the Japanese disc and its Chinese translations too (it refused every disc but the USA one), and its
+  Widescreen setting has 21:9.
+
+### Fixed
+- **Widescreen: "Skip" during a Soul Crush** (every disc): the button and the word stay on their plate at the right side.
+  In some battles they jumped towards the middle as the plate slid in.
+
 ## [0.1.24-chs.1] - 2027-01-01
 
 Also upstream's 0.1.24 and what it made after it (BozoEngine 0.7.125), for every disc.

@@ -6,9 +6,9 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your disc image of the USA release, serial SLUS-21452 (.iso, or .bin/.cue).",
+      "label": "Your disc image: USA (SLUS-21452), Japan (SLPM-66419) or its Chinese translation (.iso, or .bin/.cue).",
       "formats": [{ "type": "file" }],
-      "check": { "iso9660": "SLUS_214.52", "ids": ["SLUS-21452"] },
+      "check": { "ids": ["SLUS-21452", "SLPM-66419"] },
       "dumps": [{ "name": "USA", "size": 4661706752, "crc32": "cabbe0aa" }]
     }
   ],
@@ -44,10 +44,11 @@
     },
     {
       "id": "widescreen", "label": "Widescreen",
-      "help": "16:9 with more of the world at the sides; menus and movies stay in place.",
+      "help": "More of the world at the sides; menus and movies stay in place.",
       "choices": [
         { "label": "Off (4:3)", "set": { "video/widescreen": "off" } },
-        { "label": "On (16:9)", "set": { "video/widescreen": "on" } }
+        { "label": "On (16:9)", "set": { "video/widescreen": "on" } },
+        { "label": "Ultrawide (21:9)", "set": { "video/widescreen": "21:9" } }
       ],
       "defaults": { "video/widescreen": "off" }
     },
