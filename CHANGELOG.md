@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Widescreen: on the overall map (R2), how much of the map is explored stands beside its icon again, and the place's name is at
+  the screen's left side. The map's panel no longer jumps to the middle as it opens and closes.
+
 ## [0.1.25] - 2027-01-01
 
 ### Fixed
