@@ -16,6 +16,9 @@ published by the owner only: the script makes a **draft**.
    sources, checks them without game data, and puts them in a draft release. Without "draft" it is a test build: the
    files are the run's artifacts. Then the checks below, on the files of the draft.
 
+   With the repository secret `VT_API_KEY` (a VirusTotal API key) the run's last job has the downloads scanned; its summary
+   links the reports. It never blocks the draft: look at any detection before publishing.
+
    Steps 5 and 6 make the same on a PC instead.
 
 5. The Windows zip:
