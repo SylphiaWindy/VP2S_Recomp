@@ -2483,7 +2483,10 @@ int main(int argc,char **argv) {
                 // host's state, draws the same next values as the run that saved it (desync seen at 68100 when a
                 // guest joined just after a battle started loading).
                 step("initialization draws");if(!a.loading() || !a.atEnd())bozo::state::fields(a,host.seed,host.initializationDraws());
-                if(a.loading()){host.textures.finishStateLoad();host.mediaBuffers.stateLoaded();host.controller.stateLoaded();}
+                {bool open=a.loading()?false:host.controller.sendOpen();
+                    step("controller send");if(!a.loading() || !a.atEnd())bozo::state::fields(a,open);
+                    if(a.loading())host.controller.stateLoaded(open);}
+                if(a.loading()){host.textures.finishStateLoad();host.mediaBuffers.stateLoaded();}
                 step("done");},
             [&]{for(auto why:{host.dbc->unsaveable(),host.sprites.unsaveable(),host.windows.unsaveable(),host.uiTexts.unsaveable(),host.scene.unsaveable()})
                     if(!why.empty())return why;

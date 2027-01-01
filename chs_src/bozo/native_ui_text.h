@@ -118,6 +118,13 @@ struct NativePauseBarInputs {
     int32_t originX=0x700,originY=0x700;
 };
 NativeUiText nativePauseBar(const NativePauseBarInputs &);
+// The game's "reading from the disc" sign (element class 15a7f0, build 30a990 -> 30aad0): shown when a disc read takes
+// longer than five seconds. From the sign record [364400]: its text's box (left +14, top +18, right +1c, bottom +20,
+// PS2 float words) and its depth (+30). Behind everything a 0x60 dim over the whole frame; around the box, 20 units wider
+// and 6 higher on each side, a panel of two Gouraud strips (PRIM 24c) lighter along its middle, and a 2 unit frame of four
+// sprites (PRIM 246). Blend 44. The dim is an element of its own: in widescreen it fills the screen, the panel keeps its shape.
+struct NativeDiscSignInputs {uint32_t left=0,top=0,right=0,bottom=0,depth=0;int32_t frameWidth=576,frameHeight=416;};
+std::array<NativeUiText,2> nativeDiscSign(const NativeDiscSignInputs &);
 // Picture element 167b80 (build 4689f0, built once per +3b clear): one SPRITE (PRIM 356, context 2) over the field
 // resource image (TEX0 as the pause logo's), colour 808080 with alpha (element +28 x layer +e0 / 128, unsigned
 // conversion), depth layer +c4. Its rect (u0, v0, u1, v1, w, h) is the resource table's +1f0, UVs as 410c30. With

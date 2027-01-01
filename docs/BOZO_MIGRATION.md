@@ -1918,7 +1918,19 @@ Map 142 (a forest at night, in the rain) runs mod037 particle classes. Each is n
   triangles, pass 2's texture, the GS blend from row 16, and no depth write (the rule for blended meshes).
 - **Refused:** a slot whose TEX0 is not row 18's, the feedback picture, a reserved blend field, a pass 1 already
   blended, row 65 selected, and any other PRIM or tag change.
-- **Assumption, not verified:** the register in row 65/66 is treated like the existing blended-mesh depth rule.
+- **Row 65/66, verified 2026-12-31:** the pair is ZBUF_1 without and with ZMSK (EE RAM, battle stage 51). Every model
+  program set takes row 66 when object row 15.y or mesh row 8.w is not 0 (0800..0858), whatever PRIM.ABE says. The
+  capture's depthWrite follows it.
+- **A mesh's block outside the disc parts (2026-12-31):** it is an entry of the object's material palette (+734). A sorted
+  list (+7c2) draws the meshes in any order with it, and the game changes it live (ABE for a fading character). The
+  material is read from that block, not from the disc or from the mesh before (issue #32: solid orange orb light, stage 22).
+- **The "Reading disc." sign (2026-12-31, issue #32):** record [35ec00] (class 15a9e0). A sync read sets +51 bit 3; its
+  update 30b690 counts +44 (300 = five seconds) down and then shows a page. The page's element 15a8f0 (build 30aad0 ->
+  30ac10) is the dim, the panel and the frame: `nativeDiscSign`, checked against the packet the original builder writes. To
+  see it: `VP2S_BOZO_DEBUG_POKE` with +44 = 3f800000 and +50 = 0000080b for one frame.
+- **Screen-copy mesh with TEX0 0 (2026-12-31, issue #30, battle 0x24):** *(35d9c0) is cleared by the copy owner's
+  constructor (206960) and set by its first build (205ab0). A mesh built before that is admitted and samples the
+  previous frame.
 - **Seen but not ported here:** table B also has routines for algorithms the native path already admits (12, 14, 18,
   22, 24, 28, 30, 32, 34, 38, 42, 46, 50, 52, 54). Those run after the draw, and some may be passes of their own.
 
@@ -3344,6 +3356,20 @@ a panel, drawn in the same layer, are now one cluster, kept to the left side (na
   RAM (found by its header: split 1, no strings, 95 glyphs) has each two-byte system glyph code (code | 0x80, 1)
   rewritten as the plain letter's code on two bytes ((code | 0x80, 0), the same varint value), so no string moves:
   "Donnees", "Equipement". A fresh start in French has the accents.
+- **Text longer than its place (2026-12-31):** a text chain that does not fit the USA chain it is laid over is packed
+  tighter (`packInto`); if that is not enough, its first part only is laid at the full unpacked size, and
+  `layLanguageText` puts the whole part in memory as soon as the game has decoded it. German files 24 and 25 (422 bytes
+  over), Spanish (9 over), and 91 / 1275 / 1283 / 1299 on every European disc (1299 = the opening of chapter 4). The unpacked
+  text may take half as much memory again as the USA one; the Japanese save screen would take 6 times and stays English.
+- **Japanese battles** stopped while loading: file 1781 took 882 sectors for the USA's 783 and broke the heap. It is now laid
+  the same way at the USA size.
+- **Uncompressed fonts:** the Japanese disc has some event fonts uncompressed (maps 500, 504, 518): `NativeGlyphs::font`
+  takes them by their place on the disc.
+- **Checked:** new games in five languages, 106 story maps in German and Spanish, eight battles. Not reached: files 869, 1275.
+- **Files added to a list later go last** (`kLaterFiles`, 2026-12-31): the served files lie one after the other, and a save
+  state holds the places its files were read from. The files added on 2026-12-31 first moved the later ones: a French state of
+  the released version stopped at the next map load. Check a new list with states of the released version:
+  `VP2S_BOZO_TRACE_LANGUAGE=1` prints each table entry that moves, which must be the added files only.
 - **Not done:** the Japanese blocks that stay English; other places holding USA file layouts if any appear.
 
 ### Languages: fan translations built on the USA disc (2026-12-16, issue #6, user: "Yes, build it")

@@ -346,7 +346,7 @@ jobs:
           compression-level: 0
 
       - name: Draft GitHub release (never published here)
-        if: inputs.draft && github.repository == 'TheBozos/VP2S_Recomp'
+        if: inputs.draft && github.repository == 'SylphiaWindy/VP2S_Recomp'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python tools/make_release.py --version "$VERSION" --out "$WORK/release" --publish-only

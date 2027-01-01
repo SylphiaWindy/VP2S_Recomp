@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.24-chs.1] - 2027-01-01
+
 Also upstream's 0.1.24 and what it made after it (BozoEngine 0.7.125), for every disc.
 
 ### Added
@@ -49,11 +51,25 @@ Also upstream's 0.1.24 and what it made after it (BozoEngine 0.7.125), for every
 - The game stopped with "nonfinite native model input/result" (#32), in the Palace of the Venerated Dragon among others: a
   moving part of a model, such as cloth, can fly infinitely far away for a moment. It is then not drawn, as on the console.
 - On a snowy field the trees and the distance flickered pale when the game skipped a picture, for example after a pause (#44).
+- With the Portuguese text, opening Language in the game's own Settings stopped the game with "native glyph index/palette
+  part outside converted font" (#46).
 - The title screen starts on LOAD GAME when the memory card holds a save, as on the PS2.
 - Sound: after a stall or a loading, the sound no longer stays close to running dry (short cuts) for several seconds.
 - Game Rate above 60: the scenery no longer flickers between the game's own frames.
-- With a Portuguese fan translation, opening Language in the game's own Settings stopped the game with "native glyph
-  index/palette part outside converted font" (#46).
+- Flat orange triangles on the floor and walls around glowing orbs in some battles (#32): the orbs' light
+  was drawn as solid colour over the stone.
+- The game stopped with "unported native UI text class 15a8f0" when a read from the disc image took longer than five
+  seconds (#32): it shows its "Reading disc." sign then, which was not drawn. It is now, and the game goes on.
+- Battles could stop with "procedural mesh has no screen feedback texture" (#30): a shimmer that bends the picture behind it
+  was drawn before the first copy of that picture existed.
+- Battles: party members appeared and disappeared at once when you take control of the leader; they fade, as on the PS2.
+- The same fault in cutscenes and on the field: characters who should fade stayed solid, helmet feathers were missing, light
+  covered the trees in front of it, a palace wall in shadow was lit, and snowy trees hid the branches behind them.
+- Battles in a meadow: the grass has soft edges, as on the PS2.
+- German and Spanish text: "Skip this sequence?", the pause screen's controls and chapter, and other prompts were still in
+  English. A few more places now follow the text language in French, German, Italian and Spanish, among them the opening of
+  chapter 4.
+- Japanese text: battles stopped the game while loading, and so did three scenes later in the story.
 
 ## [0.1.23-chs.1] - 2026-12-30
 
