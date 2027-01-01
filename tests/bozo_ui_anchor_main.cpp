@@ -34,6 +34,15 @@ int main(){
             for(float x:{-221.f,-95.f,0.f}){const auto item=a.shifts({box(x,274,x+238,306)},game,shown);
                 check(near(item[0].dx,-(shown-game)/2),"the item box at "+std::to_string(int(x))+" keeps the left side");}
             const auto inside=a.shifts({box(30,300,120,320)},game,shown);check(inside[0].dx==0,"a piece inside the panel follows it");}
+        // The Soul Crush's "Skip" (button, word) slides in on its plate, over the same panel drawn first or last: one piece.
+        for(bool panelFirst:{true,false}){vp2s::UiAnchors a;const float right=(shown-game)/2;
+            for(float x:{565.f,500.f,467.f,441.f}){a.nextFrame();
+                if(panelFirst)a.shifts({box(13,276,562,395)},game,shown);
+                const auto plate=a.shifts({box(x,325,x+135,359)},game,shown);
+                if(!panelFirst)a.shifts({box(13,276,562,395)},game,shown);
+                const auto words=a.shifts({box(x+50,333,x+69,353),box(x+77,331,x+119,355)},game,shown);
+                check(near(plate[0].dx,right) && near(words[0].dx,right) && near(words[1].dx,right),
+                    "Skip at "+std::to_string(int(x))+" keeps to its plate");}}
         // A town's name on the world map near the left side stays with its town; away from the place, a piece keeps its side.
         {vp2s::UiAnchors a;const float y=2048.f-224.f,left=-(shown-game)/2;const auto name=box(51,y+146,87,y+170),other=box(20,y+300,60,y+320);
             a.nextFrame();a.scenePoint((69.f-game/2)*640/game,158.f-224.f);

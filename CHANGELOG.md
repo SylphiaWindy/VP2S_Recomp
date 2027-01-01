@@ -5,6 +5,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Widescreen: the "Skip" button during a Soul Crush stays on its plate as it slides in. It jumped off and back.
+
 ## [0.1.25] - 2027-01-01
 
 ### Fixed
