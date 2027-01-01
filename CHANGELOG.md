@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.26] - 2027-01-01
+
 ### Fixed
 - After a long session a cutscene could stand still for ever, and skipping it left a black screen (seen
   after the wyvern in the Serdberg ruins). The game keeps a list of its sleeping threads; the port could let a timer in while
@@ -475,7 +477,8 @@ decryption key included.
 - The function maps the recompiler needs are in the repository (`recomp/maps`), so no Ghidra or other analysis tool is
   needed on the player's PC; the battle core modules (27 and 28) are now read from the disc too.
 
-[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.25...HEAD
+[Unreleased]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.26...HEAD
+[0.1.26]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/TheBozos/VP2S_Recomp/compare/v0.1.22...v0.1.23
