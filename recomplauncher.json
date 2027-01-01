@@ -6,7 +6,7 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your disc image: USA (SLUS-21452), Japan (SLPM-66419) or its Chinese translation (.iso, or .bin/.cue).",
+      "label": "你的光盘镜像：美版、日版或其汉化版。 Your disc image: USA (SLUS-21452), Japan (SLPM-66419) or its Chinese translation (.iso, or .bin/.cue).",
       "formats": [{ "type": "file" }],
       "check": { "ids": ["SLUS-21452", "SLPM-66419"] },
       "dumps": [{ "name": "USA", "size": 4661706752, "crc32": "cabbe0aa" }]
@@ -16,7 +16,7 @@
     "program": ["kit/python/python.exe", "kit/python3"],
     "args": ["-X", "utf8", "{install}/source/tools/vp2s_build.py", "--disc={input:game}",
              "--out", "{install}/build", "--game", "{install}/game", "--progress-lines"],
-    "label": "Building the game from your disc",
+    "label": "正在用你的光盘构建游戏 / Building the game from your disc",
     "done": ["{install}/game/built_from.ini"],
     "keeps_copy": true
   },
@@ -31,41 +31,44 @@
     "logs": [{ "path": "{data}/logs" }]
   },
   "saves": ["{data}/cards/mc0", "{data}/cards/mc1"],
-  "config": [{ "format": "ini", "file": [{ "path": "{data}/video.ini" }] }],
+  "config": [
+    { "format": "ini", "file": [{ "path": "{data}/video.ini" }] },
+    { "id": "display", "format": "ini", "file": [{ "path": "{data}/display.ini" }] }
+  ],
   "settings": [
     {
-      "id": "mode", "label": "Display mode",
+      "id": "mode", "label": "显示模式 / Display mode",
       "choices": [
-        { "label": "Windowed", "set": { "video/mode": "windowed" } },
-        { "label": "Borderless", "set": { "video/mode": "borderless" } },
-        { "label": "Full screen", "set": { "video/mode": "fullscreen" } }
+        { "label": "窗口 / Windowed", "set": { "video/mode": "windowed" } },
+        { "label": "无边框 / Borderless", "set": { "video/mode": "borderless" } },
+        { "label": "全屏 / Full screen", "set": { "video/mode": "fullscreen" } }
       ],
       "defaults": { "video/mode": "windowed" }
     },
     {
-      "id": "widescreen", "label": "Widescreen",
-      "help": "More of the world at the sides; menus and movies stay in place.",
+      "id": "widescreen", "label": "宽屏 / Widescreen",
+      "help": "两侧显示更多场景，菜单和影片位置不变。 More of the world at the sides; menus and movies stay in place.",
       "choices": [
-        { "label": "Off (4:3)", "set": { "video/widescreen": "off" } },
-        { "label": "On (16:9)", "set": { "video/widescreen": "on" } },
-        { "label": "Ultrawide (21:9)", "set": { "video/widescreen": "21:9" } }
+        { "label": "关 / Off (4:3)", "set": { "video/widescreen": "off" } },
+        { "label": "开 / On (16:9)", "set": { "video/widescreen": "on" } },
+        { "label": "超宽 / Ultrawide (21:9)", "set": { "video/widescreen": "21:9" } }
       ],
       "defaults": { "video/widescreen": "off" }
     },
     {
-      "id": "frame_rate", "label": "Frame rate",
-      "help": "Above 60, frames between the game's are drawn in between; the game itself still runs at its own speed.",
+      "id": "frame_rate", "label": "帧率 / Frame rate",
+      "help": "高于 60 时在游戏帧之间补画中间帧，游戏速度不变。 Above 60, frames between the game's are drawn in between; the game itself still runs at its own speed.",
       "choices": [
-        { "label": "60 (the game's)", "set": { "video/frame_rate": "game" } },
-        { "label": "Monitor's refresh", "set": { "video/frame_rate": "monitor" } },
+        { "label": "60 (原版 PS2)", "set": { "video/frame_rate": "game" } },
+        { "label": "跟随显示器 / Monitor's refresh", "set": { "video/frame_rate": "monitor" } },
         { "label": "120", "set": { "video/frame_rate": "120" } },
         { "label": "144", "set": { "video/frame_rate": "144" } }
       ],
       "defaults": { "video/frame_rate": "game" }
     },
     {
-      "id": "render_scale", "label": "Render scale",
-      "help": "The 3D drawn at this many times the window's size.",
+      "id": "render_scale", "label": "渲染倍率 / Render scale",
+      "help": "3D 画面按窗口大小的几倍渲染。 The 3D drawn at this many times the window's size.",
       "choices": [
         { "label": "1x", "set": { "video/render_scale": "1" } },
         { "label": "1.5x", "set": { "video/render_scale": "1.5" } },
@@ -76,10 +79,10 @@
       "defaults": { "video/render_scale": "1" }
     },
     {
-      "id": "anti_aliasing", "label": "Anti-aliasing",
-      "help": "Smooths the edges of the 3D (MSAA).",
+      "id": "anti_aliasing", "label": "抗锯齿 / Anti-aliasing",
+      "help": "让 3D 边缘更平滑。 Smooths the edges of the 3D (MSAA).",
       "choices": [
-        { "label": "Off", "set": { "video/anti_aliasing": "off" } },
+        { "label": "关 / Off", "set": { "video/anti_aliasing": "off" } },
         { "label": "2x", "set": { "video/anti_aliasing": "2x" } },
         { "label": "4x", "set": { "video/anti_aliasing": "4x" } },
         { "label": "8x", "set": { "video/anti_aliasing": "8x" } }
@@ -87,39 +90,57 @@
       "defaults": { "video/anti_aliasing": "off" }
     },
     {
-      "id": "texture_smoothing", "label": "Texture smoothing",
-      "help": "Off samples textures as the PS2 does; the others stop distant textures shimmering.",
+      "id": "texture_smoothing", "label": "纹理过滤 / Texture smoothing",
+      "help": "关闭时与 PS2 相同，其他选项可减少远处纹理闪烁。 Off samples textures as the PS2 does; the others stop distant textures shimmering.",
       "choices": [
-        { "label": "Off", "set": { "video/texture_smoothing": "off" } },
-        { "label": "Trilinear", "set": { "video/texture_smoothing": "trilinear" } },
-        { "label": "4x anisotropic", "set": { "video/texture_smoothing": "4x" } },
-        { "label": "16x anisotropic", "set": { "video/texture_smoothing": "16x" } }
+        { "label": "关 / Off", "set": { "video/texture_smoothing": "off" } },
+        { "label": "三线性 / Trilinear", "set": { "video/texture_smoothing": "trilinear" } },
+        { "label": "4x 各向异性 / anisotropic", "set": { "video/texture_smoothing": "4x" } },
+        { "label": "16x 各向异性 / anisotropic", "set": { "video/texture_smoothing": "16x" } }
       ],
       "defaults": { "video/texture_smoothing": "off" }
     },
     {
-      "id": "pause_in_background", "label": "Pause in the background", "advanced": true,
-      "help": "Holds the game while another window has the focus.",
+      "id": "floor_reflections", "label": "地面反射 / Floor reflections (SSR)", "in": "display",
+      "help": "光滑地面和部分水面映出倒影。PS2 原版没有，目前只对部分地面生效。 Smooth floors and some waters mirror what stands on them. Not on the PS2; only on the floors chosen for it so far.",
       "choices": [
-        { "label": "Off", "set": { "video/pause_in_background": "off" } },
-        { "label": "On", "set": { "video/pause_in_background": "on" } }
+        { "label": "关 / Off", "set": { "floor_reflections": "off" } },
+        { "label": "开 / On", "set": { "floor_reflections": "on" } }
+      ],
+      "defaults": { "floor_reflections": "off" }
+    },
+    {
+      "id": "ambient_occlusion", "label": "环境光遮蔽 / Ambient occlusion (SSAO)", "in": "display",
+      "help": "角落和物体下方、后方略微变暗。PS2 原版没有，室内较明显。 Corners, and what is under or behind things, are a little darker. Not on the PS2; shows most indoors.",
+      "choices": [
+        { "label": "关 / Off", "set": { "ambient_occlusion": "off" } },
+        { "label": "开 / On", "set": { "ambient_occlusion": "on" } }
+      ],
+      "defaults": { "ambient_occlusion": "off" }
+    },
+    {
+      "id": "pause_in_background", "label": "后台暂停 / Pause in the background", "advanced": true,
+      "help": "切换到其他窗口时暂停游戏。 Holds the game while another window has the focus.",
+      "choices": [
+        { "label": "关 / Off", "set": { "video/pause_in_background": "off" } },
+        { "label": "开 / On", "set": { "video/pause_in_background": "on" } }
       ],
       "defaults": { "video/pause_in_background": "off" }
     },
     {
-      "id": "fast_forward", "label": "Fast-forward speed", "advanced": true,
-      "help": "The game's speed while fast forward is held (` on the keyboard).",
+      "id": "fast_forward", "label": "快进速度 / Fast-forward speed", "advanced": true,
+      "help": "按住快进键（键盘 `）时的游戏速度。 The game's speed while fast forward is held (` on the keyboard).",
       "choices": [
         { "label": "2x", "set": { "video/fast_forward": "2x" } },
         { "label": "3x", "set": { "video/fast_forward": "3x" } },
         { "label": "5x", "set": { "video/fast_forward": "5x" } },
-        { "label": "Unlimited", "set": { "video/fast_forward": "unlimited" } }
+        { "label": "不限 / Unlimited", "set": { "video/fast_forward": "unlimited" } }
       ],
       "defaults": { "video/fast_forward": "3x" }
     }
   ],
   "actions": [
-    { "id": "logs", "label": "Logs", "help": "The game's logs, for a bug report.", "open": "logs" }
+    { "id": "logs", "label": "日志 / Logs", "help": "游戏日志，反馈问题时使用。 The game's logs, for a bug report.", "open": "logs" }
   ],
   "looks": { "graphics": "opengl" },
   "system": {

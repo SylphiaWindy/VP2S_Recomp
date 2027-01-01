@@ -10,6 +10,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
   side with the treasure chests' figure, and the place's name starts at the screen's left side.
   The panel grows from the minimap's place to the whole picture and back; it jumped to the middle half way.
 
+### Changed
+- VP2S Launcher's window is titled "VP2 Recomp CHS", and its header credits this fork under the team's line.
+- RecompLauncher: the game's settings read in Chinese and English, with two more of them: floor reflections (SSR) and ambient
+  occlusion (SSAO).
+
 ## [0.1.24-chs.2] - 2027-01-01
 
 ### Added

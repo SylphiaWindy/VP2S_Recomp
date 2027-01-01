@@ -17,6 +17,8 @@ inline const char *zhText(const char *en)
         {"Recompiling and compiling (the long part)", "重编译并编译（耗时最长）"},
         {"Assembling the game folder", "整理游戏文件夹"},
 
+        {"improved by SylphiaWindy", "由 SylphiaWindy 改进"},
+
         // language discs
         {"French", "法语"},
         {"German", "德语"},

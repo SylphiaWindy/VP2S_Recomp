@@ -51,6 +51,7 @@ using ui::S;
 // The team's wordmark and the credits under it.
 #define TEAM_NAME "The Bozos"
 #define TEAM_CREDITS "by boubou666 & Arzaroth"
+#define WINDOW_TITLE "VP2 Recomp CHS"
 static const char *kSiteUrl = "https://thebozos.github.io/RecompWatcher/";
 // The release's version and source commit (CMake's LAUNCHER_VERSION / LAUNCHER_COMMIT, from tools/make_release.py).
 #ifndef VP2S_VERSION
@@ -1800,6 +1801,9 @@ static void drawHeader(App &app, float W)
     ui::glowText(ImGui::GetCursorScreenPos(), TEAM_NAME, 24, ui::color::ink, 5.0f, true, 0.9f);
     const ImVec2 mark = ui::measure(TEAM_NAME, 24, 5.0f);
     ui::glowText(ImVec2(gutter, S(26) + mark.y + S(2)), TEAM_CREDITS, 14, ui::color::inkDim, 1.6f, false, 0);
+    const float credits = ui::measure(TEAM_CREDITS, 14, 1.6f).y;
+    ui::glowText(ImVec2(gutter, S(26) + mark.y + S(4) + credits), L("improved by SylphiaWindy", "amélioré par SylphiaWindy"), 14,
+                 ui::color::inkDim, 1.6f, false, 0);   // this fork
 
     // The tabs and the language, on the right.
     if (app.phase == Phase::Incomplete || app.phase == Phase::Welcome)
@@ -3648,9 +3652,9 @@ int main(int argc, char **argv)
     app.init(release);
 
     std::string error;
-    if (!win::open("VP2S Launcher", 1120, 760, uiScale, error))
+    if (!win::open(WINDOW_TITLE, 1120, 760, uiScale, error))
     {
-        plat::messageBox("VP2S Launcher", error);
+        plat::messageBox(WINDOW_TITLE, error);
         return 1;
     }
     win::setMinimumSize(static_cast<int>(980 * ui::scale), static_cast<int>(700 * ui::scale));
