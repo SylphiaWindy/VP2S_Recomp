@@ -7,6 +7,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - Widescreen: the "Skip" button during a Soul Crush stays on its plate as it slides in. It jumped off and back.
+- Widescreen: on the overall map (R2), how much of the map is explored stands beside its icon again, and the place's name is at
+  the screen's left side. The map's panel no longer jumps to the middle as it opens and closes.
 
 ## [0.1.25] - 2027-01-01
 
