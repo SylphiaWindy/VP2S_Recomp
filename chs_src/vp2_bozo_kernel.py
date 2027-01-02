@@ -1229,6 +1229,8 @@ CHEAT_SITES={
     'mod001':((0x306604,0x2442ffd9),(0x306664,0x2442ff93),(0x2b7b68,0x0283082a),(0x246b24,0x46010036),(0x2dbcdc,0x9023dfa4),
               (0x256058,0x4600a034),(0x220534,0x928305a4),(0x2e0aac,0x90238980),(0x23e0a4,0x0040802d)),
     'mod003':((0x4222dc,0x02a0202d),(0x4193d8,0x2a020003),(0x3bb698,0x2a620021),(0x3c0e08,0x0100282d),
+              # the disc check's countdown, in its three loops (issue #30): never runs (native_code_check.cpp)
+              (0x3897b8,0x8c620000),(0x3deb2c,0x8c620000),(0x42d070,0x8c830000),
               # the cutscene bit the field's step is picked by (native_frame.cpp unlockFieldRate)
               (0x3dc5e0,0x906300df),(0x3dc614,0x906300df),
               # cloth and hair: every chain on the same update, smooth in between (native_frame.cpp clothTurn, issue #32)

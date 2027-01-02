@@ -56,6 +56,15 @@ int main(){try{
     R5900Context c{};check(!vp2s::nativeCodeCheckInstruction(&c,&rt,0x436d5c).has_value(),"other addresses not claimed");
     put(rt,0x437048,0);c.r[30].sd[0]=100;c.r[19].sd[0]=int32_t(data+0x55b300);
     check(vp2s::nativeCodeCheckInstruction(&c,&rt,0x437048)==false && c.r[18].uw[0]==0,"another overlay's code untouched");
+    // The disc check's countdown: each field loop's load clears it; other code at the address leaves it.
+    for(const auto &[pc,word,base]:{std::tuple{0x3897b8u,0x8c620000u,3},std::tuple{0x3deb2cu,0x8c620000u,3},std::tuple{0x42d070u,0x8c830000u,4}}){
+        constexpr uint32_t count_=0x310000;uint32_t left=0;R5900Context k{};k.r[base].sd[0]=int32_t(count_);
+        put(rt,pc,0);put(rt,count_,300);
+        check(vp2s::nativeCodeCheckInstruction(&k,&rt,pc)==false,"the countdown's load is observed");
+        std::memcpy(&left,rt.memory.hostPointer(count_,4),4);check(left==300,"another overlay's word left alone");
+        put(rt,pc,word);
+        check(vp2s::nativeCodeCheckInstruction(&k,&rt,pc)==false,"the countdown's load still runs");
+        std::memcpy(&left,rt.memory.hostPointer(count_,4),4);check(left==0,"the countdown is taken off");}
     // The cheat flag (bit 1 of record +8): the checks' stores keep it clear, the readers clear it before they load.
     constexpr uint32_t record=0x2ffeb0;auto *flag=rt.memory.hostPointer(record+8,1);
     for(uint32_t pc:{0x3b2e00u,0x4371a0u}){put(rt,pc,0xa0a20008);R5900Context s{};s.r[5].sd[0]=record;s.r[2].sd[0]=0x3e;*flag=0;
