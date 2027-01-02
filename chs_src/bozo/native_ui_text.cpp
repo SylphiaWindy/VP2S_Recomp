@@ -65,8 +65,9 @@ void type(Runtime *rt,uint32_t element){const auto actual=value<uint32_t>(rt,ele
 // 16b4e0 (mod019, Status > Background) and 165bd0 (mod003) are 167ac0's pattern: base update 2ed050 and build 2ecfa0, +c / +14
 // / +18 word-identical copies of 1e8200 / 1e8210 / 1ea760 (496c40.. / 35edd0..), and a destructor (496000 / 3b19b0) that
 // sets its class and calls the 15a2f0 base destructor 2eeb00.
+// 15bc70 (the USA disc's 15bd70: mod002, the opening movie's staff credits) is 168b30's pattern; see bozo/native_ui_text.cpp.
 bool nativeUiTextClass(uint32_t type){return type==0x1747d0 || type==0x15a350 || type==0x15a1f0 || type==0x1659e0 || type==0x15a250 || type==0x15a500 || type==0x16ec70 || type==0x176410 || type==0x168a30 || type==0x1679c0 ||
-                                             type==0x16abd0 || type==0x169fb0 || type==0x16a010 || type==0x16b3e0 || type==0x165ad0;}
+                                             type==0x16abd0 || type==0x169fb0 || type==0x16a010 || type==0x16b3e0 || type==0x165ad0 || type==0x15bc70;}
 void NativeUiTexts::enter(Runtime *rt,uint32_t stack,uint32_t element,uint32_t items,int32_t count){
     type(rt,element);
     if(count>8192 || builds.contains(stack))throw std::runtime_error("native UI text count/stack outside admitted lifetime");
@@ -1922,10 +1923,7 @@ std::optional<bool> nativeUiTextInstruction(R5900Context *c,Runtime *rt,uint32_t
         if(c->r[4].uw[0]){
             const auto element=c->r[4].uw[0];
             if(pc==0x2eea20 && value<uint32_t>(rt,element)!=0x15a250)throw std::runtime_error("native text 15a350 destructor outside its class");
-            // The mod002 derived destructor writes its own vtable before
-            // calling this base destructor. Admit only that proven teardown;
-            // it does not qualify the derived class's rendering callbacks.
-            if(value<uint32_t>(rt,element)!=0x15bc70 || c->r[31].uw[0]!=0x3797c0)type(rt,element);
+            type(rt,element);
             auto *sprites=vp2s::nativeCast<UiSpriteOwner>(&d->host());
             if(sprites && sprites->nativeUiSprites().buildingText(element))throw std::runtime_error("native text destroyed during icon capture");
             texts.release(element);

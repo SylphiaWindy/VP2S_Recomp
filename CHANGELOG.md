@@ -3,9 +3,9 @@
 All notable changes to VP2S_Recomp's player builds. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.25-chs.1] - 2027-01-02
 
-Also upstream's 0.1.26, for every disc.
+Also upstream's 0.1.26 and what it made after it, for every disc.
 
 ### Fixed
 - Chinese disc: busy cutscenes ran at about 45 frames a second, the picture behind the voices. With the Chinese text chosen,
@@ -19,6 +19,9 @@ Also upstream's 0.1.26, for every disc.
   disc's program and stops itself on purpose when it was changed; that check no longer stops it.
 - Movies inside the story, such as the king's execution: the subtitles show with the picture (#32). None showed during the
   movie, and they all ran after it over a black screen, in every language.
+- The opening movie of a new game shows its staff credits, as on the PS2. They were never drawn.
+- Movies have their right shape: they fill a widescreen picture, and stand between black bars on a 4:3 one, as on the PS2.
+  They were drawn too narrow in widescreen and too tall on 4:3.
 - The glass bridge to Valhalla (#32) is clear again, with what is behind it bent in the glass. It was drawn as blurred solid
   blocks, and flickered between the two.
 - **Widescreen: the overall map (R2)** (every disc): how much of the map is explored stands beside its icon again, at the left

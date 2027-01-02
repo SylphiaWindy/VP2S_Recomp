@@ -62,6 +62,9 @@ constexpr bool uiSceneClass(uint32_t type){return type==0x16ee10 || type==0x16ed
 // The same for a layer's text: the battle's floating words (1747d0), a letter each. The word went to the side, the marker
 // under it did not.
 constexpr bool uiSceneTextClass(uint32_t type){return type==0x1747d0;}
+// The opening movie's staff credits (15bd70): placed on the movie, which Widescreen shows 4/3 wider, and so are they. The
+// game makes them 4/3 taller for it (373a34).
+constexpr bool uiMovieTextClass(uint32_t type){return type==0x15bc70;}
 // The battle's result page (its title and labels, the numbers, the crystals, the lines): one page in the middle. Placed
 // piece by piece, the money's unit went to the right side and the title jumped between the sides as it came in.
 constexpr bool uiBattleResultClass(uint32_t type){return type==0x170eb0 || type==0x170f60 || type==0x171010 || type==0x1710c0;}

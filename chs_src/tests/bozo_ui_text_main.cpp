@@ -89,10 +89,10 @@ int main(int argc,char **argv){try{
         if(expected)check(held->glyphs[0].box[0]==999.f && held->glyphs[0].picture->rgba[0]==0x20000011);
         R5900Context dying{};dying.pc=0x2f0c90;dying.r[4].ud[0]=object;
         if(seed&1){
-            put(b,object,0x15bc70u);dying.r[31].uw[0]=0x3797c0;
-            auto invalid=dying;invalid.r[31].uw[0]+=4;bool rejected=false;
+            // The base class 15a070 is never released on its own; the opening movie's 15bc70 is.
+            put(b,object,0x15a070u);auto invalid=dying;bool rejected=false;
             try{vp2s::nativeUiTextInstruction(&invalid,&b,0x2f0c90);}catch(const std::exception &){rejected=true;}
-            check(rejected && after.texts.text(object)==held);
+            check(rejected && after.texts.text(object)==held);put(b,object,0x15bc70u);
         }
         const auto saved=dying;
         check(vp2s::nativeUiTextInstruction(&dying,&b,0x2f0c90)==false && !after.texts.text(object));
