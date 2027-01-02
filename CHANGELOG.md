@@ -27,6 +27,7 @@ Also upstream's 0.1.26, for every disc.
 
 ### Changed
 - Floor Reflections: the shallow water over pale flagstones in a story scene mirrors the characters standing in it.
+- The game's window has the game's name in the language of its text: Chinese and Japanese with those discs.
 - VP2S Launcher's window is titled "VP2 Recomp CHS", and its header credits this fork under the team's line.
 - RecompLauncher: the game's settings read in Chinese and English, with two more of them: floor reflections (SSR) and ambient
   occlusion (SSAO).

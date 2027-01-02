@@ -242,6 +242,10 @@ std::vector<const LanguageDisc *> textLanguagesOffered(){
     return out;
 }
 std::string textLanguage(){std::lock_guard lock(chosenLock);return textCode;}
+const char *gameTitle(){
+    const std::string text=textLanguage(),code=text=="en"?ownCode:text;
+    return code=="zh"?"女神侧身像2：希尔梅莉亚":code=="ja"?"ヴァルキリープロファイル2 シルメリア":"Valkyrie Profile 2: Silmeria";
+}
 void setTextLanguage(const std::string &code){
     const auto *disc=code=="en"?nullptr:languageDisc(code);
     if(disc && !textDiscKnown(*disc))disc=nullptr;

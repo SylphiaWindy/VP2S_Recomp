@@ -39,6 +39,8 @@ void findLanguageDiscs(const std::vector<std::filesystem::path> &folders,const s
 // The release `gameImage` is ("ja", "zh"; empty for the USA disc), and whether its own voices are Japanese.
 const std::string &gameDiscLanguage();
 bool gameSpeaksJapanese();
+// The game's name in the language of its text (the text disc's, else the game disc's), UTF-8: the window's title.
+const char *gameTitle();
 // language.ini's disc= lines (the images the player chose, anywhere): kept when the file is written again.
 std::vector<std::filesystem::path> languageDiscFiles(const std::filesystem::path &settings);
 const std::vector<LanguageDisc> &languageDiscs();
