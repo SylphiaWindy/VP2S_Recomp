@@ -2313,13 +2313,13 @@ int main(int argc,char **argv) {
         if(!hiddenWindow && !bozo::app::userDirectory().empty()){
             vp2s::loadFanTranslations(bozo::app::userDirectory()/"languages");
             vp2s::findLanguageDiscs({std::filesystem::absolute(options.iso).parent_path(),bozo::app::userDirectory()/"discs"},
-                vp2s::languageDiscFiles(bozo::app::userDirectory()/"language.ini"));
+                vp2s::languageDiscFiles(bozo::app::userDirectory()/"language.ini"),options.iso);
             vp2s::loadLanguageSettings(bozo::app::userDirectory()/"language.ini");
             vp2s::loadDisplaySettings(bozo::app::userDirectory()/"display.ini");}   // the 16:9 style (native_widescreen.h)
         else if(const char *ini=VP2S_ENV("VP2S_LANGUAGE_INI")){   // tests: a language.ini of their own (its disc= lines)
             if(const char *lists=VP2S_ENV("VP2S_LANGUAGE_LISTS"))vp2s::loadFanTranslations(lists);   // and translation lists
-            vp2s::findLanguageDiscs({},vp2s::languageDiscFiles(ini));vp2s::loadLanguageSettings(ini);}
-        else if(const char *folder=VP2S_ENV("VP2S_LANGUAGE_FOLDER"))vp2s::findLanguageDiscs({folder});   // tests: no language.ini
+            vp2s::findLanguageDiscs({},vp2s::languageDiscFiles(ini),options.iso);vp2s::loadLanguageSettings(ini);}
+        else if(const char *folder=VP2S_ENV("VP2S_LANGUAGE_FOLDER"))vp2s::findLanguageDiscs({folder},{},options.iso);   // tests: no language.ini
     }
 #endif
     options.gameTag="SLPM-66419";
@@ -2480,7 +2480,7 @@ int main(int argc,char **argv) {
                 // one stays for this session (another European disc's files would not fit them); an English state (or
                 // an older one) takes the language chosen now.
                 step("text language");if(!a.loading() || !a.atEnd()){std::string code=vp2s::runningTextLanguage();bozo::state::io(a,code);
-                    if(a.loading() && code!="en" && code!=vp2s::runningTextLanguage()){
+                    if(a.loading() && code!="en" && code!=vp2s::gameDiscLanguage() && code!=vp2s::runningTextLanguage()){
                         if(const auto *disc=vp2s::languageDisc(code)){vp2s::setTextDisc(disc->path);
                             std::fprintf(stderr,"[state] made with the %s text: kept for this session\n",disc->name.c_str());}
                         else std::fprintf(stderr,"[state] made with the %s text, whose disc is not found\n",code.c_str());}}
@@ -2879,7 +2879,7 @@ int main(int argc,char **argv) {
                  if(vp2s::japaneseVoicesOffered()){
                      if(ui::choiceRow("Voices","Original: the game disc's own. Japanese: from your Japanese disc, with the lip sync. A line already playing finishes as it began.",&voices,kVoices,2))
                          vp2s::setVoiceLanguage(voices?"ja":"en");}
-                 else ui::beginRow("Voices","Japanese voices: add the Japanese disc (the launcher's Languages tab)."),ImGui::TextUnformatted("Original"),ui::endRow();}
+                 else ui::beginRow("Voices",vp2s::gameSpeaksJapanese()?nullptr:"Japanese voices: add the Japanese disc (the launcher's Languages tab)."),ImGui::TextUnformatted("Original"),ui::endRow();}
                 ui::heading("Text");
                 {std::vector<std::string> codes={"en"},names={"Original"};
                  for(const auto *d:vp2s::textLanguagesOffered()){codes.push_back(d->code);names.push_back(d->name);}

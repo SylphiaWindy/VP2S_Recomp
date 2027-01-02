@@ -33,7 +33,12 @@ LanguageDisc identifyLanguageDisc(const std::filesystem::path &image);
 void loadFanTranslations(const std::filesystem::path &folder);
 // Looks for the other discs (*.iso) in `folders`, and takes `files` (images named one by one: language.ini's disc=
 // lines, which the launcher writes); the ones found are kept for the menus.
-void findLanguageDiscs(const std::vector<std::filesystem::path> &folders,const std::vector<std::filesystem::path> &files={});
+// `gameImage`, the disc being played, is never one of them, nor another copy of its release.
+void findLanguageDiscs(const std::vector<std::filesystem::path> &folders,const std::vector<std::filesystem::path> &files={},
+                       const std::filesystem::path &gameImage={});
+// The release `gameImage` is ("ja", "zh"; empty for the USA disc), and whether its own voices are Japanese.
+const std::string &gameDiscLanguage();
+bool gameSpeaksJapanese();
 // language.ini's disc= lines (the images the player chose, anywhere): kept when the file is written again.
 std::vector<std::filesystem::path> languageDiscFiles(const std::filesystem::path &settings);
 const std::vector<LanguageDisc> &languageDiscs();

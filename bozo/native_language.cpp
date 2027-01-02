@@ -88,6 +88,7 @@ std::string voiceDisc(){std::lock_guard lock(chosenLock);return chosen;}
 
 namespace {
 std::vector<LanguageDisc> found;
+std::string ownCode;   // the game disc's own release (gameDiscLanguage)
 std::filesystem::path settingsFile;
 std::string voiceCode="en",textCode="en";   // under chosenLock
 std::vector<std::filesystem::path> namedDiscs;   // language.ini's disc= lines, written back as they were
@@ -192,13 +193,16 @@ std::vector<std::filesystem::path> languageDiscFiles(const std::filesystem::path
     return files;
 }
 
-void findLanguageDiscs(const std::vector<std::filesystem::path> &folders,const std::vector<std::filesystem::path> &files){
+void findLanguageDiscs(const std::vector<std::filesystem::path> &folders,const std::vector<std::filesystem::path> &files,
+                       const std::filesystem::path &gameImage){
     found.clear();namedDiscs=files;std::error_code error;
+    // The game's own disc lies in the first folder: it is "Original", not one more language (nor is a copy of it).
+    ownCode=gameImage.empty()?std::string():identifyLanguageDisc(gameImage).code;
     // The images named one by one first: the player's own choice wins over one lying in a folder.
     for(const auto &file:files){
         if(!std::filesystem::is_regular_file(file,error)){std::fprintf(stderr,"[vp2s:language] no disc at %s\n",file.string().c_str());continue;}
         auto disc=identifyLanguageDisc(file);
-        if(disc.code.empty() || languageDisc(disc.code))continue;
+        if(disc.code.empty() || disc.code==ownCode || languageDisc(disc.code))continue;
         std::fprintf(stderr,"[vp2s:language] %s disc: %s\n",disc.name.c_str(),disc.path.c_str());
         found.push_back(std::move(disc));
     }
@@ -207,7 +211,7 @@ void findLanguageDiscs(const std::vector<std::filesystem::path> &folders,const s
         auto ext=entry.path().extension().string();for(auto &c:ext)c=char(std::tolower(static_cast<unsigned char>(c)));
         if(ext!=".iso")continue;
         auto disc=identifyLanguageDisc(entry.path());
-        if(disc.code.empty() || languageDisc(disc.code))continue;
+        if(disc.code.empty() || disc.code==ownCode || languageDisc(disc.code))continue;
         std::fprintf(stderr,"[vp2s:language] %s disc: %s\n",disc.name.c_str(),disc.path.c_str());
         found.push_back(std::move(disc));
     }
@@ -218,10 +222,13 @@ const LanguageDisc *languageDisc(const std::string &code){
     return nullptr;
 }
 
-bool japaneseVoicesOffered(){return languageDisc("ja")!=nullptr || languageDisc("zh")!=nullptr;}
+const std::string &gameDiscLanguage(){return ownCode;}
+// The Japanese disc's own voices, and its Chinese translation's, are the Japanese ones already.
+bool gameSpeaksJapanese(){return ownCode=="ja" || ownCode=="zh";}
+bool japaneseVoicesOffered(){return !gameSpeaksJapanese() && (languageDisc("ja")!=nullptr || languageDisc("zh")!=nullptr);}
 std::string voiceLanguage(){std::lock_guard lock(chosenLock);return voiceCode;}
 void setVoiceLanguage(const std::string &code){
-    const auto *disc=(code=="ja" || code=="zh")?languageDisc(code):nullptr;
+    const auto *disc=(code=="ja" || code=="zh") && !gameSpeaksJapanese()?languageDisc(code):nullptr;
     {std::lock_guard lock(chosenLock);voiceCode=disc?"ja":"en";chosen=disc?disc->path:std::string();}
     std::fprintf(stderr,"[vp2s:language] voices: %s\n",disc?"ja":"en");
     saveLanguageSettings();
@@ -281,6 +288,7 @@ std::string chosenText;   // under chosenLock
 std::map<std::string,TextLayer> textLayers;
 TextLayer *activeText=nullptr;   // the game's thread only
 std::string tableLaidFor;        // the text disc whose files the game's table holds now
+std::string nothingToLay;        // a text disc without a file to lay (the game's own disc): never pending
 std::ifstream textImage;std::string textImagePath;
 std::ifstream usaTextImage;std::string usaTextImagePath;   // for the files served from the USA disc
 
@@ -1053,7 +1061,7 @@ std::string runningTextLanguage(){
     return code;
 }
 
-bool textTablePending(){const auto want=textDisc();return !want.empty() && want!=tableLaidFor;}
+bool textTablePending(){const auto want=textDisc();return !want.empty() && want!=tableLaidFor && want!=nothingToLay;}
 
 std::optional<LanguageRead> languageRead(uint32_t lbn,uint32_t sectors){
     if(!activeText || lbn<kVirtualBase)return std::nullopt;
@@ -1211,7 +1219,9 @@ bool applyLanguages(Runtime *rt,bozo::libs::DiscImage &disc,const std::string &u
         auto [it,fresh]=textLayers.try_emplace(wantText);
         if(fresh && readyHere && ready->text==wantText && ready->layer){it->second=std::move(*ready->layer);ready->layer.reset();}
         else if(fresh){it->second.path=wantText;it->second.usaPath=usaImage;it->second.failed=!buildText(it->second,usa,usaImage,textEntries(wantText));}
-        if(!it->second.failed)activeText=&it->second;
+        // Left pending, a disc with nothing to lay had all of this done again at every library call of the game: in a busy
+        // cutscene 22 ms of work a frame for 8, so 45 frames a second, the picture behind the voices.
+        if(it->second.failed)nothingToLay=wantText;else activeText=&it->second;
     }
     // The files laid here: the voice banks and every text file. Each entry where it should be now.
     std::map<uint16_t,std::pair<uint32_t,uint32_t>> place;

@@ -8,6 +8,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 Also upstream's 0.1.26, for every disc.
 
 ### Fixed
+- Chinese disc: busy cutscenes ran at about 45 frames a second, the picture behind the voices. With the Chinese text chosen,
+  the game looked for the files to change again and again, and its own disc has none.
+- The disc being played is no longer listed as one more language, in the launcher and in F2 > Languages, where it could not
+  be removed: its language is "Original".
 - After a long session a cutscene could stand still for ever, and skipping it left a black screen (seen
   after the wyvern in the Serdberg ruins). The game keeps a list of its sleeping threads; the port could let a timer in while
   the list was being changed, and the thread that reads the disc was then never woken.

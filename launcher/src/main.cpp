@@ -617,6 +617,8 @@ struct App
     std::string voices = "en", text = "en", languageError, languageErrorDetail;
     bool languagesRead = false, languagesSaved = false;
     std::string gameDiscPath, gameDiscCode; // gameDisc()'s answer and the image it is for
+    std::string ownDisc; // the release being played: "Original", never one of languageDiscs (readLanguages)
+    bool speaksJapanese() const { return ownDisc == "ja" || ownDisc == "zh"; } // its own voices are the Japanese ones
 
     std::string languageIni() const { return plat::str(plat::path(p.user) / L"language.ini"); }
 
@@ -670,6 +672,10 @@ struct App
         readFanTranslations(plat::path(p.user) / L"languages");
         languageDiscs.clear();
         voices = text = "en";
+        // The game folder holds the game's own disc: not one more language (nor is another copy of it).
+        ownDisc = gameDisc();
+        if (ownDisc.empty())
+            ownDisc = identifyLanguage(p.iso); // chosen as a .cue: the image the build made of it
         std::ifstream in(plat::path(languageIni()));
         std::string line;
         while (std::getline(in, line))
@@ -683,7 +689,7 @@ struct App
             else if (line.rfind("disc=", 0) == 0 && line.size() > 5)
             {
                 const std::string code = identifyLanguage(line.substr(5));
-                if (languageInfo(code) && !languageDisc(code))
+                if (code != ownDisc && languageInfo(code) && !languageDisc(code))
                     languageDiscs.push_back({code, line.substr(5), true});
             }
         }
@@ -699,14 +705,14 @@ struct App
                     continue;
                 const std::string file = plat::str(entry.path());
                 const std::string code = identifyLanguage(file);
-                if (languageInfo(code) && !languageDisc(code))
+                if (code != ownDisc && languageInfo(code) && !languageDisc(code))
                     languageDiscs.push_back({code, file, false});
             }
         }
         for (const FanTranslation &f : g_fans) // its image, as a disc= line (the game finds it there)
-            if (!languageDisc(f.code))
+            if (f.code != ownDisc && !languageDisc(f.code))
                 languageDiscs.push_back({f.code, f.image, true});
-        if (voices != "ja" || !languageDisc("ja"))
+        if (voices != "ja" || !languageDisc("ja") || speaksJapanese())
             voices = "en";
         if (!languageDisc(text))
             text = "en";
@@ -755,7 +761,10 @@ struct App
         else if (!info)
             languageError = L("This image is not one of Valkyrie Profile 2: Silmeria's European or Japanese discs.",
                               "Cette image n'est pas un des disques européens ou japonais de Valkyrie Profile 2: Silmeria.");
-        if (!info)
+        else if (code == ownDisc)
+            languageError = L("This is the game's own disc: its language is Original.",
+                              "C'est le disque du jeu lui-même : sa langue est Original.");
+        if (!info || code == ownDisc)
             return false;
         languageDiscs.erase(std::remove_if(languageDiscs.begin(), languageDiscs.end(),
                                            [&](const LanguageDiscFile &d) { return d.code == code && d.named; }),
@@ -2541,6 +2550,8 @@ static void drawLanguages(App &app, float inner)
                                           {"it", "Italiano"}, {"es", "Español"}, {"ja", "Japanese"}, {"zh", "Chinese"}};
     for (int i = 0; i < 7; ++i)
     {
+        if (app.ownDisc == textNames[i][0])
+            continue; // the game's own: Original
         if (i)
             ImGui::SameLine(0, S(8));
         char id[64];
@@ -2561,12 +2572,15 @@ static void drawLanguages(App &app, float inner)
     ui::text(L("Voices", "Voix"), 17, ui::color::inkFaint);
     if (ui::pill(L("Original##voices-en", "Original##voices-en"), app.voices == "en", 18) && app.voices != "en")
         app.chooseLanguage(true, "en");
-    ImGui::SameLine(0, S(8));
-    char jaId[96];
-    std::snprintf(jaId, sizeof(jaId), "%s%s##voices-ja", L("Japanese, lip sync included", "Japonais, synchro labiale incluse"),
-                  app.languageDisc("ja") ? "" : " \xE2\x80\xA6");
-    if (ui::pill(jaId, app.voices == "ja", 18) && app.voices != "ja")
-        app.chooseLanguage(true, "ja");
+    if (!app.speaksJapanese())
+    {
+        ImGui::SameLine(0, S(8));
+        char jaId[96];
+        std::snprintf(jaId, sizeof(jaId), "%s%s##voices-ja", L("Japanese, lip sync included", "Japonais, synchro labiale incluse"),
+                      app.languageDisc("ja") ? "" : " \xE2\x80\xA6");
+        if (ui::pill(jaId, app.voices == "ja", 18) && app.voices != "ja")
+            app.chooseLanguage(true, "ja");
+    }
     gap(2);
     // "Your discs", with the button to add one on the same line; then one short line per disc (five at most).
     const float titleY = ImGui::GetCursorPosY();

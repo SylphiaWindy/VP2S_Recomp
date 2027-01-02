@@ -30,6 +30,7 @@ inline const char *zhText(const char *en)
         {"This is the USA disc: it adds no language to a game made from the Japanese disc.",
          "这是美版光盘：用日版光盘构建的游戏无法从它添加语言。"},
         {"This is the USA disc: the game's own languages are already there.", "这是美版光盘：它的语言游戏里已经有了。"},
+        {"This is the game's own disc: its language is Original.", "这就是游戏本身的光盘：它的语言就是“原版”。"},
         {"This image is not one of Valkyrie Profile 2: Silmeria's European or Japanese discs.",
          "这个镜像不是《女神侧身像2：希尔梅莉亚》的欧版或日版光盘。"},
         {"This is the %s disc (kept), not the %s one.", "这是%s光盘（已保留），不是%s光盘。"},
