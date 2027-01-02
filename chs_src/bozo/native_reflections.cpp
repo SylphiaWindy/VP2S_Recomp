@@ -48,14 +48,14 @@ static std::vector<ReflectiveFloor> &added(bool waters){
         std::vector<ReflectiveFloor> out;const char *at=std::getenv(name);
         while(at && *at){
             char *end=nullptr;ReflectiveFloor f;f.texture=std::strtoull(at,&end,16);if(end==at)break;
-            for(float *value:{&f.strength,&f.spread,&f.waves})if(*end==':')*value=std::strtof(end+1,&end);
+            for(float *value:{&f.strength,&f.spread,&f.waves,&f.solid})if(*end==':')*value=std::strtof(end+1,&end);
             out.push_back(f);at=*end==','?end+1:nullptr;}
         return out;};
     static std::vector<ReflectiveFloor> lists[2]={listed("VP2S_REFLECTION_FLOORS"),listed("VP2S_REFLECTION_WATERS")};
     return lists[waters];
 }
 void addReflectiveFloor(uint64_t id,float strength,float spread){added(false).push_back({id,strength,spread});}
-void addReflectiveWater(uint64_t id,float strength,float spread,float waves){added(true).push_back({id,strength,spread,waves});}
+void addReflectiveWater(uint64_t id,float strength,float spread,float waves,float solid){added(true).push_back({id,strength,spread,waves,solid});}
 template<size_t N> static const ReflectiveFloor *find(const ReflectiveFloor (&table)[N],bool waters,uint64_t id){
     if(!id)return nullptr;
     for(const auto &f:added(waters))if(f.texture==id)return &f;
@@ -222,8 +222,8 @@ float onFloor(vec2 u){ vec3 p=seen(u); return p.z<5e5&&abs(dot(uPlane.xyz,p)-uPl
 float luma(vec2 u){ return dot(textureLod(uColour,u,0.0).rgb,vec3(0.3,0.59,0.11)); }
 )";
 // One mirror ray a pixel, walked in even steps on the screen (48, then halved to the crossing). Alpha: the distance it
-// went, for the blur, times the floor's spread; below 0: no reflective floor here. No random offsets: they would crawl as the camera moves.
-constexpr const char *kTrace=R"(uniform vec4 uFloor; in float vW; out vec4 o;   // strength, spread
+// went, for the blur, times the floor's spread (a solid water: how much of an image there is); below 0: no reflective floor here. No random offsets: they would crawl as the camera moves.
+constexpr const char *kTrace=R"(uniform vec4 uFloor; in float vW; out vec4 o;   // strength, spread, solid
 void main(){
     vec2 uv=gl_FragCoord.xy*uTexel.xy; o=vec4(0.0,0.0,0.0,-1.0); float s=uReach/1200.0;
 #ifdef WATER
@@ -232,7 +232,7 @@ void main(){
     if(onFloor(uv)<0.5)return;
 #endif
     vec3 v=ray(uv),n=uPlane.xyz; float z=uPlane.w/dot(n,v); if(z<=0.0)return;
-    vec3 P=v*z,R=reflect(normalize(v),n),O=P+n*0.6*s; o.a=0.25*uFloor.y;
+    vec3 P=v*z,R=reflect(normalize(v),n),O=P+n*0.6*s; o.a=uFloor.z>0.0?0.0:0.25*uFloor.y;
     float len=uReach; if(R.z<0.0)len=min(len,(O.z-20.0*s)/-R.z); if(len<=0.0)return;
     vec3 E=O+R*len; vec2 a=toScreen(O),d=toScreen(E)-a; float c=1.0;
     if(d.x>0.0)c=min(c,(1.0-a.x)/d.x); else if(d.x<0.0)c=min(c,-a.x/d.x);
@@ -248,7 +248,8 @@ void main(){
 #endif
             if(onFloor(h)<0.5){
                 float far=length(ray(h)/mix(ia,ib,hi)-O); vec2 f=smoothstep(vec2(0.0),vec2(0.08),h)*smoothstep(vec2(0.0),vec2(0.08),1.0-h);
-                o=vec4(textureLod(uColour,h,0.0).rgb*f.x*f.y*(1.0-smoothstep(700.0*s,uReach,far))*uFloor.x,far/uReach*uFloor.y); return; } }
+                float much=f.x*f.y*(1.0-smoothstep(700.0*s,uReach,far))*uFloor.x;
+                o=vec4(textureLod(uColour,h,0.0).rgb*much,uFloor.z>0.0?much:far/uReach*uFloor.y); return; } }
         last=t; } }
 )";
 // Then every other level surface seen on that floor takes its part out: a carpet a hair above it, or on it exactly.
@@ -258,10 +259,10 @@ void main(){
     if(abs(dot(n,uPlane.xyz))<0.97*length(n)||abs(dot(uPlane.xyz,seen(uv)-p))>0.3+vW*0.5*uSize.y/(uView.y*float(textureSize(uDepth,0).y)))discard;   // within a pixel of the frame
     o=vec4(0.0,0.0,0.0,-1.0); }
 )";
-constexpr const char *kBlur=R"(in vec2 uv; out vec4 o;
+constexpr const char *kBlur=R"(uniform float uSolid; in vec2 uv; out vec4 o;   // a solid water's one blur, else 0
 void main(){
     vec4 c=textureLod(uReflection,uv,0.0); o=c; if(c.a<0.0)return;
-    float z=uPlane.w/dot(uPlane.xyz,ray(uv)),r=clamp(0.030*c.a*uReach*uView.y/(z*uSize.y)/uTexel.y,0.6,12.0),w=0.0; vec4 s=vec4(0.0);
+    float z=uPlane.w/dot(uPlane.xyz,ray(uv)),r=clamp(0.030*(uSolid>0.0?uSolid:c.a)*uReach*uView.y/(z*uSize.y)/uTexel.y,0.6,12.0),w=0.0; vec4 s=vec4(0.0);
     for(int i=-5;i<=5;++i){ vec4 t=textureLod(uReflection,uv+uTexel.zw*uTexel.xy*(float(i)*r/5.0),0.0); float g=t.a<0.0?0.0:exp(-float(i*i)/9.0); s+=t*g; w+=g; }
     o=s/max(w,1e-4); }
 )";
@@ -282,7 +283,7 @@ void main(){
 )";
 // Water: as the floor's, but its place comes from its plane (the depth there is the bed's), its relief from small waves fixed to
 // the water, and it reflects more the flatter it is looked at. They stand still with the game: their time is the frame's.
-constexpr const char *kWater=R"(uniform vec4 uAcross, uAlong, uWave; in vec2 uv; out vec4 o;   // the water's own axes; the time, the waves' height
+constexpr const char *kWater=R"(uniform vec4 uAcross, uAlong, uWave; in vec2 uv; out vec4 o;   // the water's own axes; the time, the waves' height, solid
 float plane(vec2 u){ return uPlane.w/dot(uPlane.xyz,ray(u)); }
 float over(vec2 u){ float z=plane(u); return z>0.0&&z<viewW(u)?1.0:0.0; }
 vec2 wave(vec2 q,vec2 k,float speed){ float a=dot(q,k)+uWave.x*speed,f=fwidth(dot(q,k)); return k/length(k)*cos(a)*(1.0-smoothstep(0.7,2.2,f)); }
@@ -292,13 +293,13 @@ void main(){
     vec2 g=wave(q,vec2(0.011,0.052),1.3)+wave(q,vec2(-0.023,0.037),-1.1)+0.7*wave(q,vec2(0.061,0.071),1.9)+0.6*wave(q,vec2(-0.083,0.049),-2.3);
     float m=uSize.w*0.25*(over(uv+p*vec2(0.25,0.25))+over(uv+p*vec2(-0.25,0.25))+over(uv+p*vec2(0.25,-0.25))+over(uv+p*vec2(-0.25,-0.25)));
     if(m<=0.0)discard;
-    vec2 t=(uv+g*vec2(0.35,1.0)*uWave.y)/uTexel.xy-0.5,f=fract(t),b=(floor(t)+0.5)*uTexel.xy; vec3 s=vec3(0.0); float w=0.0;
+    vec2 t=(uv+g*vec2(0.35,1.0)*uWave.y)/uTexel.xy-0.5,f=fract(t),b=(floor(t)+0.5)*uTexel.xy; vec3 s=vec3(0.0); float w=0.0,much=0.0;
     for(int i=0;i<4;++i){ vec2 e=vec2(float(i&1),float(i>>1)); vec4 c=textureLod(uReflection,b+e*uTexel.xy,0.0);
-        float k=c.a<0.0?0.0:mix(1.0-f.x,f.x,e.x)*mix(1.0-f.y,f.y,e.y); s+=c.rgb*k; w+=k; }
+        float k=c.a<0.0?0.0:mix(1.0-f.x,f.x,e.x)*mix(1.0-f.y,f.y,e.y); s+=c.rgb*k; much+=c.a*k; w+=k; }
     if(w<=0.0)discard;
     float grazing=pow(1.0-clamp(dot(-normalize(ray(uv)),uPlane.xyz),0.0,1.0),2.0);
     s/=w; m*=smoothstep(0.0,0.6,w)*mix(0.30,0.95,grazing);
-    o=vec4(s*m,m*smoothstep(0.0,0.15,dot(s,vec3(0.3,0.59,0.11)))); }   // and hides its bed as much
+    o=vec4(s*m,m*(uWave.z>0.0?much/w:smoothstep(0.0,0.15,dot(s,vec3(0.3,0.59,0.11))))); }   // and hides its bed as much
 )";
 constexpr float kWaterReach=2500,kWaveHeight=.006f,kRippleThrow=7;   // in the water's own units; in heights of the picture
 // Water with waves: drawn on its own mesh, for the edge it has at the shore. The image is a level water's, thrown aside by the slope
@@ -523,7 +524,7 @@ void drawReflections(const Renderer::Frame &frame,size_t point,const BatchMatrix
     if(waters){
         // x and z along it, out of the view: the matrix is a turn and one scale, so its inverse is its transpose.
         for(int i=0;i<3;++i){across[i]=rows[i][0]/(unit*unit);along[i]=rows[i][2]/(unit*unit);across[3]-=across[i]*rows[i][3];along[3]-=along[i]*rows[i][3];}
-        reach=kWaterReach*unit;wave[0]=float(std::fmod(frame.time,6283.1853));wave[1]=kWaveHeight;
+        reach=kWaterReach*unit;wave[0]=float(std::fmod(frame.time,6283.1853));wave[1]=kWaveHeight;wave[2]=kind->solid;
         if(gameReflects(frame,*plane,*view,matrixOf,unit,anew)!=0){held=true;return;}
         if(held){since=now;held=false;}
     }
@@ -570,12 +571,12 @@ void drawReflections(const Renderer::Frame &frame,size_t point,const BatchMatrix
         if(floor){g.ClearColor(0,0,0,-1);g.Clear(gl::kColorBufferBit);}
         g.Uniform4fv(g.GetUniformLocation(program,"uScreen"),1,screen);const auto matrix=g.GetUniformLocation(program,"uMatrix"),floors=g.GetUniformLocation(program,"uFloor");
         for(size_t i=0;i<point;++i)if(const auto &b=frame.batches[i];waters?water(b):sceneDraw(b) && reflective(b)==floor){
-            if(floor){const auto id=identityOf(b);const auto *own=waters?reflectiveWater(id):reflectiveFloor(id);const float v[4]={own?own->strength:1.f,own?own->spread:1.f,0,0};g.Uniform4fv(floors,1,v);}
+            if(floor){const auto id=identityOf(b);const auto *own=waters?reflectiveWater(id):reflectiveFloor(id);const float v[4]={own?own->strength:1.f,own?own->spread:1.f,waters && own?own->solid:0.f,0};g.Uniform4fv(floors,1,v);}
             g.Uniform4fv(matrix,4,matrixOf(i));g.DrawArrays(gl::kTriangles,gl::GLint(b.first),gl::GLsizei(b.count));}
     }
     g.BindVertexArray(p.vao);
-    pass(p.blur,p.fbo[1],w4,h4,p.image[0],1,0);g.DrawArrays(gl::kTriangles,0,3);
-    pass(p.blur,p.fbo[0],w4,h4,p.image[1],0,1);g.DrawArrays(gl::kTriangles,0,3);
+    const float solid=waters && kind->solid>0?.25f*kind->spread:0.f;
+    for(int i=0;i<2;++i){pass(p.blur,p.fbo[1-i],w4,h4,p.image[i],float(1-i),float(i));g.Uniform1f(g.GetUniformLocation(p.blur,"uSolid"),solid);g.DrawArrays(gl::kTriangles,0,3);}
     g.Enable(gl::kBlend);g.BlendEquation(gl::kFuncAdd);g.BlendFuncSeparate(gl::kOne,gl::kOneMinusSrcAlpha,gl::kZero,gl::kOne);
     const auto apply=waves?p.wavesApply:waters?p.waterApply:p.apply;
     const float ripple[4]={wave[0],kRippleThrow,0,0};

@@ -32,7 +32,7 @@ const ReflectiveFloor *reflectiveFloor(uint64_t textureIdentity);   // null: thi
 void addReflectiveFloor(uint64_t textureIdentity,float strength=1,float spread=1);
 // Level water, likewise (VP2S_REFLECTION_WATERS): blended over its bed. Left alone where the game draws the shore upside down in it.
 const ReflectiveFloor *reflectiveWater(uint64_t textureIdentity);
-void addReflectiveWater(uint64_t textureIdentity,float strength=1,float spread=1,float waves=0);
+void addReflectiveWater(uint64_t textureIdentity,float strength=1,float spread=1,float waves=0,float solid=0);
 struct ReflectionPoint {uint64_t texture=0;uint32_t mesh=0;float x=0,y=0,z=0;};   // y: the height over the water
 bool mirroredBelow(const std::vector<ReflectionPoint> &points,float reach);   // a mesh's points one after another
 // A camera as a batch's matrix gives it: view space is x right, y up, z into the screen, in the matrix's own w unit.

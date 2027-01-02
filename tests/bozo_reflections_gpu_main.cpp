@@ -98,22 +98,23 @@ int main(){
     // Water: blended over its bed, without depth. It mirrors the box standing in it, unless the game has drawn that image itself.
     const auto lake=texture(0x40403020,905),shore=texture(0x800000ff,906);vp2s::addReflectiveWater(textureIdentity(*lake));
     const auto pool=texture(0x40403020,907);vp2s::addReflectiveWater(textureIdentity(*pool),1,1,300);
+    const auto shallow=texture(0x40403020,908),white=texture(0x80c0c0c0,909),black=texture(0x80080808,910);
     // height below 0: level water; else a grid with waves that high. The game's up is -y: so is this one's.
-    const auto basin=[&](bool on,bool mirrored,float height=-1){
+    const auto basin=[&](bool on,bool mirrored,float height=-1,bool pale=false){
         vp2s::setFloorReflections(on);r.setAntiAliasing(0);
         std::vector<uint8_t> px(size_t(W)*H*4);
         for(int turn=0;turn<12;++turn){   // the look for the game's own image takes a moment, then the reflection comes in
             r.beginFrame(screen);
             quad(grey,solid,{{-2000,-300,1500},{2000,-300,1500},{2000,1500,1500},{-2000,1500,1500}},m);
-            quad(grey,solid,{{-2000,-300,150},{2000,-300,150},{2000,-300,1500},{-2000,-300,1500}},m);   // the bed
+            quad(pale?white:grey,solid,{{-2000,-300,150},{2000,-300,150},{2000,-300,1500},{-2000,-300,1500}},m);   // the bed
             for(const float side:{1.f,-1.f}){   // the box, 10 x 10 points; its image
                 if(side<0 && !mirrored)continue;
                 std::vector<Vertex> mesh;
                 for(int i=0;i<100;++i)for(const int c:{0,1,2,0,2,3}){
                     Vertex v;v.x=-120+8.f*float(i%10+(c==1 || c==2));v.y=-100+side*16.f*float(i/10+(c>1));v.z=500;v.u=v.v=.5f;v.rgba=0x80808080;mesh.push_back(v);}
-                r.draw(solid,m,mesh.data(),mesh.size(),shore);}
+                r.draw(solid,m,mesh.data(),mesh.size(),pale?black:shore);}
             Material wet;wet.blend=Material::Blend::Alpha;wet.alphaBlend=true;wet.depthWrite=false;
-            if(height<0)quad(lake,wet,{{-2000,-100,150},{2000,-100,150},{2000,-100,1500},{-2000,-100,1500}},m);
+            if(height<0)quad(pale?shallow:lake,wet,{{-2000,-100,150},{2000,-100,150},{2000,-100,1500},{-2000,-100,1500}},m);
             else{
                 float down[16];std::copy(m,m+16,down);for(int c=4;c<8;++c)down[c]=-m[c];
                 std::vector<Vertex> mesh;for(int z=0;z<27;++z)for(int x=0;x<80;++x)for(const int c:{0,1,2,0,2,3}){
@@ -128,6 +129,13 @@ int main(){
      check(std::equal(&on[at(-80,0,500)],&on[at(-80,0,500)]+3,&off[at(-80,0,500)]),"the box itself stays as it is");
      check(std::equal(&on[hud],&on[hud]+3,&off[hud]),"the HUD over the water stays as it is");
      check(basin(false,true)==basin(true,true),"water with the game's own image is left alone");}
+    // A black box in pale water: its image hides the bed where the water is a solid one, without a dark rim around it.
+    {const auto off=basin(false,false,-1,true);vp2s::addReflectiveWater(textureIdentity(*shallow),1,.03f,0,1);const auto on=basin(true,false,-1,true);
+     check(off[mirror]>60 && on[mirror]<off[mirror]-20,"a dark box is mirrored in a solid water");
+     const size_t row=mirror/4/W;int darkest=255,wall=on[(row*W+W*3/4)*4];   // from the image's edge on, only the wall is mirrored
+     for(int x=W/2-8;x<W*3/4;++x)darkest=std::min<int>(darkest,on[(row*W+x)*4]);
+     check(darkest>wall-6,"no dark rim beside its image");
+     check(std::equal(&on[hud],&on[hud]+3,&off[hud]),"and so does the HUD");}
     {const auto off=basin(false,false,0),on=basin(true,false,0),moved=basin(true,false,12);
      check(on[mirror]>off[mirror]+15 && on[mirror]>on[mirror+1]+15,"the box is mirrored in water with waves, at rest");
      check(std::equal(&on[at(-80,0,500)],&on[at(-80,0,500)]+3,&off[at(-80,0,500)]) && std::equal(&moved[hud],&moved[hud]+3,&off[hud]),"what stands over it stays as it is");
